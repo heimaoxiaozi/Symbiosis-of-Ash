@@ -288,8 +288,13 @@ namespace SOA.Runtime
             _ground = new GameObject("Ground").transform;
             _ground.SetParent(transform, false);
             float footprint = Mathf.Max(0.6f, _width * groundScale);
-            if (blobShadow) MakeGroundSprite("BlobShadow", ActorMaterialFactory.BlobShadow, Color.white, footprint * 1.05f, footprint * 0.5f, -2);
-            if (factionRing) MakeGroundSprite("FactionRing", ActorMaterialFactory.FactionRing, FactionColor(faction), footprint * 1.15f, footprint * 0.6f, -1);
+            bool hover = _rig.locomotion == Locomotion.Hover;
+            // 悬浮类（如泣环）：底圈收紧半径 + 抬高贴近袍摆底部，避免离地脱节；投影也相应收小变淡
+            float ringMul = hover ? 0.74f : 1.15f;
+            float ringLift = hover ? _hover * 0.40f : 0f;
+            float shadowMul = hover ? 0.80f : 1.05f;
+            if (blobShadow) MakeGroundSprite("BlobShadow", ActorMaterialFactory.BlobShadow, new Color(1f, 1f, 1f, hover ? 0.7f : 1f), footprint * shadowMul, footprint * shadowMul * 0.5f, -2, 0f);
+            if (factionRing) MakeGroundSprite("FactionRing", ActorMaterialFactory.FactionRing, FactionColor(faction), footprint * ringMul, footprint * ringMul * 0.52f, -1, ringLift);
 
             // 3. 挂点层级
             _rigRoot = new GameObject("RigRoot").transform;
@@ -345,11 +350,11 @@ namespace SOA.Runtime
             return t;
         }
 
-        void MakeGroundSprite(string name, Sprite sprite, Color color, float sizeX, float sizeZ, int order)
+        void MakeGroundSprite(string name, Sprite sprite, Color color, float sizeX, float sizeZ, int order, float lift)
         {
             var go = new GameObject(name);
             go.transform.SetParent(_ground, false);
-            go.transform.localPosition = new Vector3(0f, 0.015f + order * -0.002f, 0f);
+            go.transform.localPosition = new Vector3(0f, 0.015f + order * -0.002f + lift, 0f);
             go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             go.transform.localScale = new Vector3(sizeX, sizeZ, 1f);
             var sr = go.AddComponent<SpriteRenderer>();
@@ -498,7 +503,8 @@ namespace SOA.Runtime
                     transform.rotation = Quaternion.LookRotation(-toCam.normalized, Vector3.up) * Quaternion.Euler(backTiltDegrees, 0f, 0f);
             }
             _ground.rotation = Quaternion.identity;
-            _ground.position = transform.position;
+            // 底圈/投影紧贴地面基准面（y=0），不随角色根节点的离地高度漂移
+            _ground.position = new Vector3(transform.position.x, 0f, transform.position.z);
 
             // 速度：Actor 停止上报后自然归零
             if (Time.time - _velStamp > 0.15f) _targetVel = Vector3.zero;

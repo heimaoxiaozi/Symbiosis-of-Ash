@@ -140,17 +140,17 @@ namespace SOA.Runtime
         void ApplyProceduralSprites()
         {
             if (weakPointReticleRing != null && weakPointReticleRing.sprite == null)
-                weakPointReticleRing.sprite = RuntimeSpriteFactory.GetGothicReticleSprite(128);
+                weakPointReticleRing.sprite = RuntimeSpriteFactory.GetGothicReticleSprite(256);
             if (fusionBtn != null)
             {
                 var baseImg = fusionBtn.GetComponent<Image>();
                 if (baseImg != null && baseImg.sprite == null)
-                    baseImg.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f);
+                    baseImg.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0f);
             }
             if (fusionChargeFill != null && fusionChargeFill.sprite == null)
-                fusionChargeFill.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f);
+                fusionChargeFill.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0f);
             if (fusionRingBorder != null && fusionRingBorder.sprite == null)
-                fusionRingBorder.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0.14f);
+                fusionRingBorder.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0.14f);
         }
 
         void OnEnable()
