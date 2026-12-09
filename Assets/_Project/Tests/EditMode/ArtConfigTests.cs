@@ -127,7 +127,7 @@ namespace SOA.Tests
                 Assert.That(a.sprite, Does.EndWith(".png"), "立绘必须是去底后的 PNG: " + a.key);
                 Assert.That(a.rig, Is.Not.Null, "立绘缺少 rig: " + a.key);
             }
-            Assert.That(count, Is.GreaterThanOrEqualTo(4));
+            Assert.That(count, Is.GreaterThanOrEqualTo(6));
         }
 
         [Test]
@@ -141,6 +141,9 @@ namespace SOA.Tests
             Assert.That(db.Art("weeping_halo").rig.hoverHeight, Is.GreaterThan(0f));
             Assert.That(db.Art("ash").rig.head.pivot.Length, Is.EqualTo(2));
             Assert.That(db.Art("boss_rust_tyrant").sprite, Is.EqualTo("Characters/boss_rust_tyrant.png"));
+            Assert.That(db.Art("mob_rust_ghoul").sprite, Is.EqualTo("Characters/enemy_wild_demon.png"));
+            Assert.That(db.Art("mob_rust_ghoul").rig.locomotion, Is.EqualTo(Locomotion.Quadruped));
+            Assert.That(db.Art("mob_spire_acolyte").sprite, Is.EqualTo("Characters/enemy_cultist.png"));
         }
 
         [Test]
