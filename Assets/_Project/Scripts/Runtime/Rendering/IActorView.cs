@@ -65,6 +65,15 @@ namespace SOA.Runtime
         /// Cover 姿态优先级更高；没有对应姿态图时只记录状态、不换图。
         /// </summary>
         void SetHandEmpty(bool empty);
+        /// <summary>短时姿态脉冲：Attack = 开火 / 挥击姿态（如 ash_fire），Burst = 爆发过载姿态（如 ash_burst_overload）。缺图自动降级。</summary>
+        void PulsePose(ActorPose pose, float seconds);
+    }
+
+    /// <summary>可由武器表现临时请求的姿态整图。</summary>
+    public enum ActorPose
+    {
+        Attack = 1,
+        Burst = 2,
     }
 
     /// <summary>角色动画语义状态（供 Spine 2D 等骨骼实现选择动画片段 / 状态机）。</summary>

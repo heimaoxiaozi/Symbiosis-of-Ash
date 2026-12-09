@@ -5777,7 +5777,7 @@ MonoBehaviour:
   backTiltDegrees: 15
   flipTime: 0.12
   blobShadow: 1
-  factionRing: 1
+  factionRing: 0
   groundScale: 0.6
   anim:
     stepFrequency: 1.7
@@ -14801,7 +14801,7 @@ MonoBehaviour:
   backTiltDegrees: 15
   flipTime: 0.12
   blobShadow: 1
-  factionRing: 1
+  factionRing: 0
   groundScale: 0.6
   anim:
     stepFrequency: 1.7
@@ -17240,7 +17240,7 @@ MonoBehaviour:
   backTiltDegrees: 15
   flipTime: 0.12
   blobShadow: 1
-  factionRing: 1
+  factionRing: 0
   groundScale: 0.6
   anim:
     stepFrequency: 1.7

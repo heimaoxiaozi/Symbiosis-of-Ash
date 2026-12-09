@@ -84,7 +84,7 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 - Cover：`RigRoot` 平滑下沉 `coverSinkRatio`（默认 0.30×立绘高）、缩放 `coverScale` 0.92、主色压暗 `coverBrightness` 0.72，过渡 `coverBlendTime` 0.16s；Aiming 探身复位。
 - 准星跟随：`RigRoot` 水平位移 `aimShiftRatio`、微倾 `aimTiltDegrees`、上抬 `aimLiftRatio`；蹲伏时跟随减弱。挂点名（Ground/RigRoot/BodyRoot/HeadPivot/HandPivot/FootPivot）不变。
 - 沙盒站位：烬 (0,0)，铁证左翼 / 泣环右翼 (±2.2, −0.35)；身前 z=1.2 三段无碰撞体前排掩体线 `_CoverLine`（TODO(Antigravity) 换正式掩体模型 + 碎裂表现）。
-- 小队立绘：`Art/Sprites/Characters/hero_ash_ots.png`、`comp_ironjaw_ots.png`、`qihuan_idle_ready.png`（越肩背身半蹲；泣环另有 cover / throw 姿态图，art.json 的 ash / ironjaw / weeping_halo 指向它们）；旧侧身立绘保留未引用。
+- 小队立绘：`Art/Sprites/Characters/ash_aim_idle.png`（烬另有 fire / burst_overload / cover 姿态图）、`comp_ironjaw_ots.png`、`qihuan_idle_ready.png`（越肩背身半蹲；泣环另有 cover / throw 姿态图，art.json 的 ash / ironjaw / weeping_halo 指向它们）；旧侧身立绘保留未引用。
 
 ### 2.5.4 武器解耦与三类攻击表现（Runtime）
 
@@ -92,7 +92,7 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 - `WeaponPivot` 随准星偏转（`weaponPitchDegrees` / `weaponYawDegrees`），`RecoilShaker` 把弹簧值交给 `SetWeaponRecoil` 沿枪管反向挫动 + 上挑，本体只按 `bodyTransmission`（0.18）微幅传导。
 - `WeaponPresenter`（按 `WeaponDef.type` 分派）：步枪 = 枪口焰 + 抛壳 + 弹道（MuzzlePoint → 目标，立即结算）；战锤 = 蓄力挥砸 → `WeaponFx.GroundShockwave` 贴地推进，抵达才结算；环刃 = 空手挥掷 → `ChakramProjectile` 弧线飞出、命中结算、回旋飞回手部隐藏，在空中时 `Busy`、不会再出手。
 - Full Burst：`BurstController.AttackIntervalScale = 1 / combat.burst.fullBurstAttackSpeedMul`（1.5），叠加 1.5× 增伤与 heavy 后坐、特效放大。
-- 姿态整图：art.json 可选 `coverSprite` / `attackSprite`（与本体同尺寸同对齐），`BillboardSpriteView.UpdatePoseTexture` 按 Cover > 武器离手（`IWeaponMountView.SetHandEmpty`）> 待机 切换材质贴图；`hitVfxSprite` 由 `WeaponFx.SpriteBurst` 播放。泣环闭环：持刃待机 → 挥臂 → 出手切空手姿态 + 生成 ChakramProjectile → 命中爆裂 → 飞回隐藏 → 恢复持刃待机。
+- 姿态整图：art.json 可选 `coverSprite` / `burstSprite` / `attackSprite`（与本体同像素尺寸），`BillboardSpriteView.UpdatePoseTexture` 按 Cover > 爆发脉冲 > 武器离手 / 开火脉冲（`SetHandEmpty` / `PulsePose`）> 待机 切换材质贴图；cover / burst 图与本体构图不同，显示时 `_poseRig = 0`，武器层与手 / 头部骨骼不再单独扭动（防双重乱晃）；`hitVfxSprite` 由 `WeaponFx.SpriteBurst` 播放。泣环闭环：持刃待机 → 挥臂 → 出手切空手姿态 + 生成 ChakramProjectile → 命中爆裂 → 飞回隐藏 → 恢复持刃待机。
 - Burst 分段技能：`Core/Combat/Burst/BurstSkillRules`（数值 `combat.burst.stageI* / stageII* / stageIII*`）；Runtime 由 `BurstStageListener` 订阅 `BurstStageAdvanced`，担当者调用 `WeaponPresenter.BurstStrike`：I 铁证破盾重击（加强冲击波 + 暴露弱点）、II 泣环紫电环刃群控爆裂（命中点半径内全体）、III 烬全速爆发（极短间隔连射）；命中统一走 `PlayerActor.ApplyBurstHit`。
 - 前景掩体：`_CoverLine_Foreground` 连续墙位于镜头与小队之间（z = −0.95、高 0.95），靠深度遮挡角色下半身；Cover 时立绘下沉 0.48× 身高藏到墙后。镜头 `offset (0, 3.0, −7.8)`、`lookAheadDistance 18`、`lookAtHeight 2.2`，小队间距 ±1.6。
 

@@ -49,6 +49,8 @@ namespace SOA.Core.Data
         /// </summary>
         public string coverSprite;
         public string attackSprite;
+        /// <summary>可选：爆发过载姿态整图（本角色 Burst 分段技能 / Full Burst 开火时显示）。</summary>
+        public string burstSprite;
 
         /// <summary>可选：命中爆裂特效贴图（如泣环的 VFX/vfx_purple_lightning_burst.png）；为空用程序化爆闪。</summary>
         public string hitVfxSprite;

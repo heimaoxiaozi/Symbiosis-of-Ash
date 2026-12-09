@@ -18,7 +18,7 @@ namespace SOA.EditorTools
         static string ArtJsonPath => Path.Combine(Application.streamingAssetsPath, "Config", "art.json");
 
         [Serializable] class ArtFile { public ArtJson[] art; }
-        [Serializable] class ArtJson { public string key; public string sprite; public string weaponSprite; public string projectileSprite; public string coverSprite; public string attackSprite; public string hitVfxSprite; public RigJson rig; }
+        [Serializable] class ArtJson { public string key; public string sprite; public string weaponSprite; public string projectileSprite; public string coverSprite; public string attackSprite; public string burstSprite; public string hitVfxSprite; public RigJson rig; }
         [Serializable] class RigJson
         {
             public string locomotion;
@@ -85,6 +85,7 @@ namespace SOA.EditorTools
                 e.projectileTexture = LoadOptional(a.key, "projectileSprite", a.projectileSprite);
                 e.coverTexture = LoadOptional(a.key, "coverSprite", a.coverSprite);
                 e.attackTexture = LoadOptional(a.key, "attackSprite", a.attackSprite);
+                e.burstTexture = LoadOptional(a.key, "burstSprite", a.burstSprite);
                 e.hitVfxTexture = LoadOptional(a.key, "hitVfxSprite", a.hitVfxSprite);
                 reg.Entries.Add(e);
             }

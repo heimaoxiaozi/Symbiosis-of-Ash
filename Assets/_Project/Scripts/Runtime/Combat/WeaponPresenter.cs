@@ -82,7 +82,14 @@ namespace SOA.Runtime
             var cam = Camera.main;
             var side = cam != null ? cam.transform.right : Vector3.right;
             WeaponFx.ShellEject(muzzle - side * 0.15f, side);
-            CombatFeedbackBus.RaiseShotTracer(muzzle, target.transform.position + Vector3.up * 1.0f, crit);
+            var impact = target.transform.position + Vector3.up * 1.0f;
+            CombatFeedbackBus.RaiseShotTracer(muzzle, impact, crit);
+            // 开火姿态脉冲（ash_fire；Full Burst 时用爆发过载图 ash_burst_overload），缺图自动降级
+            _mount?.PulsePose(fullBurst ? ActorPose.Burst : ActorPose.Attack, 0.14f);
+            // 命中火花（hitVfxSprite，如 vfx_rifle_hit_spark；缺图回退程序化爆闪）
+            if (target.IsAlive)
+                WeaponFx.SpriteBurst(impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.3f,
+                    _mount != null ? _mount.HitVfxTexture : null, new Color(1f, 0.7f, 0.3f, 1f), (crit ? 0.95f : 0.6f) * (fullBurst ? 1.3f : 1f), 0.16f);
             onHit?.Invoke(target.IsAlive ? target : null);
             return true;
         }
@@ -92,6 +99,7 @@ namespace SOA.Runtime
         bool SwingHammer(EnemyActor target, bool fullBurst, bool heavy, Action<EnemyActor> onHit)
         {
             _view?.TriggerAttack(target.transform.position);   // 蓄力 → 挥砸（战锤不离手，随 HandPivot 摆动）
+            _mount?.PulsePose(ActorPose.Attack, (_mount != null ? _mount.AttackImpactDelay : 0.25f) + 0.2f); // 有挥锤姿态图时显示
             StartCoroutine(HammerImpact(target, fullBurst, heavy, onHit));
             return true;
         }
@@ -169,6 +177,7 @@ namespace SOA.Runtime
             {
                 case WeaponType.PowerHammer:
                     _view?.TriggerAttack(target.transform.position);
+                    _mount?.PulsePose(ActorPose.Burst, (_mount != null ? _mount.AttackImpactDelay : 0.25f) + 0.35f);
                     CombatFeedbackBus.RaiseCameraShake(0.12f, 0.2f);   // 蓄力预兆
                     StartCoroutine(HammerImpact(target, true, true, e =>
                     {
@@ -220,6 +229,7 @@ namespace SOA.Runtime
         IEnumerator BurstRifle(BurstStrikePlan plan, EnemyActor target, Action<EnemyActor> onHit)
         {
             var anchor = target.transform.position;
+            _mount?.PulsePose(ActorPose.Burst, plan.hits * plan.interval + 0.4f);   // 烬：爆发过载姿态贯穿整段连射
             for (int i = 0; i < plan.hits; i++)
             {
                 if (target == null || !target.IsAlive) target = NearestTo(anchor, 40f);

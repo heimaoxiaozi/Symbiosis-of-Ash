@@ -368,9 +368,9 @@ namespace SOA.Core.Data
                 if (a.rig != null && string.IsNullOrEmpty(a.sprite))
                     errors.Add($"art {a.key}: 配了 rig 却没有 sprite（rig 只对游戏内立绘生效）");
                 if ((!string.IsNullOrEmpty(a.weaponSprite) || !string.IsNullOrEmpty(a.projectileSprite)
-                     || !string.IsNullOrEmpty(a.coverSprite) || !string.IsNullOrEmpty(a.attackSprite) || !string.IsNullOrEmpty(a.hitVfxSprite))
+                     || !string.IsNullOrEmpty(a.coverSprite) || !string.IsNullOrEmpty(a.attackSprite) || !string.IsNullOrEmpty(a.burstSprite) || !string.IsNullOrEmpty(a.hitVfxSprite))
                     && string.IsNullOrEmpty(a.sprite))
-                    errors.Add($"art {a.key}: 配了拆件 / 姿态图（weaponSprite / projectileSprite / coverSprite / attackSprite / hitVfxSprite）却没有本体 sprite");
+                    errors.Add($"art {a.key}: 配了拆件 / 姿态图（weaponSprite / projectileSprite / coverSprite / attackSprite / burstSprite / hitVfxSprite）却没有本体 sprite");
             }
             if (Raw.art.Count == 0) return; // 未提供 art.json 时不强制（便于最小化测试配置）
             foreach (var c in Raw.companions)

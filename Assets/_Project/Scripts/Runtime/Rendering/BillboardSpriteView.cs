@@ -149,6 +149,10 @@ namespace SOA.Runtime
         Material _mat;
         Texture2D _texIdle, _shownTex;   // 姿态整图：待机（sprite）/ 当前显示
         bool _handEmpty;
+        float _attackPoseUntil = -1f, _burstPoseUntil = -1f;
+        // 当前显示的姿态图是否与本体同构图（rig 部位框对得上）：待机 / 出手图 = 1；掩体 / 爆发图（构图不同）= 0。
+        // 为 0 时不再按部位框扭动武器 / 手 / 头（只保留整体下沉、呼吸与 RecoilShaker 的整体微幅传导），避免错位撕扯与双重乱晃。
+        float _poseRig = 1f;
         Camera _cam;
         CharacterSpriteRegistry.Entry _rig;
         float _height, _width, _hover;
@@ -477,19 +481,31 @@ namespace SOA.Runtime
         public Texture2D HitVfxTexture => _rig != null ? _rig.hitVfxTexture : null;
         public void SetHandEmpty(bool empty) => _handEmpty = empty;
 
+        public void PulsePose(ActorPose pose, float seconds)
+        {
+            float until = Time.time + Mathf.Max(0.02f, seconds);
+            if (pose == ActorPose.Burst) _burstPoseUntil = Mathf.Max(_burstPoseUntil, until);
+            else _attackPoseUntil = Mathf.Max(_attackPoseUntil, until);
+        }
+
         static readonly int s_baseMap = Shader.PropertyToID("_BaseMap");
         static readonly int s_mainTex = Shader.PropertyToID("_MainTex");
 
         /// <summary>
         /// 姿态整图切换（同尺寸同对齐，共用蒙皮网格与 rig，只换材质贴图）：
-        ///   Cover（蹲伏过半）→ coverTexture；武器离手 → attackTexture；否则 → 待机 sprite。缺图则保持待机图。
+        ///   Cover（蹲伏过半）→ coverTexture；爆发脉冲 → burstTexture；武器离手 / 开火脉冲 → attackTexture；否则 → 待机 sprite。
+        ///   缺图逐级降级，最终保持待机图。
         /// </summary>
         void UpdatePoseTexture()
         {
             if (_mat == null || _rig == null || _texIdle == null) return;
             Texture2D want = _texIdle;
-            if (_coverBlend > 0.45f && _rig.coverTexture != null) want = _rig.coverTexture;
-            else if (_handEmpty && _rig.attackTexture != null) want = _rig.attackTexture;
+            float now = Time.time;
+            bool burst = now < _burstPoseUntil, attack = _handEmpty || now < _attackPoseUntil;
+            _poseRig = 1f;
+            if (_coverBlend > 0.45f && _rig.coverTexture != null) { want = _rig.coverTexture; _poseRig = 0f; }
+            else if (burst && _rig.burstTexture != null) { want = _rig.burstTexture; _poseRig = 0f; }
+            else if ((attack || burst) && _rig.attackTexture != null) want = _rig.attackTexture; // 无爆发图时降级为出手图
             if (want == _shownTex) return;
             _shownTex = want;
             if (_mat.HasProperty(s_baseMap)) _mat.SetTexture(s_baseMap, want);
@@ -768,6 +784,7 @@ namespace SOA.Runtime
                               - anim.lookTiltAngle * blend * fwd
                               + atkHead * fwd
                               + jA * _jitterSigns.w;
+            headAngle *= Mathf.Lerp(0.25f, 1f, _poseRig);
             _head.localRotation = Quaternion.Euler(0f, 0f, headAngle);
             _head.localPosition = _headRest + new Vector3(
                 _rig.locomotion == Locomotion.Quadruped ? atkReach * H * fwd : 0f,  // 四足扑咬：头部前探
@@ -785,16 +802,18 @@ namespace SOA.Runtime
                 handAngle = anim.armSwing * Mathf.Sin(_phase + Mathf.PI) * blend
                             + Mathf.Sin(t * 0.9f + _noiseSeed) * 1.5f * idle;              // 持械微晃
             }
-            _hand.localRotation = Quaternion.Euler(0f, 0f, handAngle + atkHand * fwd - jA * _jitterSigns.y);
-            _hand.localPosition = _handRest + new Vector3(atkReach * H * fwd, handLift, 0f);
+            _hand.localRotation = Quaternion.Euler(0f, 0f, (handAngle + atkHand * fwd - jA * _jitterSigns.y) * _poseRig);
+            _hand.localPosition = _handRest + new Vector3(atkReach * H * fwd, handLift, 0f) * _poseRig;
 
             // ---- WeaponPivot：随准星在安全扇形内偏转（抬 / 压、左右摆），后坐沿枪管反向挫动并上挑；蹲伏时收枪 ----
             if (_weaponPivot != null)
             {
-                float aimRot = (_aimY * weaponPitchDegrees * fwd - _aimX * weaponYawDegrees) * aimFree;
-                float climb = _weaponKick * recoilMuzzleClimb * fwd;
+                // 职责划分：WeaponPivot 只负责“准星偏转 + 枪管挫动”；整体蹲起 / 微倾在 RigRoot；RecoilShaker 只给 Actor 根节点极小的整体传导。
+                // 姿态图与本体不同构图（掩体 / 爆发）时 _poseRig = 0，武器层不再单独扭动，防止整图与武器层双重乱晃。
+                float aimRot = (_aimY * weaponPitchDegrees * fwd - _aimX * weaponYawDegrees) * aimFree * _poseRig;
+                float climb = _weaponKick * recoilMuzzleClimb * fwd * _poseRig;
                 _weaponPivot.localRotation = Quaternion.Euler(0f, 0f, aimRot + climb);
-                _weaponPivot.localPosition = _weaponRest - _barrelDir * _weaponKick;
+                _weaponPivot.localPosition = _weaponRest - _barrelDir * (_weaponKick * _poseRig);
             }
 
             // ---- 脚 / 四肢 / 翅膀 ----

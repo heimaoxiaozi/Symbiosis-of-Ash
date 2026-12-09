@@ -142,7 +142,13 @@ namespace SOA.Tests
                 Assert.That(rig.baseFacing, Is.EqualTo(1), key);
                 Assert.That(rig.hoverHeight, Is.EqualTo(0f), key);
             }
-            Assert.That(db.Art("ash").sprite, Is.EqualTo("Characters/hero_ash_ots.png"));
+            // 烬：瞄准待机 / 开火 / 爆发过载 / 掩体（面向玩家）四张姿态整图 + 命中火花
+            var ash = db.Art("ash");
+            Assert.That(ash.sprite, Is.EqualTo("Characters/ash_aim_idle.png"));
+            Assert.That(ash.attackSprite, Is.EqualTo("Characters/ash_fire.png"));
+            Assert.That(ash.burstSprite, Is.EqualTo("Characters/ash_burst_overload.png"));
+            Assert.That(ash.coverSprite, Is.EqualTo("Characters/ash_cover_hide.png"));
+            Assert.That(ash.hitVfxSprite, Is.EqualTo("VFX/vfx_rifle_hit_spark.png"));
             Assert.That(db.Art("ironjaw").sprite, Is.EqualTo("Characters/comp_ironjaw_ots.png"));
             // 泣环：本体为空手图（不得残留悬浮环刃），环刃作为独立飞行物拆件
             // 泣环 5 件套：持刃待机 / 掩体防御 / 空手出手 三张姿态整图 + 独立环刃 + 命中爆裂
@@ -196,7 +202,7 @@ namespace SOA.Tests
                 if (!string.IsNullOrEmpty(a.weaponSprite))
                     Assert.That(File.Exists(Path.Combine(root, a.weaponSprite)), Is.True, $"{a.key} weaponSprite 不存在：{a.weaponSprite}");
                 foreach (var (field, rel) in new[] { ("projectileSprite", a.projectileSprite), ("coverSprite", a.coverSprite),
-                                                      ("attackSprite", a.attackSprite), ("hitVfxSprite", a.hitVfxSprite) })
+                                                      ("attackSprite", a.attackSprite), ("burstSprite", a.burstSprite), ("hitVfxSprite", a.hitVfxSprite) })
                     if (!string.IsNullOrEmpty(rel))
                         Assert.That(File.Exists(Path.Combine(root, rel)), Is.True, $"{a.key} {field} 不存在：{rel}");
             }
@@ -209,7 +215,7 @@ namespace SOA.Tests
             var db = TestConfig.Load();
             var root = FindSpritesRoot();
             foreach (var a in db.Raw.art)
-                foreach (var rel in new[] { a.coverSprite, a.attackSprite })
+                foreach (var rel in new[] { a.coverSprite, a.attackSprite, a.burstSprite })
                 {
                     if (string.IsNullOrEmpty(rel)) continue;
                     Assert.That(PngSize(Path.Combine(root, rel)), Is.EqualTo(PngSize(Path.Combine(root, a.sprite))), $"{a.key}: {rel} 与本体 {a.sprite} 尺寸不一致");
