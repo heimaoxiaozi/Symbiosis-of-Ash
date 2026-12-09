@@ -83,7 +83,7 @@ namespace SOA.Runtime
             lr.SetPosition(2, to);
             lr.numCapVertices = 4;
 
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            var shader = ShaderLibrary.Sprite;
             var mat = new Material(shader);
             var startCol = crit ? new Color(1f, 0.22f, 0.14f, 1f) : new Color(1f, 0.86f, 0.48f, 0.95f);
             var endCol = crit ? new Color(1f, 0.65f, 0.25f, 0.85f) : new Color(1f, 0.52f, 0.18f, 0.2f);
