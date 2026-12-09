@@ -29,11 +29,19 @@
     "wipeSanityMaxPenalty": 10,
     "safehouseUnlockOnVictory": true
   },
+  "corruption": {
+    "riskPerStep": 0.15,
+    "rewardPerStep": 0.2,
+    "reliefPerStep": 0.05,
+    "maxRiskMul": 3.0,
+    "minRiskMul": 0.5,
+    "maxRewardMul": 3.0
+  },
   "zones": [
-    { "zoneId": "zone1_rust_overpass", "nameZh": "锈蚀高架", "nameEn": "Rust Overpass", "recommendedCorruption": 0, "unlockByEncounterId": "" },
-    { "zoneId": "zone2_spore_cathedral", "nameZh": "孢子大教堂", "nameEn": "Spore Cathedral", "recommendedCorruption": 1, "unlockByEncounterId": "enc_sector01_rust" },
-    { "zoneId": "zone3_subway_underworld", "nameZh": "地铁黄泉", "nameEn": "Subway Underworld", "recommendedCorruption": 2, "unlockByEncounterId": "enc_sector02_spore" },
-    { "zoneId": "zone4_acid_foundry", "nameZh": "酸蚀熔铸厂", "nameEn": "Acid Foundry", "recommendedCorruption": 3, "unlockByEncounterId": "enc_sector03_subway" },
-    { "zoneId": "zone5_black_sun_spire", "nameZh": "黑日尖塔", "nameEn": "Black Sun Spire", "recommendedCorruption": 4, "unlockByEncounterId": "enc_sector04_foundry" }
+    { "zoneId": "zone1_rust_overpass", "nameZh": "锈蚀高架", "nameEn": "Rust Overpass", "recommendedCorruption": 0, "unlockByEncounterId": "", "requiredClearedEncounters": [], "minCorruptionLevel": 0 },
+    { "zoneId": "zone2_spore_cathedral", "nameZh": "孢子大教堂", "nameEn": "Spore Cathedral", "recommendedCorruption": 1, "unlockByEncounterId": "enc_sector01_rust", "requiredClearedEncounters": [], "minCorruptionLevel": 0 },
+    { "zoneId": "zone3_subway_underworld", "nameZh": "地铁黄泉", "nameEn": "Subway Underworld", "recommendedCorruption": 2, "unlockByEncounterId": "enc_sector02_spore", "requiredClearedEncounters": [], "minCorruptionLevel": 0 },
+    { "zoneId": "zone4_acid_foundry", "nameZh": "酸蚀熔铸厂", "nameEn": "Acid Foundry", "recommendedCorruption": 3, "unlockByEncounterId": "enc_sector03_subway", "requiredClearedEncounters": [], "minCorruptionLevel": 0 },
+    { "zoneId": "zone5_black_sun_spire", "nameZh": "黑日尖塔", "nameEn": "Black Sun Spire", "recommendedCorruption": 4, "unlockByEncounterId": "enc_sector04_foundry", "requiredClearedEncounters": [], "minCorruptionLevel": 0 }
   ]
 }

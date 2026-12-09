@@ -170,6 +170,7 @@ namespace SOA.Core.Data
         public RosterRulesDef roster = new RosterRulesDef();
         public BondingRulesDef bonding = new BondingRulesDef();
         public SettlementRulesDef settlement = new SettlementRulesDef();
+        public CorruptionRulesDef corruption = new CorruptionRulesDef();
         public List<ZoneDef> zones = new List<ZoneDef>();
         public List<CompanionDef> companions = new List<CompanionDef>();
         public List<SkillDef> skills = new List<SkillDef>();

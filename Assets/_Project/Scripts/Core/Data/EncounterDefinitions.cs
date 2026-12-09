@@ -103,8 +103,29 @@ namespace SOA.Core.Data
         public string zoneId;
         public string nameZh;
         public string nameEn;
-        public int recommendedCorruption;   // 推荐进入时的左臂侵蚀阶（难度提示）
-        public string unlockByEncounterId;   // 通关该前置遭遇后解锁；空 = 开局即解锁
+        public int recommendedCorruption;   // 推荐进入时的左臂侵蚀阶（难度提示 / 腐蚀修正基准）
+        public string unlockByEncounterId;   // 通关该主前置遭遇后解锁；空 = 开局即解锁
+
+        // 额外解锁门槛（在 unlockByEncounterId 之外叠加，全部满足才解锁）：
+        public List<string> requiredClearedEncounters = new List<string>(); // 需全部通关的多前置遭遇；空 = 无额外前置
+        public int minCorruptionLevel;        // 需达到的最低左臂侵蚀阶；≤0 = 无腐蚀门槛
+    }
+
+    /// <summary>
+    /// 区域腐蚀难度修正规则（data-driven，落在 rules.json 的 corruption 段，整段可选）。
+    /// 依据 gap = zone.recommendedCorruption − player.corruptionLevel：
+    ///   gap&gt;0（玩家侵蚀阶低于区域推荐 → 越级高危）：受伤与奖励同时上调（高风险高回报）；
+    ///   gap&lt;0（玩家侵蚀阶高于区域推荐 → 碾压）：受伤下调（腐蚀压制减伤），奖励不加成。
+    /// 所有系数带默认值，未配置 corruption 段时按默认生效。
+    /// </summary>
+    public class CorruptionRulesDef
+    {
+        public float riskPerStep = 0.15f;    // gap 每 +1 阶，受到伤害系数增量
+        public float rewardPerStep = 0.2f;   // gap 每 +1 阶，结算奖励系数增量
+        public float reliefPerStep = 0.05f;  // gap 每 −1 阶（碾压），受到伤害系数减量
+        public float maxRiskMul = 3f;        // 受伤系数上限
+        public float minRiskMul = 0.5f;      // 受伤系数下限（碾压也不至于无敌）
+        public float maxRewardMul = 3f;      // 奖励系数上限
     }
 
     /// <summary>战斗结算数值规则（data-driven，落在 rules.json 的 settlement 段）。</summary>

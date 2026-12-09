@@ -672,6 +672,13 @@ namespace SOA.Core.Save
                 }
             }
 
+            // 负库存 / 负序号属结构损坏：升级为 Error（拒绝覆盖当前会话），不与配置缺失（Warning）混为一谈。
+            if (save.instanceSeq < 0)
+                r.Add(SaveIssueSeverity.Error, "instanceSeq.negative", $"InstanceSeq 不能为负: {save.instanceSeq}");
+            CheckNonNegativeStash(save.inventory?.soulEssences ?? 0, save.inventory?.materials, save.inventory?.organs, "inventory", r);
+            if (save.pendingCorpseBag != null && save.pendingCorpseBag.pending)
+                CheckNonNegativeStash(save.pendingCorpseBag.soulEssences, save.pendingCorpseBag.materials, save.pendingCorpseBag.organs, "corpseBag", r);
+
             if (db != null)
             {
                 if (save.inventory != null)
@@ -690,6 +697,19 @@ namespace SOA.Core.Save
                 }
             }
             return r;
+        }
+
+        /// <summary>库存/跑尸行囊的魂质与各条目数量不得为负；为负视为结构损坏，记 Error。</summary>
+        static void CheckNonNegativeStash(int soul, Dictionary<string, int> materials, Dictionary<string, int> organs,
+            string prefix, SaveValidationResult r)
+        {
+            if (soul < 0) r.Add(SaveIssueSeverity.Error, prefix + ".soul.negative", $"{prefix} 魂质数量为负: {soul}");
+            if (materials != null)
+                foreach (var kv in materials)
+                    if (kv.Value < 0) r.Add(SaveIssueSeverity.Error, prefix + ".material.negative", $"{prefix} 材料数量为负: {kv.Key}={kv.Value}");
+            if (organs != null)
+                foreach (var kv in organs)
+                    if (kv.Value < 0) r.Add(SaveIssueSeverity.Error, prefix + ".organ.negative", $"{prefix} 器官数量为负: {kv.Key}={kv.Value}");
         }
 
         static IEnumerable<CompanionSave> AllCompanions(RosterSave r)

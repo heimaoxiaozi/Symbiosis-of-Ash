@@ -52,4 +52,6 @@ namespace SOA.Core
     public struct EncounterFailed { public string encounterId; public Combat.EncounterOutcome outcome; }
     public struct BattleSettled { public string encounterId; public Combat.EncounterOutcome outcome; public int soulEssence; public float sanityDelta; public int corruptionDelta; }
     public struct SafehouseReached { public string encounterId; public string zoneId; public int unlockedBaseSlots; }
+    // 再次团灭覆盖了尚未跑尸找回的旧行囊：旧掉落永久丢失，供 UI 提示玩家。
+    public struct CorpseBagOverwritten { public string oldEncounterId; public string newEncounterId; }
 }

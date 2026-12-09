@@ -19,6 +19,7 @@ namespace SOA.Core.Data
                 roster = rules?.roster ?? new RosterRulesDef(),
                 bonding = rules?.bonding ?? new BondingRulesDef(),
                 settlement = rules?.settlement ?? new SettlementRulesDef(),
+                corruption = rules?.corruption ?? new CorruptionRulesDef(),
             };
             if (rules?.zones != null) result.zones.AddRange(rules.zones);
             foreach (var p in contentParts)

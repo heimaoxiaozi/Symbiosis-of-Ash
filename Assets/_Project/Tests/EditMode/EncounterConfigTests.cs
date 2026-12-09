@@ -103,7 +103,8 @@ namespace SOA.Tests
         static ConfigDatabase BuildMinimal(out EncounterDef enc)
         {
             var cfg = new GameConfig();
-            // 一只伙伴提供合法生态区 zoneX
+            // 权威生态区显式声明 zoneX（不再由伙伴 homeZone 隐式回退）
+            cfg.zones.Add(new ZoneDef { zoneId = "zoneX", nameZh = "X区" });
             cfg.companions.Add(new CompanionDef
             {
                 id = "c0", lineage = Lineage.AbyssBeast, role = CombatRole.Tank,

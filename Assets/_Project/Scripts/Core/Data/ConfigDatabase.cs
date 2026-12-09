@@ -60,39 +60,50 @@ namespace SOA.Core.Data
         public bool HasZone(string id) => id != null && _zones.ContainsKey(id);
 
         /// <summary>
-        /// 合法生态区集合。优先取权威 <c>zones</c> 配置表；配置未提供 zones 时（如最小化单测/旧配置）
-        /// 回退到由伙伴 homeZone 汇总，保证向后兼容。
+        /// 合法生态区集合，一律取权威 <c>zones</c> 配置表（不再由伙伴 homeZone 隐式回退）。
+        /// 正式配置必须显式提供 zones；为空时返回空集，<see cref="Validate"/> 会据此报错。
         /// </summary>
         public HashSet<string> KnownZones()
         {
             var zones = new HashSet<string>();
-            if (_zones.Count > 0)
-            {
-                foreach (var z in Raw.zones) if (!string.IsNullOrEmpty(z.zoneId)) zones.Add(z.zoneId);
-                return zones;
-            }
-            foreach (var c in Raw.companions)
-                if (!string.IsNullOrEmpty(c.homeZone)) zones.Add(c.homeZone);
+            foreach (var z in Raw.zones) if (!string.IsNullOrEmpty(z.zoneId)) zones.Add(z.zoneId);
             return zones;
         }
 
         /// <summary>
-        /// 依据权威 zones 的 <c>unlockByEncounterId</c> 与已通关遭遇集合，算出当前已解锁的生态区。
-        /// 未配 zones 时返回 KnownZones()（全部视为解锁）。
+        /// 向后兼容重载：仅按遭遇前置解锁判定（视玩家腐蚀阶无限高，忽略 minCorruptionLevel 门槛）。
         /// </summary>
         public HashSet<string> ZonesUnlockedBy(ICollection<string> clearedEncounters)
+            => ZonesUnlockedBy(clearedEncounters, int.MaxValue);
+
+        /// <summary>
+        /// 依据权威 zones 的解锁门槛与玩家状态，算出当前已解锁的生态区。一个区解锁需同时满足：
+        ///   1. <c>unlockByEncounterId</c> 为空或已通关；
+        ///   2. <c>requiredClearedEncounters</c> 列出的多前置遭遇全部已通关；
+        ///   3. 玩家 <paramref name="corruptionLevel"/> ≥ <c>minCorruptionLevel</c>。
+        /// 未配 zones 时返回空集。
+        /// </summary>
+        public HashSet<string> ZonesUnlockedBy(ICollection<string> clearedEncounters, int corruptionLevel)
         {
             var unlocked = new HashSet<string>();
-            if (_zones.Count == 0) return KnownZones();
             foreach (var z in Raw.zones)
             {
                 if (string.IsNullOrEmpty(z.zoneId)) continue;
-                if (string.IsNullOrEmpty(z.unlockByEncounterId)
-                    || (clearedEncounters != null && clearedEncounters.Contains(z.unlockByEncounterId)))
-                    unlocked.Add(z.zoneId);
+                if (!Cleared(clearedEncounters, z.unlockByEncounterId)) continue;
+                if (corruptionLevel < z.minCorruptionLevel) continue;
+                bool allPrereq = true;
+                if (z.requiredClearedEncounters != null)
+                    foreach (var req in z.requiredClearedEncounters)
+                        if (!Cleared(clearedEncounters, req)) { allPrereq = false; break; }
+                if (allPrereq) unlocked.Add(z.zoneId);
             }
             return unlocked;
         }
+
+        // 前置遭遇是否满足：空 id 视为无门槛（恒满足）。
+        static bool Cleared(ICollection<string> clearedEncounters, string encounterId)
+            => string.IsNullOrEmpty(encounterId)
+               || (clearedEncounters != null && clearedEncounters.Contains(encounterId));
 
         static T Get<T>(Dictionary<string, T> dict, string id, string kind)
         {
@@ -135,11 +146,24 @@ namespace SOA.Core.Data
 
         void ValidateZones(List<string> errors)
         {
-            if (_zones.Count == 0) return; // 未配权威 zones 则跳过（回退 homeZone 模式）
+            if (_zones.Count == 0)
+            {
+                // 正式配置必须显式提供权威生态区，不再隐式回退伙伴 homeZone。
+                errors.Add("zones 未配置：正式配置必须提供权威生态区列表（zones）");
+                return;
+            }
             var zones = KnownZones();
             foreach (var z in Raw.zones)
+            {
                 if (!string.IsNullOrEmpty(z.unlockByEncounterId) && !_encounters.ContainsKey(z.unlockByEncounterId))
                     errors.Add($"zone {z.zoneId}: 前置解锁遭遇不存在 {z.unlockByEncounterId}");
+                if (z.minCorruptionLevel < 0)
+                    errors.Add($"zone {z.zoneId}: minCorruptionLevel 不能为负 {z.minCorruptionLevel}");
+                if (z.requiredClearedEncounters != null)
+                    foreach (var req in z.requiredClearedEncounters)
+                        if (string.IsNullOrEmpty(req) || !_encounters.ContainsKey(req))
+                            errors.Add($"zone {z.zoneId}: requiredClearedEncounters 前置遭遇不存在 {req}");
+            }
             foreach (var c in Raw.companions)
                 if (!string.IsNullOrEmpty(c.homeZone) && !zones.Contains(c.homeZone))
                     errors.Add($"{c.id}: homeZone 不在权威生态区内 {c.homeZone}");
