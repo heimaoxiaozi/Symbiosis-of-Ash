@@ -172,6 +172,13 @@ namespace SOA.Core.Data
             if (burst.fullBurstDuration <= 0f) errors.Add("combat.burst.fullBurstDuration 必须为正");
             if (burst.fullBurstDamageMul < 1f) errors.Add("combat.burst.fullBurstDamageMul 不能小于 1");
 
+            var fire = combat.fire ?? new FireTuningDef();
+            if (fire.shotDamage <= 0f) errors.Add("combat.fire.shotDamage 必须为正");
+            if (fire.autoFireInterval <= 0f) errors.Add("combat.fire.autoFireInterval 必须为正");
+            if (fire.autoAimRadius <= 0f) errors.Add("combat.fire.autoAimRadius 必须为正");
+            if (fire.burstGainOnDealt < 0f) errors.Add("combat.fire.burstGainOnDealt 不能为负");
+            if (fire.burstGainOnHit < 0f) errors.Add("combat.fire.burstGainOnHit 不能为负");
+
             var recoil = combat.recoil ?? new RecoilTuningDef();
             ValidateRecoilStage(errors, "burstFire", recoil.burstFire);
             ValidateRecoilStage(errors, "heavy", recoil.heavy);

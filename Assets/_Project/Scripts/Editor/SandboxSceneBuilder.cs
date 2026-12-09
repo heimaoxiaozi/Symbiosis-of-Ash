@@ -387,7 +387,7 @@ namespace SOA.EditorTools
             var prologueTitle = GothicUiTheme.CreateText("PrologueTitle", prologuePanel.transform, "序章 I · 绝望逃亡", 24, TextAnchor.UpperLeft, GothicUiTheme.GoldTrim, true);
             prologueTitle.rectTransform.offsetMin = new Vector2(20f, 40f);
             prologueTitle.rectTransform.offsetMax = new Vector2(-210f, -10f);
-            var prologueSub = GothicUiTheme.CreateText("PrologueSub", prologuePanel.transform, "逃亡 → 铁颚伏击 → 荒野救援 → 共生融合 → 加油站营地", 15, TextAnchor.LowerLeft, GothicUiTheme.MutedText, false);
+            var prologueSub = GothicUiTheme.CreateText("PrologueSub", prologuePanel.transform, "逃亡 → 铁颚伏击 → 荒野救援 → 爆裂连携 → 加油站营地", 15, TextAnchor.LowerLeft, GothicUiTheme.MutedText, false);
             prologueSub.rectTransform.offsetMin = new Vector2(20f, 10f);
             prologueSub.rectTransform.offsetMax = new Vector2(-210f, -44f);
             var prologueNextBtn = GothicUiTheme.CreateButton("Btn_AdvancePrologue", prologuePanel.transform, "推进序章 ▸", 20,
@@ -739,7 +739,7 @@ namespace SOA.EditorTools
             squadVlg.childControlHeight = false;
             squadVlg.childForceExpandWidth = true;
 
-            AddSectionHeader(squadRoot, "ACTIVE SQUAD · 随行出战（上限 2 只，点击切换当前编辑与融合对象）");
+            AddSectionHeader(squadRoot, "ACTIVE SQUAD · 随行出战（上限 2 只，点击切换当前编辑对象）");
             var activeContainer = CreateVerticalListContainer("ActiveSlotsList", squadRoot, 200f);
 
             AddSectionHeader(squadRoot, "SAFEHOUSE BASE SLOTS · 安全屋驻守岗（最多 3 岗：警戒 / 分泌 / 疗养）");

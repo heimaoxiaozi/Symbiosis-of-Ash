@@ -45,7 +45,7 @@ dotnet run --project tools/CoreTests -c Release
 ## 目录速览
 
 ```
-Assets/_Project/Scripts/Core/      纯 C# 规则层（Data / Roster / Bonding / Combat/Stance / Combat/Cover / Combat/Aim / Combat/Burst / Combat/Feel / Combat/Damage / Combat/Encounter / Combat/UtilityAI[降级] / Combat/Fusion[阶段B退役]）
+Assets/_Project/Scripts/Core/      纯 C# 规则层（Data / Roster / Bonding / Combat/Stance / Combat/Cover / Combat/Aim / Combat/Burst / Combat/Feel / Combat/Damage / Combat/Encounter / Combat/UtilityAI[降级]；Combat/Fusion 已于阶段B 删除）
 Assets/_Project/Scripts/Runtime/   MonoBehaviour 表现层（Bootstrap / Input / Camera / Actors / Combat / UI）
 Assets/_Project/Scripts/Editor/    菜单 SOA → Build Combat Sandbox
 Assets/_Project/Tests/EditMode/    NUnit 测试

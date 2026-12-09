@@ -49,6 +49,9 @@ namespace SOA.Core
             Stance = new CombatStanceMachine(Bus);
             Cover = new CoverState(db.Combat.cover, Bus);
             Burst = new BurstController(db.Combat.burst, Bus);
+            // 每场遭遇开打时重置战斗层：起身回 Aiming、掩体修满、Burst 能量与连携清零。
+            // 否则上一场碎掉的掩体 / 残留的 Full Burst 会带进下一场（撤退、团灭重开同理）。
+            Bus.Subscribe<EncounterStarted>(_ => ResetCombatState());
             WeakPoints = new WeakPointTracker(Bus);
             Death = new DeathRules(Bus);
             Bonding = new BondingService(db);
@@ -175,6 +178,14 @@ namespace SOA.Core
             GrantRewards(PendingCorpseBag.contents);
             PendingCorpseBag.Clear();
             return true;
+        }
+
+        /// <summary>战斗层回到开场状态：Aiming、掩体满耐久、Burst 清零。遭遇开始时自动调用。</summary>
+        public void ResetCombatState()
+        {
+            Stance.EnterAiming();
+            Cover.Reset();
+            Burst.Reset();
         }
 
         /// <summary>战斗手感调参入口（Aiming/Cover/Burst/后坐力）。</summary>

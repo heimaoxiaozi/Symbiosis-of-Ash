@@ -60,12 +60,17 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 - 连携窗口：`TryAdvance(stage)` 在窗口内依次 I→II→III 衔接，集满后进入 `Full`（发布 `FullBurstTriggered`）；`Tick(dt)` 推进 / 回落窗口；每步发布 `BurstStageAdvanced`。
 - 每名角色数据声明可担当的 Burst 阶位（`companions.json`）。
 - **取代旧的共生融合大招**。
+- 每场遭遇开始（`EncounterStarted`）由 `GameSession.ResetCombatState()` 统一重置：起身回 Aiming、掩体修满、Burst 能量与连携清零。
 
 ### 2.5 后坐力 / 弹簧阻尼参数 RecoilProfile（`Core/Combat/Feel`，纯数据）
 
 - 结构体字段：`kickAmplitude`、`stiffness`（回正刚度 / 衰减率）、`delay`（多部位相位延迟）、`damping`（阻尼系数）。
 - 分 `burstFire`（连射：小幅高频）与 `heavy`（重击 / 冲击波：大幅低频 + 长回弹 + 镜头微震）两档，来自 `rules.json` 的 `combat.recoil`。
 - Core 只持有参数、`SpringDamper`（纯逻辑半隐式欧拉积分器）与 `RecoilProfile.Pick`；逐帧弹簧求解由 Runtime 的 `RecoilShaker` 应用到部位（阶段 B 已落地：经 `CombatFeedbackBus.RecoilRequested(heavy)` 触发，连射/重击分档，支持 `delay`）。
+
+### 2.5.1 主角开火与 Burst 充能（`combat.fire`）
+
+- `shotDamage`、`autoFireInterval`、`autoAimRadius`、`burstGainOnDealt`、`burstGainOnHit` 均来自 `rules.json` 的 `combat.fire`（阶段 B 从 `PlayerActor` 序列化字段迁入，Runtime 不再写死），`ConfigDatabase.ValidateCombat` 校验范围。
 
 ### 2.6 弱点 WeakPointTracker（`Core/Combat/Damage`，沿用）
 

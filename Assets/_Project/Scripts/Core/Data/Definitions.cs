@@ -206,9 +206,20 @@ namespace SOA.Core.Data
         public RecoilStageDef heavy = new RecoilStageDef { kickAmplitude = 0.14f, stiffness = 60f, delay = 0.03f, damping = 9f };
     }
 
+    /// <summary>主角自动点射与 Burst 充能（阶段B 从 PlayerActor 写死的序列化字段迁入）。</summary>
+    public class FireTuningDef
+    {
+        public float shotDamage = 18f;         // 单发基础伤害（弱点/暴击倍率由 WeakPointTracker 再乘）
+        public float autoFireInterval = 0.5f;  // 自动点射间隔（秒）
+        public float autoAimRadius = 18f;      // 自动索敌半径（世界单位）
+        public float burstGainOnDealt = 0.6f;  // 造成伤害 → Burst 能量的系数
+        public float burstGainOnHit = 0.5f;    // 承受伤害 → Burst 能量的系数
+    }
+
     /// <summary>战斗手感总调参，JSON 中的 "combat" 段。缺省也有安全默认值。</summary>
     public class CombatTuningDef
     {
+        public FireTuningDef fire = new FireTuningDef();
         public CoverTuningDef cover = new CoverTuningDef();
         public AimTuningDef aim = new AimTuningDef();
         public BurstTuningDef burst = new BurstTuningDef();

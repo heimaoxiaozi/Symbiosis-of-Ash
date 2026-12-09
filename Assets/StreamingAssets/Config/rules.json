@@ -38,6 +38,13 @@
     "maxRewardMul": 3.0
   },
   "combat": {
+    "fire": {
+      "shotDamage": 18.0,
+      "autoFireInterval": 0.5,
+      "autoAimRadius": 18.0,
+      "burstGainOnDealt": 0.6,
+      "burstGainOnHit": 0.5
+    },
     "cover": {
       "maxDurability": 300.0,
       "regenPerSec": 0.0

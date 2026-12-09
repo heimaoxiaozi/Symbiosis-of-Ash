@@ -16,16 +16,15 @@ namespace SOA.Runtime
     {
         [SerializeField] OneThumbInput input;
         [SerializeField] Camera cam;
-        [SerializeField] float shotDamage = 18f;
-        [SerializeField] float autoAimRadius = 18f;
-        [SerializeField] float autoFireInterval = 0.5f;
         [SerializeField] bool enableAutoFire = true;
-        [Tooltip("开火/受击为 Burst 槽充能的系数")]
-        [SerializeField] float burstGainOnDealt = 0.6f;
-        [SerializeField] float burstGainOnHit = 0.5f;
         [SerializeField] LayerMask tapMask = ~0;
 
         IActorView _view;
+
+        // 开火 / 索敌 / Burst 充能数值一律读 rules.json 的 combat.fire（红线：Runtime 不写死规则数值）。
+        static FireTuningDef Fire =>
+            GameBootstrap.Session?.CombatTuning?.fire ?? s_defaultFire;
+        static readonly FireTuningDef s_defaultFire = new FireTuningDef();
         float _autoFireTimer;
         float _aimYaw;   // 当前水平偏转角（度），安全扇形内
         float _aimPitch; // 当前垂直偏转角（度）
@@ -73,10 +72,10 @@ namespace SOA.Runtime
                 _autoFireTimer -= Time.deltaTime;
                 if (_autoFireTimer <= 0f)
                 {
-                    var target = FindWeakPointTarget(autoAimRadius) ?? NearestEnemy(autoAimRadius);
+                    var target = FindWeakPointTarget(Fire.autoAimRadius) ?? NearestEnemy(Fire.autoAimRadius);
                     if (target != null)
                     {
-                        _autoFireTimer = autoFireInterval;
+                        _autoFireTimer = Fire.autoFireInterval;
                         FireAt(target, s.WeakPoints.IsExposed(target.Id));
                     }
                 }
@@ -101,7 +100,7 @@ namespace SOA.Runtime
         {
             var s = GameBootstrap.Session;
             if (s == null || s.Stance.InCover) return;
-            var target = FindWeakPointTarget(autoAimRadius) ?? NearestEnemy(autoAimRadius);
+            var target = FindWeakPointTarget(Fire.autoAimRadius) ?? NearestEnemy(Fire.autoAimRadius);
             if (target == null) return;
             FireAt(target, s.WeakPoints.IsExposed(target.Id));
         }
@@ -161,7 +160,7 @@ namespace SOA.Runtime
                 if (marker != null && marker.Visible) { target = marker.Owner; tappedWeakPoint = true; }
                 else target = hit.collider.GetComponentInParent<EnemyActor>();
             }
-            if (target == null) target = NearestEnemy(autoAimRadius);
+            if (target == null) target = NearestEnemy(Fire.autoAimRadius);
             if (target == null) return;
 
             FireAt(target, tappedWeakPoint);
@@ -176,7 +175,7 @@ namespace SOA.Runtime
             // 后坐力挫动：Full Burst 期间用重击档，否则连射档（参数来自 combat.recoil）。
             CombatFeedbackBus.RaiseRecoil(s.Burst.IsFullBurst);
 
-            float dmg = s.WeakPoints.ResolvePlayerShot(target.Id, shotDamage, tappedWeakPoint, out bool crit);
+            float dmg = s.WeakPoints.ResolvePlayerShot(target.Id, Fire.shotDamage, tappedWeakPoint, out bool crit);
             DealDamage(target, dmg, crit);
             CombatFeedbackBus.RaiseShotTracer(transform.position + Vector3.up * 1.1f, target.transform.position + Vector3.up * 1.0f, crit);
             if (crit)
@@ -192,7 +191,7 @@ namespace SOA.Runtime
             var s = GameBootstrap.Session;
             float dmg = baseDamage * s.Burst.OutgoingDamageMultiplier; // Full Burst 期间全队增伤
             e.TakeDamage(dmg, isCritical);
-            s.Burst.AddGauge(dmg * burstGainOnDealt); // 开火为 Burst 槽充能
+            s.Burst.AddGauge(dmg * Fire.burstGainOnDealt); // 开火为 Burst 槽充能
         }
 
         public void ReceiveHit(float damage)
@@ -204,7 +203,7 @@ namespace SOA.Runtime
             // 受击镜头微震：幅度收敛，不晃动 9:16 竖屏视觉锁定（Cover 下尤其克制）。
             CombatFeedbackBus.RaiseCameraShake(s.Stance.InCover ? 0.10f : 0.18f, 0.16f);
             CombatFeedbackBus.RaiseHitStop(0.03f);
-            s.Burst.AddGauge(damage * burstGainOnHit);
+            s.Burst.AddGauge(damage * Fire.burstGainOnHit);
             CombatFeedbackBus.RaiseDamagePopup(transform.position + Vector3.up * 1.8f, damage, false, true);
             var outcome = s.DamagePlayer(damage, out var sacrificed); // Cover 态由掩体血条承伤
             if (outcome == LethalOutcome.SacrificeTriggered)

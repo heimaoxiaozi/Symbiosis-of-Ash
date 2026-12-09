@@ -131,6 +131,7 @@ namespace SOA.Runtime
         Vector3 _targetVel, _vel;
         float _velStamp = -1f;
         float _moveBlend, _phase, _facing = 1f, _flip = 1f;
+        bool _facingExplicit; // 只有显式 SetFacing 过才按 baseFacing 翻转；否则保持原图朝向
         float _attackT = -1f, _flashT, _flashDur, _jitter;
         Color _flashColor = Color.white;
         Vector4 _jitterSigns;
@@ -208,15 +209,15 @@ namespace SOA.Runtime
         public void TriggerAttack(Vector3 targetPos)
         {
             _attackT = 0f;
-            float dx = Vector3.Dot(targetPos - transform.position, CameraRight());
-            if (Mathf.Abs(dx) > 0.05f) SetFacing(dx);
+            // 越肩纵深交火：出招不再按目标左右翻转立绘（CLAUDE.md 红线 3 “不做横向翻转”），
+            // 朝向只由准星安全扇形偏转（PlayerActor.UpdateAim）驱动。需要显式朝向时仍可调用 SetFacing。
         }
 
         public void TriggerHit() => Flash(hitFlashColor, hitFlashDuration);
 
         public void SetFacing(float dirX)
         {
-            if (Mathf.Abs(dirX) > 0.0001f) _facing = Mathf.Sign(dirX);
+            if (Mathf.Abs(dirX) > 0.0001f) { _facing = Mathf.Sign(dirX); _facingExplicit = true; }
         }
 
         // ======================= IActorAnimationIntents（接 Spine 2D 的只读预留） =======================
@@ -533,11 +534,9 @@ namespace SOA.Runtime
             _vel = Vector3.Lerp(_vel, _targetVel, 1f - Mathf.Exp(-12f * dt));
             float speed01 = Mathf.Clamp01(_vel.magnitude / Mathf.Max(0.01f, anim.runSpeedReference));
             _moveBlend = Mathf.MoveTowards(_moveBlend, speed01 > 0.05f ? speed01 : 0f, dt * 4f);
-            float dx = Vector3.Dot(_vel, CameraRight());
-            if (Mathf.Abs(dx) > 0.15f && _attackT < 0f) _facing = Mathf.Sign(dx);
-
-            // 左右翻转：缩放 X 平滑过渡（看起来像转身）
-            float targetFlip = _facing * _rig.baseFacing;
+            // 越肩纵深：不再按移动速度左右翻转（红线 3）。默认按原图朝向绘制；
+            // 只有外部显式 SetFacing 时才翻转（保留给将来需要侧身的单位），平滑过渡看起来像转身。
+            float targetFlip = _facingExplicit ? _facing * _rig.baseFacing : 1f;
             _flip = Mathf.MoveTowards(_flip, targetFlip, dt * 2f / Mathf.Max(0.01f, flipTime));
             float fx = Mathf.Abs(_flip) < 0.06f ? 0.06f * Mathf.Sign(targetFlip) : _flip;
             _rigRoot.localScale = new Vector3(fx, 1f, 1f);
