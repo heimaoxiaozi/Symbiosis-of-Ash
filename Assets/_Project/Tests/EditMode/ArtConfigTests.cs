@@ -169,5 +169,14 @@ namespace SOA.Tests
             Assert.That(all, Does.Contain("rig.hand.pivot 必须是 [u, v] 两个数"));
             Assert.That(all, Does.Contain("rig.footL 缺失"));
         }
+
+        [Test]
+        public void SpriteMetas_AreTexture2D()
+        {
+            // 回归：极简 .meta 被 Unity 6 升级后曾变成 Cube（textureShape: 2），立绘全部读不到
+            var dir = Path.Combine(FindSpritesRoot(), "Characters");
+            foreach (var meta in Directory.GetFiles(dir, "*.png.meta"))
+                StringAssert.DoesNotContain("textureShape: 2", File.ReadAllText(meta), meta);
+        }
     }
 }

@@ -1,0 +1,249 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f350eabb6bf0418faaa6ecf485efa301, type: 3}
+  m_Name: CharacterSpriteRegistry
+  m_EditorClassIdentifier: SOA.Runtime::SOA.Runtime.CharacterSpriteRegistry
+  entries:
+  - key: ash
+    texture: {fileID: 2800000, guid: 5aa661ba6a33440cae824c8c71b82e55, type: 3}
+    locomotion: 0
+    baseFacing: 1
+    worldHeight: 2.1
+    hoverHeight: 0
+    bodyPivot: {x: 0.5, y: 0.42}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.4
+        y: 0.8
+        width: 0.26
+        height: 0.2
+      pivot: {x: 0.55, y: 0.81}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.47
+        y: 0.47
+        width: 0.52
+        height: 0.26
+      pivot: {x: 0.58, y: 0.72}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0.25
+        y: 0
+        width: 0.22
+        height: 0.3
+      pivot: {x: 0.37, y: 0.3}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.53
+        y: 0
+        width: 0.25
+        height: 0.3
+      pivot: {x: 0.63, y: 0.3}
+  - key: ironjaw
+    texture: {fileID: 2800000, guid: 857dd853089c4feca99a55d5d3e8c32f, type: 3}
+    locomotion: 1
+    baseFacing: -1
+    worldHeight: 1.45
+    hoverHeight: 0
+    bodyPivot: {x: 0.5, y: 0.5}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.02
+        y: 0.36
+        width: 0.31
+        height: 0.34
+      pivot: {x: 0.3, y: 0.55}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.02
+        y: 0.1
+        width: 0.24
+        height: 0.28
+      pivot: {x: 0.18, y: 0.38}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0.47
+        y: 0.02
+        width: 0.18
+        height: 0.38
+      pivot: {x: 0.56, y: 0.4}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.76
+        y: 0.14
+        width: 0.17
+        height: 0.3
+      pivot: {x: 0.82, y: 0.44}
+  - key: weeping_halo
+    texture: {fileID: 2800000, guid: 2dd17485859a4c69ad45784113026515, type: 3}
+    locomotion: 2
+    baseFacing: 1
+    worldHeight: 2.5
+    hoverHeight: 0.35
+    bodyPivot: {x: 0.48, y: 0.45}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.38
+        y: 0.7
+        width: 0.24
+        height: 0.26
+      pivot: {x: 0.48, y: 0.71}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.38
+        y: 0.4
+        width: 0.22
+        height: 0.18
+      pivot: {x: 0.48, y: 0.55}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0.28
+        width: 0.4
+        height: 0.72
+      pivot: {x: 0.4, y: 0.66}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.6
+        y: 0.28
+        width: 0.4
+        height: 0.72
+      pivot: {x: 0.6, y: 0.66}
+  - key: boss_rust_tyrant
+    texture: {fileID: 2800000, guid: 2733253d36744640a9cda6a7743645bb, type: 3}
+    locomotion: 0
+    baseFacing: -1
+    worldHeight: 3
+    hoverHeight: 0
+    bodyPivot: {x: 0.5, y: 0.45}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.47
+        y: 0.72
+        width: 0.22
+        height: 0.21
+      pivot: {x: 0.57, y: 0.73}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.02
+        y: 0.12
+        width: 0.46
+        height: 0.5
+      pivot: {x: 0.27, y: 0.7}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0.22
+        y: 0
+        width: 0.22
+        height: 0.26
+      pivot: {x: 0.33, y: 0.26}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.55
+        y: 0
+        width: 0.22
+        height: 0.3
+      pivot: {x: 0.65, y: 0.3}
+  - key: mob_rust_ghoul
+    texture: {fileID: 2800000, guid: 5a283acc58404ab69a57bd6171be14e8, type: 3}
+    locomotion: 1
+    baseFacing: 1
+    worldHeight: 1.35
+    hoverHeight: 0
+    bodyPivot: {x: 0.5, y: 0.5}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.7
+        y: 0.34
+        width: 0.3
+        height: 0.48
+      pivot: {x: 0.72, y: 0.6}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.66
+        y: 0.04
+        width: 0.17
+        height: 0.38
+      pivot: {x: 0.72, y: 0.42}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0.46
+        y: 0
+        width: 0.2
+        height: 0.42
+      pivot: {x: 0.55, y: 0.45}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.08
+        y: 0.08
+        width: 0.34
+        height: 0.4
+      pivot: {x: 0.28, y: 0.5}
+  - key: mob_spire_acolyte
+    texture: {fileID: 2800000, guid: 745f73ac197444f3b8a62f242ebe7626, type: 3}
+    locomotion: 0
+    baseFacing: 1
+    worldHeight: 2
+    hoverHeight: 0
+    bodyPivot: {x: 0.5, y: 0.42}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.42
+        y: 0.79
+        width: 0.24
+        height: 0.21
+      pivot: {x: 0.53, y: 0.8}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.76
+        y: 0.58
+        width: 0.22
+        height: 0.26
+      pivot: {x: 0.7, y: 0.74}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0.32
+        y: 0
+        width: 0.18
+        height: 0.2
+      pivot: {x: 0.42, y: 0.2}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.56
+        y: 0
+        width: 0.2
+        height: 0.2
+      pivot: {x: 0.64, y: 0.2}
