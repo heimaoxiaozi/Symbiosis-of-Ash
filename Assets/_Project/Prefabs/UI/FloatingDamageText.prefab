@@ -111,3 +111,4 @@ MonoBehaviour:
   label: {fileID: 4491223107461982774}
   lifetime: 0.85
   riseSpeed: 95
+  heavyThreshold: 40

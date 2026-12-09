@@ -38,6 +38,8 @@ namespace SOA.EditorTools
             if (!assetPath.StartsWith(Folder + "/")) return;
             var ti = (TextureImporter)assetImporter;
             ti.textureType = TextureImporterType.Sprite;
+            // 必须显式指定 2D：旧版极简 .meta 被 Unity 6 升级后可能默认成 Cube，导致读不到 Texture2D
+            ti.textureShape = TextureImporterShape.Texture2D;
             ti.spriteImportMode = SpriteImportMode.Single;
             ti.alphaIsTransparency = true;
             ti.alphaSource = TextureImporterAlphaSource.FromInput;
@@ -48,6 +50,7 @@ namespace SOA.EditorTools
             ti.textureCompression = TextureImporterCompression.Compressed;
             var settings = new TextureImporterSettings();
             ti.ReadTextureSettings(settings);
+            settings.textureShape = TextureImporterShape.Texture2D;
             settings.spriteMeshType = SpriteMeshType.Tight;
             settings.spriteAlignment = (int)SpriteAlignment.BottomCenter;
             ti.SetTextureSettings(settings);

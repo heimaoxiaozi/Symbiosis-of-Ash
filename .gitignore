@@ -162,3 +162,6 @@ _to_delete/
 
 # NUnitLite 默认输出的测试结果文件
 TestResult.xml
+
+# 开发截图（SOA → Dev → Play And Capture）
+/Screenshots/
