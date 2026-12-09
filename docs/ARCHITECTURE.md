@@ -152,9 +152,11 @@ Charging ───────────────▶ Armor ─────�
 
 - Core 只负责**生成/解析 JSON 字符串**；文件读写路径由 Runtime 传入（`File.WriteAllText(path, SaveSystem.ToJson(session))` / `SaveSystem.LoadInto(json, session)`）。
 - 序列化内容：Roster 的 2+3 槽位结构（含空岗下标）、每只 `CompanionInstance`（阶位/招式熟练度/visualParts/器官等）、`PlayerVitals`（血量/理智上限/侵蚀度）、`WorldProgress` 与当前序章阶段。
-- 不依赖任何 JSON 库：内置 `Json`（纯 C# 读写，整数类型按原值输出不经 double、浮点 InvariantCulture「R」往返、控制字符转义、确定性 key 顺序；非法 JSON 抛 `JsonException`）。
-- `SaveSystem.Validate(save, db?)` 收集全部问题：版本、随行上限、驻守槽位越界/重复、`instanceId` 唯一、`InstanceSeq` 须大于已有实例序号（防读档后新建伙伴 ID 碰撞）、序章阶段合法；传入 `ConfigDatabase` 时再校验 `defId`/`skillId`/`devouredOrgans`/`currentZone` 是否存在。
-- `SaveSystem.Restore(save, session, out warnings)` 做单条脏数据隔离：某只伙伴/某个驻守槽位无法重建时跳过并记入 warnings，其余照常恢复；`InstanceSeq` 读档后自动跨过已恢复实例的最大序号。
+- 不依赖任何 JSON 库：内置 `Json`（纯 C# 读写）。数字模型为 `long | double`：整数（无小数点/指数且在 long 范围内）解析为 `long` 无损保全 64 位精度，其余为 `double`（「R」往返、InvariantCulture）。控制字符转义、`\uXXXX`（含 UTF-16 代理对）、确定性 key 顺序；写出 `NaN/Infinity` 降级为 `0` 并可经 `Json.Write(v, pretty, onInvalidNumber)` 诊断回调告警；非法 JSON 抛 `JsonException`。
+- **分级校验/加载**（`SaveIssue{Severity,Code,Message}` + `SaveValidationResult`/`SaveLoadResult`）：
+  - `ValidateDetailed(save, db?)` 区分 `Error`（版本不支持、roster/player/world 缺失、`instanceId` 冲突、随行越界——破坏整档一致性）与 `Warning`（未知 lineage、越界/重复/未解锁驻守槽、失效 `skillId`/`devouredOrgans`、非标准 `instanceId`、`InstanceSeq` 偏小、未知 `currentZone`/序章阶段——可隔离）。`Validate(save, db?)→List<string>` 为向后兼容包装。
+  - `Load(save, session, db?)` / `LoadFromJson(json, session, db?)` → `SaveLoadResult`：有 `Error` 则**拒绝覆盖会话**（`Loaded=false`）；否则尽力恢复、脏数据作为 `Warning` 汇总。`Restore(save, session, out warnings)` 仍是尽力而为的旧接口。
+  - `InstanceSeq` 读档后自动取 `max(存档值, 已恢复实例最大序号+1)`；实例 id 契约 `cmp_<非负整数>`，非标准格式记 `Warning` 而非静默当 0（`TryParseInstanceSeq`）。
 - `PrologueController.RestorePhase(phase)` 静默恢复；`RestorePhase(phase, true)` / `RestoreAndNotify(phase)` 在读档后广播 `ProloguePhaseChanged`（恢复到加油站篝火阶段时并发 `PrologueCompleted`），供表现层/安全屋解锁同步。
 
 ---
