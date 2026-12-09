@@ -28,6 +28,8 @@ namespace SOA.Core.Roster
 
         public IReadOnlyList<CompanionInstance> Active => _active;
         public int UnlockedBaseSlots => _unlockedBaseSlots;
+        public int ActiveSlots => _rules.activeSlots;
+        public int BaseSlotsMax => _rules.baseSlotsMax;
         public int Capacity => _rules.activeSlots + _unlockedBaseSlots;
         public int Count
         {
@@ -132,6 +134,20 @@ namespace SOA.Core.Roster
             _active.Remove(c);
             _bus?.Publish(new CompanionReleased { instanceId = c.instanceId, defId = c.defId, zone = currentZone });
             return ReleaseResult.Ok;
+        }
+
+        /// <summary>
+        /// 存档恢复：直接写入槽位结构（随行列表 + 驻守数组），不发布结缘事件。
+        /// <paramref name="baseSlots"/> 按下标对齐（null 表示空岗），长度不超过 baseSlotsMax。
+        /// </summary>
+        public void RestoreFrom(int unlockedBaseSlots, IList<CompanionInstance> active, IList<CompanionInstance> baseSlots)
+        {
+            _active.Clear();
+            if (active != null)
+                foreach (var c in active) _active.Add(c);
+            _unlockedBaseSlots = System.Math.Min(System.Math.Max(0, unlockedBaseSlots), _rules.baseSlotsMax);
+            for (int i = 0; i < _base.Length; i++)
+                _base[i] = (baseSlots != null && i < baseSlots.Count) ? baseSlots[i] : null;
         }
 
         /// <summary>传承核心只对新伙伴已掌握的同名招式生效（继承“部分招式经验”）。</summary>

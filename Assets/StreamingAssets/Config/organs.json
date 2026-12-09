@@ -22,6 +22,31 @@
       "stabilityCost": 22,
       "requiredTier": 2,
       "visualPartId": "part_spore_sacs"
+    },
+    {
+      "id": "foundry_colossus_core",
+      "nameZh": "熔炉泰坦·熔心",
+      "sourceBossId": "boss_foundry_colossus",
+      "grantsSkillId": "organ_magma_core",
+      "compatibleLineages": [
+        "MechaGraft",
+        "AbyssBeast"
+      ],
+      "stabilityCost": 20,
+      "requiredTier": 2,
+      "visualPartId": "part_magma_core"
+    },
+    {
+      "id": "black_sun_matrix_eye",
+      "nameZh": "黑日母巢·神瞳",
+      "sourceBossId": "boss_black_sun_herald",
+      "grantsSkillId": "organ_black_hole",
+      "compatibleLineages": [
+        "FallenAngel"
+      ],
+      "stabilityCost": 28,
+      "requiredTier": 3,
+      "visualPartId": "part_void_halo"
     }
   ]
 }

@@ -92,6 +92,68 @@
         "overloadTriggerOwnerHp": 0.2,
         "disengageCooldown": 20
       }
+    },
+    {
+      "id": "hellforge",
+      "nameZh": "熔炉巨灵",
+      "nameEn": "Hellforge",
+      "lineage": "MechaGraft",
+      "role": "Tank",
+      "dietGroup": "mecha_graft",
+      "homeZone": "zone4_acid_foundry",
+      "baseHp": 300,
+      "baseAttack": 20,
+      "moveSpeed": 4.5,
+      "defaultSkills": [
+        "hellforge_lava_spray",
+        "hellforge_slag_cannon",
+        "hellforge_bulwark",
+        "hellforge_molten_charge"
+      ],
+      "fusion": {
+        "armorNameZh": "熔炉重装巨像",
+        "overloadNameZh": "炽核熔毁兽",
+        "gaugeMax": 100,
+        "armorDuration": 14,
+        "armorDamageReduction": 0.65,
+        "armorDamageMul": 1.5,
+        "overloadDamageMul": 3.2,
+        "overloadHpDrainPerSec": 0.04,
+        "overloadLifesteal": 0.3,
+        "overloadTriggerOwnerHp": 0.2,
+        "disengageCooldown": 24
+      }
+    },
+    {
+      "id": "void_eclipse",
+      "nameZh": "蚀日残影",
+      "nameEn": "Void Eclipse",
+      "lineage": "FallenAngel",
+      "role": "Controller",
+      "dietGroup": "void_old_god",
+      "homeZone": "zone5_black_sun_spire",
+      "baseHp": 160,
+      "baseAttack": 32,
+      "moveSpeed": 6.2,
+      "defaultSkills": [
+        "void_singularity",
+        "void_eclipse_lance",
+        "void_gravity_well",
+        "void_umbral_blink"
+      ],
+      "fusion": {
+        "armorNameZh": "蚀日虚空代行者",
+        "overloadNameZh": "黑日噬界神陨",
+        "gaugeMax": 100,
+        "armorDuration": 10,
+        "armorDamageReduction": 0.3,
+        "armorDamageMul": 1.8,
+        "overloadDamageMul": 3.8,
+        "overloadHpDrainPerSec": 0.055,
+        "overloadLifesteal": 0.2,
+        "overloadTriggerOwnerHp": 0.2,
+        "disengageCooldown": 24
+      }
     }
   ]
 }

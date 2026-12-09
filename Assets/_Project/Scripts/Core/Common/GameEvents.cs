@@ -39,4 +39,8 @@ namespace SOA.Core
     public struct WeakPointExposed { public int targetId; public float duration; }
     public struct CompanionSacrificed { public string instanceId; }
     public struct PlayerRevived { public string campfireId; public int corruptionLevel; }
+
+    // ---- 序章流程事件（供剧情演出 / 镜头 / 刷怪 / 篝火订阅） ----
+    public struct ProloguePhaseChanged { public Narrative.ProloguePhase from; public Narrative.ProloguePhase to; }
+    public struct PrologueCompleted { public Narrative.ProloguePhase finalPhase; }
 }
