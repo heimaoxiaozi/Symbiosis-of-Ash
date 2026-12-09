@@ -67,10 +67,12 @@ namespace SOA.Tests
             // 校验通过
             Assert.That(SaveSystem.Validate(b, s.Db), Is.Empty);
 
-            // 恢复到全新会话后再采集，整串一致
+            // 恢复到全新会话后再采集，整串一致（savedAtUnix 每次采集都会变，比较前对齐）
             var restored = new GameSession(s.Db, playerMaxHp: 1f);
             SaveSystem.Restore(b, restored);
-            Assert.That(SaveSystem.ToJson(restored), Is.EqualTo(json));
+            var recap = SaveSystem.Capture(restored);
+            recap.savedAtUnix = b.savedAtUnix;
+            Assert.That(SaveSystem.Serialize(recap), Is.EqualTo(json));
         }
 
         [Test]
@@ -227,6 +229,128 @@ namespace SOA.Tests
             Assert.That(joined, Does.Contain("不存在的伙伴定义"));
             Assert.That(joined, Does.Contain("不存在的招式"));
             Assert.That(joined, Does.Contain("序章阶段"));
+        }
+
+        [Test]
+        public void Validate_FlagsInstanceSeqTooSmall()
+        {
+            var db = TestConfig.Load();
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 1, // 已有 cmp_0005，seq 必须 > 5
+                roster = new RosterSave { unlockedBaseSlots = 1, active = { Comp("cmp_0005", "ironjaw", "AbyssBeast") } },
+                player = new VitalsSave { maxHp = 200f },
+                world = new WorldSave { currentZone = "zone1_rust_overpass", prologuePhase = 0 },
+            };
+            Assert.That(string.Join("\n", SaveSystem.Validate(save, db)), Does.Contain("InstanceSeq"));
+        }
+
+        [Test]
+        public void Validate_FlagsUnknownOrgan_AndUnknownZone()
+        {
+            var db = TestConfig.Load();
+            var c = Comp("cmp_0001", "ironjaw", "AbyssBeast");
+            c.devouredOrgans.Add("no_such_organ");
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 2,
+                roster = new RosterSave { unlockedBaseSlots = 1, active = { c } },
+                player = new VitalsSave { maxHp = 200f },
+                world = new WorldSave { currentZone = "zone_nowhere", prologuePhase = 0 },
+            };
+            var joined = string.Join("\n", SaveSystem.Validate(save, db));
+            Assert.That(joined, Does.Contain("不存在的器官"));
+            Assert.That(joined, Does.Contain("生态区"));
+        }
+
+        [Test]
+        public void Validate_FlagsBaseSlotOutOfRange_AndDuplicate()
+        {
+            var db = TestConfig.Load();
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 10,
+                roster = new RosterSave
+                {
+                    unlockedBaseSlots = 3,
+                    baseSlots =
+                    {
+                        new BaseSlotSave { index = 5, companion = Comp("cmp_0001", "ironjaw", "AbyssBeast") },
+                        new BaseSlotSave { index = 1, companion = Comp("cmp_0002", "hellforge", "MechaGraft") },
+                        new BaseSlotSave { index = 1, companion = Comp("cmp_0003", "void_eclipse", "FallenAngel") },
+                    },
+                },
+                player = new VitalsSave { maxHp = 200f },
+                world = new WorldSave { currentZone = "zone1_rust_overpass", prologuePhase = 0 },
+            };
+            var joined = string.Join("\n", SaveSystem.Validate(save, db));
+            Assert.That(joined, Does.Contain("下标越界"));
+            Assert.That(joined, Does.Contain("下标重复"));
+        }
+
+        // ---------------- 恢复容错隔离 ----------------
+        [Test]
+        public void Restore_SkipsDirtyCompanion_AndKeepsTheRest()
+        {
+            var db = TestConfig.Load();
+            var good = Comp("cmp_0001", "ironjaw", "AbyssBeast");
+            var bad = Comp("cmp_0002", "weeping_halo", "NotARealLineage"); // 脏谱系
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 3,
+                roster = new RosterSave { unlockedBaseSlots = 1, active = { good, bad } },
+                player = new VitalsSave { maxHp = 200f, hp = 200f, baseSanityMax = 100f, sanity = 100f },
+                world = new WorldSave { currentZone = "zone1_rust_overpass", prologuePhase = 0 },
+            };
+            var session = new GameSession(db);
+            SaveSystem.Restore(save, session, out var warnings);
+            Assert.That(session.Roster.Active.Count, Is.EqualTo(1));
+            Assert.That(session.Roster.Active[0].defId, Is.EqualTo("ironjaw"));
+            Assert.That(string.Join("\n", warnings), Does.Contain("未知谱系"));
+        }
+
+        [Test]
+        public void Restore_OutOfRangeBaseSlot_DoesNotThrow_AndWarns()
+        {
+            var db = TestConfig.Load();
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 5,
+                roster = new RosterSave
+                {
+                    unlockedBaseSlots = 1,
+                    baseSlots = { new BaseSlotSave { index = 9, companion = Comp("cmp_0001", "ironjaw", "AbyssBeast") } },
+                },
+                player = new VitalsSave { maxHp = 200f },
+                world = new WorldSave { currentZone = "zone1_rust_overpass", prologuePhase = 0 },
+            };
+            var session = new GameSession(db);
+            List<string> warnings = null;
+            Assert.DoesNotThrow(() => SaveSystem.Restore(save, session, out warnings));
+            Assert.That(string.Join("\n", warnings), Does.Contain("越界"));
+        }
+
+        [Test]
+        public void Restore_BumpsInstanceSeqPastRestoredIds_NoCollision()
+        {
+            var db = TestConfig.Load();
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 1, // 故意偏小
+                roster = new RosterSave { unlockedBaseSlots = 1, active = { Comp("cmp_0009", "ironjaw", "AbyssBeast") } },
+                player = new VitalsSave { maxHp = 200f },
+                world = new WorldSave { currentZone = "zone1_rust_overpass", prologuePhase = 0 },
+            };
+            var session = new GameSession(db);
+            SaveSystem.Restore(save, session);
+            Assert.That(session.InstanceSeq, Is.GreaterThan(9));
+            Assert.That(session.NewInstanceId(), Is.Not.EqualTo("cmp_0009"));
         }
     }
 }

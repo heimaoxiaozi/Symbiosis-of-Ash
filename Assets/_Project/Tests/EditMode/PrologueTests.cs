@@ -116,6 +116,40 @@ namespace SOA.Tests
         }
 
         [Test]
+        public void RestorePhase_Silent_DoesNotBroadcast()
+        {
+            var (p, _, changes, completed) = Make();
+            p.RestorePhase(ProloguePhase.Phase3_FieldRescue);
+            Assert.That(p.Phase, Is.EqualTo(ProloguePhase.Phase3_FieldRescue));
+            Assert.That(changes, Is.Empty);
+            Assert.That(completed, Is.Empty);
+        }
+
+        [Test]
+        public void RestorePhase_Notify_BroadcastsChanged()
+        {
+            var (p, _, changes, completed) = Make();
+            p.RestorePhase(ProloguePhase.Phase3_FieldRescue, true);
+            Assert.That(p.Phase, Is.EqualTo(ProloguePhase.Phase3_FieldRescue));
+            Assert.That(changes.Count, Is.EqualTo(1));
+            Assert.That(changes[0].from, Is.EqualTo(ProloguePhase.NotStarted));
+            Assert.That(changes[0].to, Is.EqualTo(ProloguePhase.Phase3_FieldRescue));
+            Assert.That(completed, Is.Empty);
+        }
+
+        [Test]
+        public void RestoreAndNotify_ToFinalPhase_AlsoBroadcastsCompleted()
+        {
+            var (p, _, changes, completed) = Make();
+            p.RestoreAndNotify(ProloguePhase.Phase5_GasStationCamp);
+            Assert.That(p.IsComplete, Is.True);
+            Assert.That(changes.Count, Is.EqualTo(1));
+            Assert.That(changes[0].to, Is.EqualTo(ProloguePhase.Phase5_GasStationCamp));
+            Assert.That(completed.Count, Is.EqualTo(1));
+            Assert.That(completed[0].finalPhase, Is.EqualTo(ProloguePhase.Phase5_GasStationCamp));
+        }
+
+        [Test]
         public void GameSession_ExposesPrologue()
         {
             var session = new GameSession(TestConfig.Load());

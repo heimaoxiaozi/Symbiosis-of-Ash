@@ -11,8 +11,10 @@ on:
 permissions:
   contents: write
 
+# 全局串行组：所有 claude/** 与 codex/** 分支的同步共用一个组，按推送先后排队，
+# 逐个合入 main，避免并发合并互相顶掉提交（绝不 cancel-in-progress）。
 concurrency:
-  group: direct-sync-${{ github.ref }}
+  group: direct-sync-main
   cancel-in-progress: false
 
 jobs:

@@ -48,7 +48,19 @@ namespace SOA.Core.Save
 
         static void WriteNumber(StringBuilder sb, object v)
         {
-            // 统一转 double 输出；整数值不带小数点。
+            // 整数类型直接按原值输出，绝不经过 double，避免大整数（如 Unix 时间戳）丢精度。
+            switch (v)
+            {
+                case byte b: sb.Append(((long)b).ToString(CultureInfo.InvariantCulture)); return;
+                case sbyte sb8: sb.Append(((long)sb8).ToString(CultureInfo.InvariantCulture)); return;
+                case short s16: sb.Append(((long)s16).ToString(CultureInfo.InvariantCulture)); return;
+                case ushort us16: sb.Append(((long)us16).ToString(CultureInfo.InvariantCulture)); return;
+                case int i32: sb.Append(((long)i32).ToString(CultureInfo.InvariantCulture)); return;
+                case uint u32: sb.Append(((long)u32).ToString(CultureInfo.InvariantCulture)); return;
+                case long i64: sb.Append(i64.ToString(CultureInfo.InvariantCulture)); return;
+            }
+
+            // 浮点：统一转 double；NaN/Infinity 不是合法 JSON，降级为 0 以保证产物可解析。
             double d = Convert.ToDouble(v, CultureInfo.InvariantCulture);
             if (double.IsNaN(d) || double.IsInfinity(d))
             {

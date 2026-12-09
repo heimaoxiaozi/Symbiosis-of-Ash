@@ -89,67 +89,132 @@ namespace SOA.Core.Save
         }
 
         // ======================= 恢复（model -> live） =======================
-        public static void Restore(SaveGame save, GameSession session)
+        public static void Restore(SaveGame save, GameSession session) => Restore(save, session, out _);
+
+        /// <summary>
+        /// 恢复到一局会话，并做“单条脏数据隔离”：某只伙伴 / 某个驻守槽位无法重建时，
+        /// 跳过该条、把原因收集进 <paramref name="warnings"/>，其余数据照常恢复，整份存档不至于全盘失败。
+        /// 结构性缺失（save/session 为 null）仍然抛出。
+        /// </summary>
+        public static void Restore(SaveGame save, GameSession session, out List<string> warnings)
         {
             if (save == null) throw new ArgumentNullException(nameof(save));
             if (session == null) throw new ArgumentNullException(nameof(session));
+            warnings = new List<string>();
 
+            int maxSeq = 0;
             var active = new List<CompanionInstance>();
-            foreach (var cs in save.roster.active) active.Add(RestoreCompanion(cs));
+            if (save.roster != null)
+            {
+                int activeCap = session.Roster.ActiveSlots;
+                foreach (var cs in save.roster.active)
+                {
+                    if (active.Count >= activeCap)
+                    {
+                        warnings.Add($"随行伙伴超过 {activeCap} 个，跳过多余的 {cs?.instanceId}");
+                        continue;
+                    }
+                    if (TryRestoreCompanion(cs, warnings, out var c)) { active.Add(c); TrackSeq(c, ref maxSeq); }
+                }
+            }
 
             var baseArr = new CompanionInstance[session.Roster.BaseSlotsMax];
-            foreach (var slot in save.roster.baseSlots)
+            if (save.roster != null)
             {
-                if (slot.index < 0 || slot.index >= baseArr.Length)
-                    throw new JsonException("驻守槽位下标越界: " + slot.index);
-                if (slot.companion != null) baseArr[slot.index] = RestoreCompanion(slot.companion);
+                foreach (var slot in save.roster.baseSlots)
+                {
+                    if (slot == null) continue;
+                    if (slot.index < 0 || slot.index >= baseArr.Length)
+                    {
+                        warnings.Add($"驻守槽位下标越界，跳过: {slot.index}");
+                        continue;
+                    }
+                    if (baseArr[slot.index] != null)
+                    {
+                        warnings.Add($"驻守槽位下标重复，跳过后者: {slot.index}");
+                        continue;
+                    }
+                    if (slot.companion != null && TryRestoreCompanion(slot.companion, warnings, out var c))
+                    {
+                        baseArr[slot.index] = c;
+                        TrackSeq(c, ref maxSeq);
+                    }
+                }
             }
-            session.Roster.RestoreFrom(save.roster.unlockedBaseSlots, active, baseArr);
+            session.Roster.RestoreFrom(save.roster?.unlockedBaseSlots ?? 0, active, baseArr);
 
-            var p = session.Player;
-            p.maxHp = save.player.maxHp;
-            p.hp = save.player.hp;
-            p.baseSanityMax = save.player.baseSanityMax;
-            p.sanityMaxPenalty = save.player.sanityMaxPenalty;
-            p.sanity = save.player.sanity;
-            p.corruptionLevel = save.player.corruptionLevel;
+            if (save.player != null)
+            {
+                var p = session.Player;
+                p.maxHp = save.player.maxHp;
+                p.hp = save.player.hp;
+                p.baseSanityMax = save.player.baseSanityMax;
+                p.sanityMaxPenalty = save.player.sanityMaxPenalty;
+                p.sanity = save.player.sanity;
+                p.corruptionLevel = save.player.corruptionLevel;
+            }
 
-            var w = session.World;
-            w.currentZone = save.world.currentZone;
-            w.unlockedZones = new List<string>(save.world.unlockedZones);
-            w.playSeconds = save.world.playSeconds;
-            w.flags = new Dictionary<string, int>(save.world.flags);
+            if (save.world != null)
+            {
+                var w = session.World;
+                w.currentZone = save.world.currentZone;
+                w.unlockedZones = new List<string>(save.world.unlockedZones);
+                w.playSeconds = save.world.playSeconds;
+                w.flags = new Dictionary<string, int>(save.world.flags);
+                if (Enum.IsDefined(typeof(ProloguePhase), save.world.prologuePhase))
+                    session.Prologue.RestorePhase((ProloguePhase)save.world.prologuePhase);
+                else
+                    warnings.Add($"非法序章阶段 {save.world.prologuePhase}，保持默认");
+            }
 
-            session.Prologue.RestorePhase((ProloguePhase)save.world.prologuePhase);
-            session.InstanceSeq = save.instanceSeq;
+            // InstanceSeq 容错：即便存档里的序号偏小，也至少跨过已恢复实例的最大序号，杜绝新建伙伴 ID 碰撞。
+            session.InstanceSeq = Math.Max(save.instanceSeq, maxSeq + 1);
         }
 
-        static CompanionInstance RestoreCompanion(CompanionSave cs)
+        static bool TryRestoreCompanion(CompanionSave cs, List<string> warnings, out CompanionInstance result)
         {
+            result = null;
+            if (cs == null) { warnings.Add("遇到空的伙伴条目，跳过"); return false; }
+            if (!Enum.TryParse(cs.lineage, out Lineage lineage))
+            {
+                warnings.Add($"{cs.instanceId}: 未知谱系 '{cs.lineage}'，跳过该伙伴");
+                return false;
+            }
             var c = new CompanionInstance
             {
                 instanceId = cs.instanceId,
                 defId = cs.defId,
-                lineage = ParseLineage(cs.lineage),
+                lineage = lineage,
                 maxHp = cs.maxHp,
                 hp = cs.hp,
                 affinity = cs.affinity,
                 geneStability = cs.geneStability,
                 tier = cs.tier,
                 criticallyInjured = cs.criticallyInjured,
-                loadout = new List<string>(cs.loadout),
-                devouredOrgans = new List<string>(cs.devouredOrgans),
-                visualParts = new List<string>(cs.visualParts),
+                loadout = new List<string>(cs.loadout ?? new List<string>()),
+                devouredOrgans = new List<string>(cs.devouredOrgans ?? new List<string>()),
+                visualParts = new List<string>(cs.visualParts ?? new List<string>()),
             };
-            foreach (var s in cs.skills)
-                c.skills.Add(new SkillProgress { skillId = s.skillId, stage = (SkillStage)s.stage, uses = s.uses });
-            return c;
+            if (cs.skills != null)
+                foreach (var s in cs.skills)
+                    if (s != null)
+                        c.skills.Add(new SkillProgress { skillId = s.skillId, stage = (SkillStage)s.stage, uses = s.uses });
+            result = c;
+            return true;
         }
 
-        static Lineage ParseLineage(string s)
+        /// <summary>解析 NewInstanceId 的 "cmp_NNNN" 序号；不匹配则返回 0。</summary>
+        internal static int ParseInstanceSeq(string instanceId)
         {
-            if (Enum.TryParse(s, out Lineage lineage)) return lineage;
-            throw new JsonException("未知谱系: " + s);
+            const string prefix = "cmp_";
+            if (string.IsNullOrEmpty(instanceId) || !instanceId.StartsWith(prefix)) return 0;
+            return int.TryParse(instanceId.Substring(prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
+        }
+
+        static void TrackSeq(CompanionInstance c, ref int maxSeq)
+        {
+            int n = ParseInstanceSeq(c.instanceId);
+            if (n > maxSeq) maxSeq = n;
         }
 
         /// <summary>一步到位：从 JSON 字符串恢复到一局会话。</summary>
@@ -370,17 +435,51 @@ namespace SOA.Core.Save
                 if (slot.companion != null) ValidateCompanion(slot.companion, db, seenIds, errors);
             }
 
+            // InstanceSeq 必须大于所有已存在实例的序号，否则读档后 NewInstanceId 会撞已有 id。
+            int maxSeq = 0;
+            foreach (var c in AllCompanions(save.roster))
+            {
+                int n = ParseInstanceSeq(c.instanceId);
+                if (n > maxSeq) maxSeq = n;
+            }
+            if (save.instanceSeq <= maxSeq)
+                errors.Add($"InstanceSeq {save.instanceSeq} 不大于已有实例最大序号 {maxSeq}，读档后新建伙伴会 ID 碰撞");
+
             if (save.player == null) errors.Add("缺少 player");
             else if (save.player.maxHp <= 0f) errors.Add("主角 maxHp 必须为正");
 
             if (save.world == null) errors.Add("缺少 world");
-            else if (!Enum.IsDefined(typeof(ProloguePhase), save.world.prologuePhase))
-                errors.Add($"非法序章阶段: {save.world.prologuePhase}");
+            else
+            {
+                if (!Enum.IsDefined(typeof(ProloguePhase), save.world.prologuePhase))
+                    errors.Add($"非法序章阶段: {save.world.prologuePhase}");
+                if (db != null && !string.IsNullOrEmpty(save.world.currentZone) && !KnownZones(db).Contains(save.world.currentZone))
+                    errors.Add($"当前生态区在配置表中不存在: {save.world.currentZone}");
+            }
             return errors;
+        }
+
+        static IEnumerable<CompanionSave> AllCompanions(RosterSave r)
+        {
+            if (r == null) yield break;
+            if (r.active != null)
+                foreach (var c in r.active) if (c != null) yield return c;
+            if (r.baseSlots != null)
+                foreach (var s in r.baseSlots) if (s?.companion != null) yield return s.companion;
+        }
+
+        /// <summary>配置表里出现过的生态区集合（由各伙伴的 homeZone 汇总，覆盖五大分区）。</summary>
+        static HashSet<string> KnownZones(ConfigDatabase db)
+        {
+            var zones = new HashSet<string>();
+            foreach (var c in db.Raw.companions)
+                if (!string.IsNullOrEmpty(c.homeZone)) zones.Add(c.homeZone);
+            return zones;
         }
 
         static void ValidateCompanion(CompanionSave c, ConfigDatabase db, HashSet<string> seenIds, List<string> errors)
         {
+            if (c == null) { errors.Add("遇到空的伙伴条目"); return; }
             if (string.IsNullOrEmpty(c.instanceId)) errors.Add("伙伴缺少 instanceId");
             else if (!seenIds.Add(c.instanceId)) errors.Add($"instanceId 重复: {c.instanceId}");
             if (c.tier < 1 || c.tier > CompanionInstance.MaxTier)
@@ -390,10 +489,15 @@ namespace SOA.Core.Save
             if (db != null)
             {
                 if (!DbHas(() => db.Companion(c.defId))) errors.Add($"{c.instanceId}: 引用了不存在的伙伴定义 {c.defId}");
-                foreach (var s in c.skills)
-                    if (!db.HasSkill(s.skillId)) errors.Add($"{c.instanceId}: 引用了不存在的招式 {s.skillId}");
-                foreach (var s in c.loadout)
-                    if (!db.HasSkill(s)) errors.Add($"{c.instanceId}: 招式链引用了不存在的招式 {s}");
+                if (c.skills != null)
+                    foreach (var s in c.skills)
+                        if (s != null && !db.HasSkill(s.skillId)) errors.Add($"{c.instanceId}: 引用了不存在的招式 {s.skillId}");
+                if (c.loadout != null)
+                    foreach (var s in c.loadout)
+                        if (!db.HasSkill(s)) errors.Add($"{c.instanceId}: 招式链引用了不存在的招式 {s}");
+                if (c.devouredOrgans != null)
+                    foreach (var o in c.devouredOrgans)
+                        if (!DbHas(() => db.Organ(o))) errors.Add($"{c.instanceId}: 吞噬记录引用了不存在的器官 {o}");
             }
         }
 

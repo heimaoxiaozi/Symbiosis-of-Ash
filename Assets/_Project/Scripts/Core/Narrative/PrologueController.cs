@@ -79,5 +79,23 @@ namespace SOA.Core.Narrative
         {
             Phase = phase;
         }
+
+        /// <summary>
+        /// 存档恢复并按需通知：<paramref name="notify"/> 为 false 时等价于静默 <see cref="RestorePhase(ProloguePhase)"/>；
+        /// 为 true 时发布 <see cref="ProloguePhaseChanged"/>（from = 旧阶段, to = 恢复后的阶段），
+        /// 若恢复到最后阶段（加油站篝火）则额外发布 <see cref="PrologueCompleted"/>，
+        /// 让读档后需要同步表现层 / 安全屋解锁的监听者不漏事件。
+        /// </summary>
+        public void RestorePhase(ProloguePhase phase, bool notify)
+        {
+            var prev = Phase;
+            Phase = phase;
+            if (!notify) return;
+            _bus?.Publish(new ProloguePhaseChanged { from = prev, to = phase });
+            if (phase == Last) _bus?.Publish(new PrologueCompleted { finalPhase = phase });
+        }
+
+        /// <summary>读档后广播恢复后的阶段事件（含到达最后阶段时的 PrologueCompleted）。</summary>
+        public void RestoreAndNotify(ProloguePhase phase) => RestorePhase(phase, true);
     }
 }
