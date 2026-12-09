@@ -62,6 +62,7 @@ namespace SOA.Runtime
             _sb.AppendLine($"<b>融合</b> {s.Fusion.State}  能量 {s.Fusion.Gauge:0}  计时 {s.Fusion.StateTimer:0.0}");
             if (player != null) _sb.AppendLine($"<b>哨音</b> {player.Whistle}");
             _sb.AppendLine($"<b>编制</b> {s.Roster.Count}/{s.Roster.Capacity}");
+            if (encounter != null) _sb.AppendLine($"<b>遭遇</b> {encounter.CurrentEncounterId}  存活敌 {CountAliveEnemies()}");
 
             if (showAiScores && companions != null)
             {
@@ -101,7 +102,7 @@ namespace SOA.Runtime
             // 左下：波次与状态控制
             float lw = Screen.width * 0.26f, lh = Screen.height * 0.052f, gap = Screen.height * 0.01f;
             float lx = 20f, ly = Screen.height - lh;
-            string[] labels = { "团灭(测试)", "撤退", "下一遭遇", "重开遭遇", "清当前波", "满血复位" };
+            string[] labels = { "团灭(测试)", "撤退", "上一遭遇", "下一遭遇", "重开遭遇", "清当前波", "满血复位" };
             for (int i = 0; i < labels.Length; i++)
             {
                 var r = new Rect(lx, ly - i * (lh + gap), lw, lh);
@@ -110,10 +111,11 @@ namespace SOA.Runtime
                 {
                     case 0: encounter?.TriggerWipe(); break;
                     case 1: encounter?.TriggerRetreat(); break;
-                    case 2: encounter?.StartNextEncounter(); break;
-                    case 3: encounter?.RetryCurrentEncounter(); break;
-                    case 4: ClearCurrentWave(); break;
-                    case 5: HealAndReset(); break;
+                    case 2: encounter?.StartPreviousEncounter(); break;
+                    case 3: encounter?.StartNextEncounter(); break;
+                    case 4: encounter?.RetryCurrentEncounter(); break;
+                    case 5: ClearCurrentWave(); break;
+                    case 6: HealAndReset(); break;
                 }
             }
         }
@@ -123,6 +125,14 @@ namespace SOA.Runtime
         {
             if (Event.current.type == EventType.Layout) { s_blockingRects.Add(r); return false; }
             return GUI.Button(r, label, _btnStyle);
+        }
+
+        /// <summary>当前存活敌人数（调试显示用）。</summary>
+        static int CountAliveEnemies()
+        {
+            int n = 0;
+            foreach (var e in EnemyActor.All) if (e != null && e.IsAlive) n++;
+            return n;
         }
 
         /// <summary>秒清当前存活敌人（走正常伤害管线，正确触发清波、掉落与结算）。</summary>

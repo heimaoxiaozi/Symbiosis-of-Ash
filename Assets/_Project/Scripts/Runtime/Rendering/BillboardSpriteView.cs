@@ -44,6 +44,9 @@ namespace SOA.Runtime
         [Tooltip("各部位错位角（度）")] public float hitJitterAngle = 7f;
         [Tooltip("各部位错位距离（占身高比例）")] public float hitJitterOffset = 0.02f;
         [Tooltip("回弹速度（越大越快）")] public float hitRecover = 12f;
+        [Tooltip("受击瞬间躯干后仰角（度）")] public float hitFlinchAngle = 8f;
+        [Tooltip("受击瞬间躯干后退 / 下沉位移（占身高比例）")] public float hitFlinchOffset = 0.03f;
+        [Tooltip("后仰回弹速度（越大越快）")] public float hitFlinchRecover = 10f;
 
         [Header("悬浮（Hover）")]
         public float hoverBobFrequency = 0.6f;
@@ -131,7 +134,7 @@ namespace SOA.Runtime
         Vector3 _targetVel, _vel;
         float _velStamp = -1f;
         float _moveBlend, _phase, _facing = 1f, _flip = 1f;
-        float _attackT = -1f, _flashT, _flashDur, _jitter;
+        float _attackT = -1f, _flashT, _flashDur, _jitter, _flinch;
         Color _flashColor = Color.white;
         Vector4 _jitterSigns;
         float _noiseSeed;
@@ -246,6 +249,7 @@ namespace SOA.Runtime
             _flashDur = _flashT;
             _flashColor = color;
             _jitter = 1f;
+            _flinch = 1f;
             _jitterSigns = new Vector4(RandSign(), RandSign(), RandSign(), RandSign());
         }
 
@@ -297,6 +301,10 @@ namespace SOA.Runtime
                     tex = RuntimeSpriteFactory.CreateCharacterCutoutTexture(artKey, fallbackBody, fallbackAccent, fallbackEye,
                         loco == Locomotion.Quadruped, loco == Locomotion.Hover, out _);
                     crop = new Rect(0f, 0f, 1f, 1f);
+                    // 沙盒可见性：立绘槽位没映射到正式去底立绘 / 概念图，已安全回退程序化剪影。
+                    // 新增立绘在 art.json 配好 sprite+rig 并重建 Registry 后，这条警告即消失。
+                    if (Debug.isDebugBuild)
+                        Debug.LogWarning($"[SOA] 立绘槽位 '{artKey}' 未找到正式立绘/概念图，已回退程序化剪影（安全占位）。");
                 }
             }
             if (tex == null) return;
@@ -598,6 +606,11 @@ namespace SOA.Runtime
             float jA = anim.hitJitterAngle * _jitter;
             float jO = anim.hitJitterOffset * H * _jitter;
 
+            // 受击后仰：躯干顺受力方向（沿朝向反向）短促后退 + 下沉 + 后仰，单独慢速回弹，叠加在错位抖动之上
+            _flinch = _flinch > 0.0005f ? _flinch * Mathf.Exp(-anim.hitFlinchRecover * dt) : 0f;
+            float flinchBack = _flinch * anim.hitFlinchOffset * H;
+            float flinchAng = _flinch * anim.hitFlinchAngle;
+
             // ---- 躯干 ----
             float breath = Mathf.Sin(t * anim.breathFrequency * Mathf.PI * 2f);
             float bob, bodyAngle;
@@ -614,14 +627,15 @@ namespace SOA.Runtime
             // 挥击 / 扑咬瞬间躯干顺着出招方向前冲（随挥击进度，回位时衰减）
             float lungeT = anim.attackReach > 0.0001f ? atkReach / anim.attackReach : 0f;
             float bodyLunge = lungeT * anim.strikeLunge * H * fwd;
-            _body.localPosition = _bodyRest + new Vector3(bodyLunge + jO * _jitterSigns.x, bob + jO * _jitterSigns.y, 0f);
-            _body.localRotation = Quaternion.Euler(0f, 0f, bodyAngle + atkBody * fwd + jA * _jitterSigns.z);
+            _body.localPosition = _bodyRest + new Vector3(bodyLunge - flinchBack * fwd + jO * _jitterSigns.x, bob - flinchBack * 0.5f + jO * _jitterSigns.y, 0f);
+            _body.localRotation = Quaternion.Euler(0f, 0f, bodyAngle + atkBody * fwd - flinchAng * fwd + jA * _jitterSigns.z);
 
             // ---- 头部：呼吸点头 + 警觉微转 + 移动时朝前注视 + 攻击后仰 / 压低 ----
             float alert = (Mathf.PerlinNoise(t * anim.alertTurnSpeed, _noiseSeed) * 2f - 1f) * anim.alertTurnAngle;
             float headAngle = (breath * anim.idleHeadAngle + alert) * idle
                               - anim.lookTiltAngle * blend * fwd
                               + atkHead * fwd
+                              - flinchAng * 1.2f * fwd   // 受击时头部比躯干甩得更明显
                               + jA * _jitterSigns.w;
             _head.localRotation = Quaternion.Euler(0f, 0f, headAngle);
             _head.localPosition = _headRest + new Vector3(

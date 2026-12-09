@@ -127,6 +127,19 @@ namespace SOA.Runtime
             StartEncounter(next);
         }
 
+        /// <summary>沙盒便捷：切到上一个战斗节点（与 StartNextEncounter 反向循环），方便快速验证不同遭遇。</summary>
+        public void StartPreviousEncounter()
+        {
+            string cur = _currentDef != null ? _currentDef.encounterId : defaultEncounterId;
+            int idx = Array.IndexOf(EncounterCycle, cur);
+            if (idx < 0) idx = 0;
+            string prev = EncounterCycle[(idx - 1 + EncounterCycle.Length) % EncounterCycle.Length];
+            StartEncounter(prev);
+        }
+
+        /// <summary>当前遭遇 ID（无激活遭遇时回退默认），供调试 HUD 显示战斗节点。</summary>
+        public string CurrentEncounterId => _currentDef != null ? _currentDef.encounterId : defaultEncounterId;
+
         public void TriggerRetreat()
         {
             if (!IsEncounterActive) return;
