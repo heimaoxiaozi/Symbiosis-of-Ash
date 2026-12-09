@@ -12,10 +12,10 @@ namespace SOA.Runtime
         [SerializeField] Transform target;
         // NIKKE 式超低机位越肩近景：机位在小队正后方、略高于头顶，视线平视向纵深远景，
         // 让三人落在下半屏（约 21%~38% 屏高，掩体线挡住下半身），敌人居中纵深。
-        [SerializeField] Vector3 offset = new Vector3(0f, 3.6f, -8.9f);
-        [SerializeField] float lookAheadDistance = 16f;    // 视线落点在小队前方纵深
+        [SerializeField] Vector3 offset = new Vector3(0f, 3.0f, -7.8f);
+        [SerializeField] float lookAheadDistance = 18f;    // 视线落点在小队前方纵深
         [Tooltip("视线落点离地高度：越高镜头越平视（超低机位越肩）")]
-        [SerializeField] float lookAtHeight = 2.0f;
+        [SerializeField] float lookAtHeight = 2.2f;
         [SerializeField] float followSmooth = 8f;
         [SerializeField] float lookAheadSmooth = 3f;
         [Tooltip("Cover 蹲伏时镜头轻微下压的比例（稳健、不大幅晃动竖屏）")]

@@ -37,6 +37,12 @@ namespace SOA.Runtime
             public Part hand = new Part();
             public Part footL = new Part();
             public Part footR = new Part();
+            [Tooltip("可选：独立武器拆件（挂 WeaponPivot）。为空 = 武器画在本体里")]
+            public Texture2D weaponTexture;
+            [Tooltip("可选：飞行物拆件（如泣环的荆棘环刃）")]
+            public Texture2D projectileTexture;
+            [Tooltip("MuzzlePoint（UV）：枪口 / 挥击 / 抛掷起点")]
+            public Vector2 muzzle = new Vector2(-1f, -1f); // x < 0 = 未配置，取 hand 部位框远端
         }
 
         public static CharacterSpriteRegistry Current { get; set; }

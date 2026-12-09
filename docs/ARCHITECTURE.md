@@ -86,6 +86,14 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 - 沙盒站位：烬 (0,0)，铁证左翼 / 泣环右翼 (±2.2, −0.35)；身前 z=1.2 三段无碰撞体前排掩体线 `_CoverLine`（TODO(Antigravity) 换正式掩体模型 + 碎裂表现）。
 - 小队立绘：`Art/Sprites/Characters/hero_ash_ots.png`、`comp_ironjaw_ots.png`、`comp_weeping_halo_ots.png`（越肩背身半蹲，art.json 的 ash / ironjaw / weeping_halo 指向它们）；旧侧身立绘保留未引用。
 
+### 2.5.4 武器解耦与三类攻击表现（Runtime）
+
+- 挂点：`BillboardSpriteView` 生成 `WeaponPivot`（BodyRoot 下，HandPivot 的父节点）与 `MuzzlePoint`（HandPivot 下），本体网格节点名 `BodySprite`；对外接口 `IWeaponMountView`（WeaponPivot / MuzzlePoint / ProjectileTexture / AttackImpactDelay / SetWeaponRecoil）。
+- `WeaponPivot` 随准星偏转（`weaponPitchDegrees` / `weaponYawDegrees`），`RecoilShaker` 把弹簧值交给 `SetWeaponRecoil` 沿枪管反向挫动 + 上挑，本体只按 `bodyTransmission`（0.18）微幅传导。
+- `WeaponPresenter`（按 `WeaponDef.type` 分派）：步枪 = 枪口焰 + 抛壳 + 弹道（MuzzlePoint → 目标，立即结算）；战锤 = 蓄力挥砸 → `WeaponFx.GroundShockwave` 贴地推进，抵达才结算；环刃 = 空手挥掷 → `ChakramProjectile` 弧线飞出、命中结算、回旋飞回手部隐藏，在空中时 `Busy`、不会再出手。
+- Full Burst：`BurstController.AttackIntervalScale = 1 / combat.burst.fullBurstAttackSpeedMul`（1.5），叠加 1.5× 增伤与 heavy 后坐、特效放大。
+- 前景掩体：`_CoverLine_Foreground` 连续墙位于镜头与小队之间（z = −0.95、高 0.95），靠深度遮挡角色下半身；Cover 时立绘下沉 0.48× 身高藏到墙后。镜头 `offset (0, 3.0, −7.8)`、`lookAheadDistance 18`、`lookAtHeight 2.2`，小队间距 ±1.6。
+
 ### 2.6 弱点 WeakPointTracker（`Core/Combat/Damage`，沿用）
 
 - `exposesWeakPoint` 条件命中后暴露 `weakPointDuration` 秒；玩家点中准星 → ×N 暴击并消耗弱点。接入越肩纵深准星判定。

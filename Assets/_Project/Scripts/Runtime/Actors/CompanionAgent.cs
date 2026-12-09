@@ -93,17 +93,32 @@ namespace SOA.Runtime
             if (_weapon == null) return;
             _weaponTimer -= Time.deltaTime;
             if (_weaponTimer > 0f) return;
+            var presenter = Presenter;
+            if (presenter.Busy) return;                 // 环刃还在空中 / 战锤还没落地：等它
             var target = _owner.NearestEnemy(s.CombatTuning.fire.autoAimRadius);
             if (target == null) return;
-            _weaponTimer = _weapon.attackInterval;
 
-            View?.TriggerAttack(target.transform.position);
-            // 各自挫动：环刃 = 连射档、战锤 = 重击档；Full Burst 一律 heavy（combat.recoil）。
-            CombatFeedbackBus.RaiseRecoil(transform, RecoilProfile.IsHeavy(_weapon.recoilTier, s.Burst.IsFullBurst));
-            bool heavy = _weapon.recoilTier == RecoilTier.Heavy;
-            CombatFeedbackBus.RaiseShotTracer(transform.position + Vector3.up * 1.0f, target.transform.position + Vector3.up * 1.0f, heavy);
-            if (heavy) CombatFeedbackBus.RaiseCameraShake(0.12f, 0.14f); // 战锤重击 / 熔岩冲击的轻微镜头冲击
-            _owner.DealDamage(target, WeaponRules.BaseShotDamage(s.CombatTuning.fire, _weapon)); // Full Burst 增伤与 Burst 充能统一在 DealDamage
+            float dmg = WeaponRules.BaseShotDamage(s.CombatTuning.fire, _weapon);
+            // 泣环：空手挥掷 → 独立环刃弧线飞出、命中、回旋收回；铁证：蓄力挥砸 → 贴地熔岩冲击波推进到目标后命中。
+            // 伤害在“真正命中”时经 DealDamage 结算（统一 Full Burst 增伤与 Burst 充能）。
+            bool fired = presenter.Attack(target, s.Burst.IsFullBurst, false,
+                hit => { if (hit != null && _owner != null) _owner.DealDamage(hit, dmg); });
+            if (fired) _weaponTimer = _weapon.attackInterval * s.Burst.AttackIntervalScale; // Full Burst 攻速提升
+        }
+
+        WeaponPresenter _presenter;
+        WeaponPresenter Presenter
+        {
+            get
+            {
+                if (_presenter == null)
+                {
+                    _presenter = GetComponent<WeaponPresenter>();
+                    if (_presenter == null) _presenter = gameObject.AddComponent<WeaponPresenter>(); // 兜底
+                }
+                if (_presenter.Weapon != _weapon) _presenter.Bind(_weapon);
+                return _presenter;
+            }
         }
 
         bool Bind(Core.GameSession s)

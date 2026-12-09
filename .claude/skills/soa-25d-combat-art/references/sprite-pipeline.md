@@ -71,3 +71,32 @@ no text, no labels, no watermark, no frame, no concept sheet layout, no multiple
 - `CharacterSpriteRegistry`（`Data/CharacterSpriteRegistry.asset`）会进正式包。
 - `Art/Concept/` 概念图和 `ConceptArtRegistry` 由 `StripConceptArtOnRelease` 从正式包中剔除，正式内容不能依赖它们。
 - 运行时创建材质用 `ActorMaterialFactory` 或 `ShaderLibrary`，**禁止 `Shader.Find`**。
+
+## 6. 角色拆件命名与挂点约定（阶段B：本体与武器 / 飞行物解耦）
+
+挂点层级（BillboardSpriteView 运行时生成，名称固定，美术 / Spine 实现沿用）：
+
+```
+<Actor Root>（PlayerActor / CompanionAgent + WeaponPresenter + RecoilShaker）
+└─ Visual_25D（BillboardSpriteView）
+   ├─ Ground（软投影；阵营光圈默认关）
+   └─ RigRoot（Cover 下沉 / 准星位移微倾）
+      ├─ BodyRoot → HeadPivot
+      │           → WeaponPivot（随准星偏转、独立后坐）→ HandPivot（挥击 / 挥掷动作骨骼）
+      │                                               ├─ MuzzlePoint（枪口 / 挥击 / 抛掷起点）
+      │                                               └─ WeaponSprite（可选独立武器拆件）
+      ├─ FootPivot → FootL / FootR
+      └─ BodySprite（本体蒙皮网格）
+```
+
+| 拆件 | 文件名 | art.json 字段 | 绘制要求 |
+|---|---|---|---|
+| 本体 | `Characters/<base>_ots_body.png` | `sprite` | 越肩背身，透明底；**有独立武器 / 飞行物时，本体里不得再画它**（泣环必须空手） |
+| 武器 | `Characters/<base>_weapon.png` | `weaponSprite` | 朝右水平绘制，握把在左中、枪口 / 锤头在右端；运行时按“握点 → MuzzlePoint”长度缩放，挂 HandPivot |
+| 飞行物 | `Characters/<base>_<name>.png`（如 `comp_weeping_halo_chakram.png`） | `projectileSprite` | 物体居中、四周留边、正面朝镜头；运行时直径由 ChakramProjectile.size 决定，自旋绕屏幕法线 |
+| 发射点 | — | `rig.muzzle` `[u, v]` | 本体图 UV（原点左下）：枪口 / 锤头触地点 / 投掷手掌；缺省 = rig.hand 框远端 |
+
+- 缺任何拆件都不报错：没有 weaponSprite → 武器视为画在本体里（rig.hand 区域跟随 WeaponPivot）；没有 projectileSprite → 环刃回退为程序化紫色圆环。
+- 新拆件放进目录后：`SOA → Art → Process Character Sprites` → `SOA → Build Combat Sandbox`（会重建立绘注册表，带上 weaponTexture / projectileTexture / muzzle）。
+- 现有：`comp_weeping_halo_ots_body.png`（空手本体，由原图擦除环刃与拖尾得到）、`comp_weeping_halo_chakram.png`（独立环刃，椭圆截取）。正式美术到位后同名覆盖即可。
+

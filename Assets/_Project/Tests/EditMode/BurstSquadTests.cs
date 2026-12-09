@@ -86,6 +86,24 @@ namespace SOA.Tests
         }
 
         [Test]
+        public void FullBurst_SpeedsUpAttacks_ThenResets()
+        {
+            var db = TestConfig.Load();
+            var s = NewSessionWithSquad(db);
+            Assert.That(s.Burst.AttackIntervalScale, Is.EqualTo(1f).Within(1e-4));
+            s.Burst.AddGauge(db.Combat.burst.gaugeMax);
+            s.TryBurstNext(); s.TryBurstNext(); s.TryBurstNext();
+            Assert.That(s.Burst.IsFullBurst, Is.True);
+            Assert.That(s.Burst.AttackIntervalScale, Is.EqualTo(1f / db.Combat.burst.fullBurstAttackSpeedMul).Within(1e-4));
+            // Full Burst 结束 → 回到 None，可重新充能开始下一轮循环
+            s.Burst.Tick(db.Combat.burst.fullBurstDuration + 0.1f);
+            Assert.That(s.Burst.Idle, Is.True);
+            Assert.That(s.Burst.AttackIntervalScale, Is.EqualTo(1f).Within(1e-4));
+            s.Burst.AddGauge(db.Combat.burst.gaugeMax);
+            Assert.That(s.CanBurstBy("ironjaw"), Is.True, "Full Burst 结束后能重新起手");
+        }
+
+        [Test]
         public void TryBurstNext_RoutesToCurrentStageOwner()
         {
             var db = TestConfig.Load();

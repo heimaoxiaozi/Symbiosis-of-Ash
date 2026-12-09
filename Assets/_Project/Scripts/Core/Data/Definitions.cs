@@ -190,6 +190,7 @@ namespace SOA.Core.Data
         public float stageWindowSeconds = 3f;    // 每段连携的衔接窗口（秒）
         public float fullBurstDuration = 10f;    // Full Burst 持续时间（秒）
         public float fullBurstDamageMul = 1.5f;  // Full Burst 期间全队增伤
+        public float fullBurstAttackSpeedMul = 1.5f; // Full Burst 期间全队攻速（攻击间隔 ÷ 该值）
     }
 
     /// <summary>单档后坐力/弹簧阻尼参数，供 Runtime 每部位每轴复用。</summary>

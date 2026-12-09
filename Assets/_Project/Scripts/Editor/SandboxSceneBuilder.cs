@@ -73,10 +73,11 @@ namespace SOA.EditorTools
             var pa = playerGo.AddComponent<PlayerActor>();
             AttachBillboard(playerGo.transform, "ash", ActorFaction.Hero, Billboard25D.Archetype.HumanoidAsh,
                 new Color(0.28f, 0.32f, 0.38f), new Color(0.75f, 0.22f, 0.24f), new Color(1f, 0.72f, 0.35f), new Vector2(1.7f, 2.2f));
+            playerGo.AddComponent<WeaponPresenter>(); // 战损突击步枪：枪口焰 / 抛壳 / 弹道从 MuzzlePoint 出
             playerGo.AddComponent<RecoilShaker>(); // 后坐力挫动（连射/重击档，参数来自 combat.recoil；TODO(Antigravity) 可改挂枪口骨骼）
 
             var camGo = Camera.main.gameObject;
-            camGo.transform.position = new Vector3(0f, 3.6f, -8.9f); // 超低机位越肩（与 PortraitCameraRig.offset 一致，首帧不跳）
+            camGo.transform.position = new Vector3(0f, 3.0f, -7.8f); // 贴地超低机位越肩（与 PortraitCameraRig.offset 一致，首帧不跳）
             var mainCam = camGo.GetComponent<Camera>();
             mainCam.backgroundColor = new Color(0.06f, 0.04f, 0.06f, 1f);
             SetRef(pa, "input", input);
@@ -85,6 +86,11 @@ namespace SOA.EditorTools
             // 镜头
             var rig = camGo.AddComponent<PortraitCameraRig>();
             SetRef(rig, "target", playerGo.transform);
+            var rso = new SerializedObject(rig);
+            rso.FindProperty("offset").vector3Value = new Vector3(0f, 3.0f, -7.8f);   // 贴地低机位、拉近
+            rso.FindProperty("lookAheadDistance").floatValue = 18f;                   // 平视向纵深
+            rso.FindProperty("lookAtHeight").floatValue = 2.2f;
+            rso.ApplyModifiedPropertiesWithoutUndo();
 
             // 4. 两只随行伙伴：越肩横排站位（烬居中视觉核心，铁证左翼、泣环右翼，同依托前排掩体线）
             var c0 = MakeCompanion("Companion_Slot0_Ironjaw", 0, CompanionAgent.FormationSide.Left,
@@ -226,37 +232,52 @@ namespace SOA.EditorTools
             for (int i = 0; i < values.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
         }
 
-        // 越肩横排站位：伙伴在主角左右两侧、略靠后，三人共用身前的掩体线
-        const float FlankOffsetX = 1.9f;
-        const float FlankOffsetZ = -0.35f;
-        const float CoverLineZ = 1.2f;
+        // 越肩横排站位：烬居中，铁证 / 泣环分列左右，三人几乎齐平（NIKKE 式横排，允许轻微交叠）
+        const float FlankOffsetX = 1.6f;
+        const float FlankOffsetZ = -0.15f;
+        // 前景掩体：在“镜头与角色之间”（−Z），镜头越肩看过去时挡住角色下半身 —— 前景遮挡层
+        const float CoverLineZ = -0.95f;
+        const float CoverHeight = 0.95f;
 
         /// <summary>
-        /// 前排掩体线：三段低矮混凝土 / 沙袋掩体，分别挡在铁证、烬、泣环身前（纵深 +Z 方向，敌人在更远处）。
-        /// Cover 态立绘下沉缩到它后方；不带碰撞体，避免挡住点击纵深敌人的射线。
+        /// 横贯下半屏的连续前景掩体（混凝土墙 + 铁锈顶沿 + 两端沙袋）：位于镜头与小队之间，
+        /// 靠真实深度遮挡角色下半身（不靠 Sorting Order 硬叠）；Aiming 时角色探出上半身与武器，
+        /// Cover 时立绘下沉 coverSinkRatio（0.40×身高）藏到墙后。不带碰撞体，不挡点击敌人的射线。
+        /// 渲染层级（由深度自然保证）：远景 / 敌群 → 角色（Alpha Clip，写深度）→ 前景掩体（不透明）→ 弹道 / 特效（Sprite，Transparent）→ HUD（Overlay Canvas）。
         /// TODO(Antigravity): 换成正式掩体模型 / 立绘，并接掩体耐久碎裂表现（CoverShattered）。
         /// </summary>
         static void BuildCoverLine()
         {
-            var root = new GameObject("_CoverLine");
-            float[] xs = { -FlankOffsetX, 0f, FlankOffsetX };
-            for (int i = 0; i < xs.Length; i++)
-            {
-                var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                block.name = "CoverBlock_" + i;
-                Object.DestroyImmediate(block.GetComponent<Collider>());
-                block.transform.SetParent(root.transform, false);
-                block.transform.position = new Vector3(xs[i], 0.38f, CoverLineZ);
-                block.transform.localScale = new Vector3(1.75f, 0.76f, 0.45f);
-                ApplyLitColor(block, new Color(0.24f, 0.22f, 0.21f, 1f), true, true);
+            var root = new GameObject("_CoverLine_Foreground");
+            float span = FlankOffsetX * 2f + 2.6f;                      // 覆盖三人 + 两侧余量
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.name = "CoverWall";
+            Object.DestroyImmediate(wall.GetComponent<Collider>());
+            wall.transform.SetParent(root.transform, false);
+            wall.transform.position = new Vector3(0f, CoverHeight * 0.5f, CoverLineZ);
+            wall.transform.localScale = new Vector3(span, CoverHeight, 0.4f);
+            ApplyLitColor(wall, new Color(0.24f, 0.22f, 0.21f, 1f), true, true);
 
-                var lip = GameObject.CreatePrimitive(PrimitiveType.Cube); // 顶沿：铁锈色压条，读得出“掩体线”
-                lip.name = "CoverLip_" + i;
-                Object.DestroyImmediate(lip.GetComponent<Collider>());
-                lip.transform.SetParent(block.transform, false);
-                lip.transform.localPosition = new Vector3(0f, 0.55f, 0f);
-                lip.transform.localScale = new Vector3(1.04f, 0.12f, 1.1f);
-                ApplyLitColor(lip, new Color(0.42f, 0.24f, 0.16f, 1f), true, true);
+            var lip = GameObject.CreatePrimitive(PrimitiveType.Cube);  // 顶沿：铁锈色压条，读得出“掩体线”
+            lip.name = "CoverLip";
+            Object.DestroyImmediate(lip.GetComponent<Collider>());
+            lip.transform.SetParent(root.transform, false);
+            lip.transform.position = new Vector3(0f, CoverHeight + 0.05f, CoverLineZ);
+            lip.transform.localScale = new Vector3(span + 0.1f, 0.1f, 0.48f);
+            ApplyLitColor(lip, new Color(0.42f, 0.24f, 0.16f, 1f), true, true);
+
+            for (int side = -1; side <= 1; side += 2)                  // 两端沙袋堆，打破整齐的方块感
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    var bag = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    bag.name = $"Sandbag_{(side < 0 ? "L" : "R")}{k}";
+                    Object.DestroyImmediate(bag.GetComponent<Collider>());
+                    bag.transform.SetParent(root.transform, false);
+                    bag.transform.position = new Vector3(side * (span * 0.5f - 0.2f - k * 0.45f), 0.95f + 0.12f, CoverLineZ - 0.05f);
+                    bag.transform.localScale = new Vector3(0.55f, 0.24f, 0.4f);
+                    ApplyLitColor(bag, new Color(0.36f, 0.31f, 0.24f, 1f), true, true);
+                }
             }
         }
 
@@ -268,6 +289,7 @@ namespace SOA.EditorTools
             AttachBillboard(go.transform, spriteId, ActorFaction.Companion, arch, body, accent, eye, size);
 
             var agent = go.AddComponent<CompanionAgent>();
+            go.AddComponent<WeaponPresenter>(); // 铁证：挥砸 + 贴地冲击波；泣环：空手挥掷 + 独立回旋环刃
             go.AddComponent<RecoilShaker>(); // 伙伴单武器各自挫动：环刃=连射档，战锤=重击档（combat.recoil；Full Burst 一律 heavy）
             var so = new SerializedObject(agent);
             so.FindProperty("activeSlotIndex").intValue = slot;

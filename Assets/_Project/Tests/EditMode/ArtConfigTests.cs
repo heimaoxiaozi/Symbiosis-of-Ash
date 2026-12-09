@@ -144,7 +144,11 @@ namespace SOA.Tests
             }
             Assert.That(db.Art("ash").sprite, Is.EqualTo("Characters/hero_ash_ots.png"));
             Assert.That(db.Art("ironjaw").sprite, Is.EqualTo("Characters/comp_ironjaw_ots.png"));
-            Assert.That(db.Art("weeping_halo").sprite, Is.EqualTo("Characters/comp_weeping_halo_ots.png"));
+            // 泣环：本体为空手图（不得残留悬浮环刃），环刃作为独立飞行物拆件
+            Assert.That(db.Art("weeping_halo").sprite, Is.EqualTo("Characters/comp_weeping_halo_ots_body.png"));
+            Assert.That(db.Art("weeping_halo").projectileSprite, Is.EqualTo("Characters/comp_weeping_halo_chakram.png"));
+            foreach (var key in new[] { "ash", "ironjaw", "weeping_halo" })
+                Assert.That(db.Art(key).rig.muzzle, Is.Not.Null.And.Length.EqualTo(2), key + " 需要 MuzzlePoint");
             Assert.That(db.Art("ash").rig.head.pivot.Length, Is.EqualTo(2));
             Assert.That(db.Art("boss_rust_tyrant").sprite, Is.EqualTo("Characters/boss_rust_tyrant.png"));
             Assert.That(db.Art("mob_rust_ghoul").sprite, Is.EqualTo("Characters/enemy_wild_demon.png"));
@@ -175,6 +179,29 @@ namespace SOA.Tests
             Assert.That(all, Does.Contain("rig.head.rect 超出 0~1 的 UV 范围"));
             Assert.That(all, Does.Contain("rig.hand.pivot 必须是 [u, v] 两个数"));
             Assert.That(all, Does.Contain("rig.footL 缺失"));
+        }
+
+        [Test]
+        public void SplitPartSprites_Exist()
+        {
+            var db = TestConfig.Load();
+            var root = FindSpritesRoot();
+            foreach (var a in db.Raw.art)
+            {
+                if (!string.IsNullOrEmpty(a.weaponSprite))
+                    Assert.That(File.Exists(Path.Combine(root, a.weaponSprite)), Is.True, $"{a.key} weaponSprite 不存在：{a.weaponSprite}");
+                if (!string.IsNullOrEmpty(a.projectileSprite))
+                    Assert.That(File.Exists(Path.Combine(root, a.projectileSprite)), Is.True, $"{a.key} projectileSprite 不存在：{a.projectileSprite}");
+            }
+        }
+
+        [Test]
+        public void WeaponSpriteWithoutBody_IsRejected()
+        {
+            var cfg = new GameConfig();
+            cfg.art.Add(new ArtEntryDef { key = "x", concept = "c.png", weaponSprite = "Characters/w.png" });
+            var errors = new ConfigDatabase(cfg).Validate();
+            Assert.That(errors, Has.Some.Contains("配了 weaponSprite / projectileSprite 却没有本体 sprite"));
         }
 
         [Test]

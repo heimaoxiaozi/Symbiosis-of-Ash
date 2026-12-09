@@ -172,6 +172,7 @@ namespace SOA.Core.Data
             if (burst.stageWindowSeconds <= 0f) errors.Add("combat.burst.stageWindowSeconds 必须为正");
             if (burst.fullBurstDuration <= 0f) errors.Add("combat.burst.fullBurstDuration 必须为正");
             if (burst.fullBurstDamageMul < 1f) errors.Add("combat.burst.fullBurstDamageMul 不能小于 1");
+            if (burst.fullBurstAttackSpeedMul < 1f) errors.Add("combat.burst.fullBurstAttackSpeedMul 不能小于 1");
 
             var fire = combat.fire ?? new FireTuningDef();
             if (fire.shotDamage <= 0f) errors.Add("combat.fire.shotDamage 必须为正");
@@ -360,6 +361,8 @@ namespace SOA.Core.Data
                 if (a.rig != null) ValidateRig(errors, a.key, a.rig);
                 if (a.rig != null && string.IsNullOrEmpty(a.sprite))
                     errors.Add($"art {a.key}: 配了 rig 却没有 sprite（rig 只对游戏内立绘生效）");
+                if ((!string.IsNullOrEmpty(a.weaponSprite) || !string.IsNullOrEmpty(a.projectileSprite)) && string.IsNullOrEmpty(a.sprite))
+                    errors.Add($"art {a.key}: 配了 weaponSprite / projectileSprite 却没有本体 sprite");
             }
             if (Raw.art.Count == 0) return; // 未提供 art.json 时不强制（便于最小化测试配置）
             foreach (var c in Raw.companions)
@@ -379,6 +382,7 @@ namespace SOA.Core.Data
             ValidatePart(errors, key, "hand", rig.hand);
             ValidatePart(errors, key, "footL", rig.footL);
             ValidatePart(errors, key, "footR", rig.footR);
+            if (rig.muzzle != null) ValidatePoint(errors, key, "rig.muzzle", rig.muzzle);
         }
 
         static void ValidatePart(List<string> errors, string key, string name, RigPartDef part)

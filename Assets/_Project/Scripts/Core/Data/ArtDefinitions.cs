@@ -34,6 +34,15 @@ namespace SOA.Core.Data
         /// </summary>
         public string sprite;
 
+        /// <summary>
+        /// 可选：独立武器拆件图（同 sprite 的相对路径规则），挂在 WeaponPivot 下随准星偏转 / 后坐 / 挥砸。
+        /// 为空表示武器画在本体立绘里（由 rig.hand 部位框跟随 WeaponPivot 运动）。
+        /// </summary>
+        public string weaponSprite;
+
+        /// <summary>可选：飞行物拆件图（如泣环的荆棘环刃），由 ChakramProjectile 等飞行物使用；为空则用程序化回退。</summary>
+        public string projectileSprite;
+
         /// <summary>立绘的分部位绑定（头 / 手 / 左右脚）。为空时使用通用人形默认值。</summary>
         public SpriteRigDef rig;
     }
@@ -65,6 +74,8 @@ namespace SOA.Core.Data
         public RigPartDef hand;
         public RigPartDef footL;
         public RigPartDef footR;
+        /// <summary>可选：枪口 / 挥击 / 抛掷起点 [u, v]（MuzzlePoint）。缺省取 rig.hand 部位框远端。</summary>
+        public float[] muzzle;
     }
 
     public class RigPartDef

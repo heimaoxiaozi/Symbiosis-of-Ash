@@ -38,6 +38,8 @@ namespace SOA.Core.Combat
         public float GaugeRatio => _def.gaugeMax <= 0f ? 0f : Gauge / _def.gaugeMax;
         /// <summary>Full Burst 期间全队增伤倍率，否则为 1。</summary>
         public float OutgoingDamageMultiplier => IsFullBurst ? _def.fullBurstDamageMul : 1f;
+        /// <summary>攻击间隔缩放：Full Burst 期间 = 1 / fullBurstAttackSpeedMul（攻速提升），其余为 1。</summary>
+        public float AttackIntervalScale => IsFullBurst && _def.fullBurstAttackSpeedMul > 0f ? 1f / _def.fullBurstAttackSpeedMul : 1f;
 
         public BurstController(Data.BurstTuningDef def, EventBus bus = null)
         {

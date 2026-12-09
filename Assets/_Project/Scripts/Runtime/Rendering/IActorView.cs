@@ -41,6 +41,25 @@ namespace SOA.Runtime
         void SetCombatPose(bool inCover, float aimX, float aimY);
     }
 
+    /// <summary>
+    /// 可选的武器挂点接口（阶段B，角色本体与武器 / 飞行物解耦）：
+    ///   Root → BodySprite（本体）+ WeaponPivot（武器 / 发射轴心，随准星偏转、独立后坐）→ HandPivot → MuzzlePoint（枪口 / 挥击 / 抛掷起点）
+    /// WeaponPresenter / RecoilShaker / ChakramProjectile 只通过它取挂点，换成 Spine 时另写实现即可。
+    /// </summary>
+    public interface IWeaponMountView
+    {
+        Transform WeaponPivot { get; }
+        Transform MuzzlePoint { get; }
+        /// <summary>飞行物拆件贴图（如荆棘环刃），未配置时为 null，由调用方程序化回退。</summary>
+        Texture2D ProjectileTexture { get; }
+        /// <summary>立绘世界高度（米），用于按体型缩放特效 / 飞行物。</summary>
+        float WorldHeight { get; }
+        /// <summary>TriggerAttack 后到“挥击命中 / 出手”瞬间的延迟（蓄力 + 挥击，秒）。</summary>
+        float AttackImpactDelay { get; }
+        /// <summary>武器后坐位移（米，弹簧阻尼的当前值），沿枪管反向挫动 WeaponPivot 并略微上挑。</summary>
+        void SetWeaponRecoil(float kick);
+    }
+
     /// <summary>角色动画语义状态（供 Spine 2D 等骨骼实现选择动画片段 / 状态机）。</summary>
     public enum ActorAnimState { Idle, Move, Attack, Hit, Hover }
 

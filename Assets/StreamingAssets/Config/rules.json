@@ -69,7 +69,8 @@
       "gaugeMax": 100.0,
       "stageWindowSeconds": 3.0,
       "fullBurstDuration": 10.0,
-      "fullBurstDamageMul": 1.5
+      "fullBurstDamageMul": 1.5,
+      "fullBurstAttackSpeedMul": 1.5
     },
     "recoil": {
       "burstFire": {

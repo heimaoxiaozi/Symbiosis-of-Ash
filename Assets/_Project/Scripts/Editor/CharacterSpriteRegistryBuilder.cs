@@ -18,7 +18,7 @@ namespace SOA.EditorTools
         static string ArtJsonPath => Path.Combine(Application.streamingAssetsPath, "Config", "art.json");
 
         [Serializable] class ArtFile { public ArtJson[] art; }
-        [Serializable] class ArtJson { public string key; public string sprite; public RigJson rig; }
+        [Serializable] class ArtJson { public string key; public string sprite; public string weaponSprite; public string projectileSprite; public RigJson rig; }
         [Serializable] class RigJson
         {
             public string locomotion;
@@ -27,8 +27,18 @@ namespace SOA.EditorTools
             public float hoverHeight;
             public float[] bodyPivot;
             public PartJson head, hand, footL, footR;
+            public float[] muzzle;
         }
         [Serializable] class PartJson { public float[] rect; public float[] pivot; }
+
+        static Texture2D LoadOptional(string key, string field, string rel)
+        {
+            if (string.IsNullOrEmpty(rel)) return null;
+            var path = SpritesRoot + "/" + rel;
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (tex == null) Debug.LogWarning($"[SOA] {key}.{field} 找不到贴图：{path}（运行时用程序化回退）");
+            return tex;
+        }
 
         public static CharacterSpriteRegistry BuildOrUpdate()
         {
@@ -68,7 +78,11 @@ namespace SOA.EditorTools
                     e.hand = Part(rig.hand, e.hand);
                     e.footL = Part(rig.footL, e.footL);
                     e.footR = Part(rig.footR, e.footR);
+                    if (rig.muzzle != null && rig.muzzle.Length == 2) e.muzzle = new Vector2(rig.muzzle[0], rig.muzzle[1]);
                 }
+                // 可选拆件：独立武器 / 飞行物（缺失只警告，不阻断；运行时有程序化回退）
+                e.weaponTexture = LoadOptional(a.key, "weaponSprite", a.weaponSprite);
+                e.projectileTexture = LoadOptional(a.key, "projectileSprite", a.projectileSprite);
                 reg.Entries.Add(e);
             }
 

@@ -21,6 +21,7 @@ namespace SOA.Runtime
         [SerializeField] LayerMask tapMask = ~0;
 
         IActorView _view;
+        WeaponPresenter _weapon;
 
         // 开火 / 索敌 / Burst 充能数值一律读 rules.json 的 combat.fire（红线：Runtime 不写死规则数值）。
         static FireTuningDef Fire =>
@@ -46,6 +47,8 @@ namespace SOA.Runtime
         void Awake()
         {
             _view = ActorViews.Find(this);
+            _weapon = GetComponent<WeaponPresenter>();
+            if (_weapon == null) _weapon = gameObject.AddComponent<WeaponPresenter>(); // 兜底：场景里漏挂也能出手
             if (cam == null) cam = Camera.main;
         }
 
@@ -82,7 +85,7 @@ namespace SOA.Runtime
                     var target = FindWeakPointTarget(Fire.autoAimRadius) ?? NearestEnemy(Fire.autoAimRadius);
                     if (target != null)
                     {
-                        _autoFireTimer = HeroWeapon.attackInterval;
+                        _autoFireTimer = HeroWeapon.attackInterval * s.Burst.AttackIntervalScale; // Full Burst 攻速提升
                         FireAt(target, s.WeakPoints.IsExposed(target.Id));
                     }
                 }
@@ -185,13 +188,11 @@ namespace SOA.Runtime
             var s = GameBootstrap.Session;
             if (s == null || target == null || !target.IsAlive) return;
 
-            _view?.TriggerAttack(target.transform.position);
-            // 后坐力挫动：武器档位（步枪 = 连射档），Full Burst 期间一律重击档（参数来自 combat.recoil）。
-            CombatFeedbackBus.RaiseRecoil(transform, RecoilProfile.IsHeavy(HeroWeapon.recoilTier, s.Burst.IsFullBurst));
-
             float dmg = s.WeakPoints.ResolvePlayerShot(target.Id, WeaponRules.BaseShotDamage(Fire, HeroWeapon), tappedWeakPoint, out bool crit);
-            DealDamage(target, dmg, crit);
-            CombatFeedbackBus.RaiseShotTracer(transform.position + Vector3.up * 1.1f, target.transform.position + Vector3.up * 1.0f, crit);
+            // 战损突击步枪：WeaponPivot 已随准星偏转；枪口焰 / 抛壳 / 弹道从 MuzzlePoint 飞出，
+            // RecoilShaker 让 WeaponPivot 沿枪管挫动（连射档，Full Burst 走 heavy），本体只微幅传导。
+            if (_weapon.Weapon == null) _weapon.Bind(HeroWeapon);
+            _weapon.Attack(target, s.Burst.IsFullBurst, crit, hit => { if (hit != null) DealDamage(hit, dmg, crit); });
             if (crit)
             {
                 CombatFeedbackBus.RaiseCameraShake(0.32f, 0.22f);

@@ -1,0 +1,172 @@
+using System;
+using UnityEngine;
+
+namespace SOA.Runtime
+{
+    /// <summary>
+    /// 【泣环】紫电荆棘环刃：独立飞行物实体（投掷回旋类武器）。
+    ///   出手：从手部 MuzzlePoint 激活，沿纵深弧线（二次贝塞尔）飞向目标，带自旋与紫电拖尾，远近由透视自然缩放；
+    ///   命中：回调 onHit（伤害 / 控场由调用方结算）+ 紫电爆闪；
+    ///   回旋：按镜像弧线飞回“此刻”的手部位置，抵达后隐藏回收。
+    /// 每名投掷者只持有一把：在空中时 InFlight = true，调用方不得再次出手 —— 杜绝“空中悬着一把、又飞出一把”。
+    /// 本体立绘必须是空手图（comp_weeping_halo_ots_body.png），环刃只在这里出现。
+    /// 贴图来自 art.json 的 projectileSprite；缺失时回退程序化紫色圆环，不报错。
+    /// </summary>
+    public class ChakramProjectile : MonoBehaviour
+    {
+        [SerializeField] float size = 0.9f;            // 环刃直径（米）
+        [SerializeField] float outSpeed = 15f;          // 去程速度（米/秒）
+        [SerializeField] float returnDuration = 0.42f;  // 回程时长（秒）
+        [SerializeField] float arcHeight = 1.4f;        // 弧线拱高（米）
+        [SerializeField] float sideCurve = 1.1f;        // 侧向弧度（米），去程与回程相反 → 回旋轨迹
+        [SerializeField] float spinDegPerSec = 1260f;
+
+        SpriteRenderer _sr;
+        TrailRenderer _trail;
+        Material _trailMat;
+        Func<Vector3> _handPos;
+        EnemyActor _target;
+        Action<EnemyActor> _onHit;
+        Vector3 _p0, _p1, _p2;
+        float _t, _dur, _spin, _speedScale = 1f;
+        enum Phase { Idle, Out, Back }
+        Phase _phase = Phase.Idle;
+
+        public bool InFlight => _phase != Phase.Idle;
+
+        /// <summary>为投掷者创建（或复用）一把环刃。贴图为空时用程序化圆环。</summary>
+        public static ChakramProjectile CreateFor(Transform owner, Texture2D tex, float worldSize)
+        {
+            var go = new GameObject(owner.name + "_ChakramProjectile");
+            go.hideFlags = HideFlags.DontSave;
+            var p = go.AddComponent<ChakramProjectile>();
+            p.size = worldSize;
+            p.Setup(tex);
+            go.SetActive(false);
+            return p;
+        }
+
+        void Setup(Texture2D tex)
+        {
+            _sr = gameObject.AddComponent<SpriteRenderer>();
+            _sr.sortingOrder = 25;
+            _sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (tex != null)
+            {
+                float ppu = Mathf.Max(tex.width, tex.height) / Mathf.Max(0.1f, size);
+                var sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+                sp.name = "Chakram_" + tex.name;
+                RuntimeSpriteFactory.Protect(sp);
+                _sr.sprite = sp;
+                _sr.color = Color.white;
+            }
+            else
+            {
+                _sr.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0.18f); // 回退：程序化紫色圆环（1 单位直径）
+                _sr.color = new Color(0.72f, 0.42f, 1f, 1f);
+                float w = Mathf.Max(0.01f, _sr.sprite.bounds.size.x);
+                transform.localScale = Vector3.one * (size / w);
+            }
+
+            _trail = gameObject.AddComponent<TrailRenderer>();
+            _trail.time = 0.16f;
+            _trail.minVertexDistance = 0.05f;
+            _trail.widthMultiplier = size * 0.35f;
+            _trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+            _trailMat = new Material(ShaderLibrary.Sprite);                 // 走 ShaderLibrary，不用 Shader.Find
+            _trail.sharedMaterial = _trailMat;
+            _trail.startColor = new Color(0.78f, 0.5f, 1f, 0.85f);
+            _trail.endColor = new Color(0.45f, 0.2f, 0.9f, 0f);
+            _trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _trail.emitting = false;
+        }
+
+        /// <summary>出手。在空中时返回 false（同一把环刃不会同时出现两次）。</summary>
+        public bool Throw(Func<Vector3> handPos, EnemyActor target, Action<EnemyActor> onHit, float speedScale = 1f)
+        {
+            if (InFlight || target == null || handPos == null) return false;
+            _handPos = handPos;
+            _target = target;
+            _onHit = onHit;
+            _speedScale = Mathf.Max(0.1f, speedScale);
+
+            _p0 = handPos();
+            _p2 = target.transform.position + Vector3.up * 1.0f;
+            BuildArc(_p0, _p2, +1f);
+            _dur = Mathf.Clamp(Vector3.Distance(_p0, _p2) / (outSpeed * _speedScale), 0.22f, 0.8f);
+            _t = 0f;
+            _phase = Phase.Out;
+            transform.position = _p0;
+            gameObject.SetActive(true);
+            _trail.Clear();
+            _trail.emitting = true;
+            return true;
+        }
+
+        void BuildArc(Vector3 a, Vector3 b, float side)
+        {
+            var mid = Vector3.Lerp(a, b, 0.5f);
+            var right = Vector3.Cross(Vector3.up, (b - a).normalized);
+            _p1 = mid + Vector3.up * arcHeight + right * sideCurve * side;
+        }
+
+        static Vector3 Bezier(Vector3 a, Vector3 c, Vector3 b, float t)
+        {
+            float u = 1f - t;
+            return u * u * a + 2f * u * t * c + t * t * b;
+        }
+
+        void Update()
+        {
+            if (_phase == Phase.Idle) return;
+            float dt = Time.deltaTime;
+            _t += dt;
+
+            if (_phase == Phase.Out)
+            {
+                // 目标还活着就追踪其当前位置（弧线终点随目标更新）
+                if (_target != null && _target.IsAlive) _p2 = _target.transform.position + Vector3.up * 1.0f;
+                float k = Mathf.Clamp01(_t / _dur);
+                transform.position = Bezier(_p0, _p1, _p2, k);
+                if (k >= 1f)
+                {
+                    var hit = _target != null && _target.IsAlive ? _target : null;
+                    WeaponFx.HitBurst(transform.position, new Color(0.78f, 0.45f, 1f, 1f), size * 1.4f, 0.2f);
+                    _onHit?.Invoke(hit);
+                    _onHit = null;
+                    // 回旋：从命中点按反向侧弧飞回手部
+                    _p0 = transform.position;
+                    BuildArc(_p0, _handPos(), -1f);
+                    _t = 0f;
+                    _dur = returnDuration / _speedScale;
+                    _phase = Phase.Back;
+                }
+            }
+            else
+            {
+                float k = Mathf.Clamp01(_t / _dur);
+                var hand = _handPos();
+                transform.position = Bezier(_p0, _p1, hand, k * k * (3f - 2f * k)); // 回程缓入缓出，终点跟随手部
+                if (k >= 1f) Recall();
+            }
+
+            // 面向镜头 + 自旋
+            _spin += spinDegPerSec * _speedScale * dt;
+            var cam = Camera.main;
+            transform.rotation = (cam != null ? cam.transform.rotation : Quaternion.identity) * Quaternion.Euler(0f, 0f, -_spin);
+        }
+
+        void Recall()
+        {
+            _phase = Phase.Idle;
+            _trail.emitting = false;
+            _trail.Clear();
+            gameObject.SetActive(false);   // 回到手部即隐藏：本体图是空手，场上永远只有这一把
+        }
+
+        void OnDestroy()
+        {
+            if (_trailMat != null) Destroy(_trailMat);
+        }
+    }
+}
