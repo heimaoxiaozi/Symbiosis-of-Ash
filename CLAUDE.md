@@ -19,7 +19,7 @@
 5. **数据驱动**：伙伴、招式、食物、食谱、器官、编制规则都在 `Assets/StreamingAssets/Config/*.json`。新增内容只改 JSON；新增一种 AI 输入信号，就在 `ContextKey` 加枚举，并在 `CompanionAgent.Fill()` 填值。JSON 字段用 camelCase，枚举写字符串。
    - **图片资产 ↔ 配置 id** 只在 `art.json` 维护（key、概念图路径、裁切）；**显示名**只在各配置的 `nameZh` / `nameEn`；**`id` 一旦进了存档就不能改**，改名只改显示名。改 art.json 后在 Unity 里点 SOA → Rebuild Concept Art Registry。
 6. **事件解耦**：剧情、演出、音效订阅 `EventBus` 事件（`Core/Common/GameEvents.cs`），不改战斗代码。
-7. **GDD 硬约束**：战斗为 9:16 越肩纵深 **Aiming / Cover** 双态 + **Burst I/II/III → Full Burst** 连携；弹道 / 重击 / 冲击波斜向远景（非横向侧射）；全队一键蹲伏切 Cover、掩体血条承伤、碎裂失保护；角色聚焦单武器（烬=步枪、泣环=能量狙/炮台、铁证=霰弹/榴弹重装）；角色自动开火 + 玩家手动 Burst/蹲伏（Utility AI 降级）。养成底盘（随行 2 + 驻守 3、异变阶位 I~V、不用捕捉概率 / 等级经验条）本阶段沿用。`ConfigDatabase.Validate()` 会检查其中一部分（含 `combat` 段范围）。
+7. **GDD 硬约束**：战斗为 9:16 越肩纵深 **Aiming / Cover** 双态 + **Burst I/II/III → Full Burst** 连携；弹道 / 重击 / 冲击波斜向远景（非横向侧射）；全队一键蹲伏切 Cover、掩体血条承伤、碎裂失保护；角色聚焦单武器（烬=战损突击步枪、泣环=紫电荆棘环刃、铁证=熔渣动力战锤）；角色自动开火 + 玩家手动 Burst/蹲伏（Utility AI 降级）。养成底盘（随行 2 + 驻守 3、异变阶位 I~V、不用捕捉概率 / 等级经验条）本阶段沿用。`ConfigDatabase.Validate()` 会检查其中一部分（含 `combat` 段范围）。
 8. **C# 9 兼容**：不用 file-scoped namespace、record、global using 等 C# 10+ 特性（保持与 Unity 2022.3 / Unity 6 都兼容）。
 9. **文件删除**：不要直接删除用户的文件，要删的移进 `_to_delete/`（已被 .gitignore 忽略），让用户自己确认后删除。
 

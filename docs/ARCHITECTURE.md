@@ -96,7 +96,7 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 | 文件 | 内容 |
 |---|---|
 | `rules.json` | `roster` / `bonding` / `settlement` / `zones`（现有）+ **新增 `combat`**：`cover`（掩体耐久）、`aim`（安全扇形角、跟随平滑）、`burst`（连携窗口、Full Burst 时长与倍率）、`recoil`（`burstFire` / `heavy` 两档挫动参数） |
-| `companions.json` | 角色定义 + **核心武器类型**与**可担当 Burst 阶位**（烬=步枪、泣环=能量狙 / 炮台、铁证=霰弹 / 榴弹重装） |
+| `companions.json` | 角色定义 + **核心武器类型**与**可担当 Burst 阶位**（烬=战损突击步枪、泣环=紫电荆棘环刃、铁证=熔渣动力战锤） |
 | `skills.json` | 招式 / 重击：类别、射程、范围、弱点暴露、Burst 贡献；重击 / 冲击波向远景作用 |
 | `encounters.json` / `diets.json` / `organs.json` / `art.json` | 沿用现有结构（本阶段不重定位 meta） |
 
