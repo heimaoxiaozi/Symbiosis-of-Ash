@@ -1,7 +1,7 @@
 {
     "name": "SOA.Editor",
     "rootNamespace": "SOA.EditorTools",
-    "references": ["SOA.Core", "SOA.Runtime"],
+    "references": ["SOA.Core", "SOA.Runtime", "UnityEngine.UI"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

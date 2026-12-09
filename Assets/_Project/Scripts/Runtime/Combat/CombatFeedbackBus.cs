@@ -1,0 +1,68 @@
+using System;
+using UnityEngine;
+
+namespace SOA.Runtime
+{
+    /// <summary>
+    /// Runtime 表现层本地反馈总线（与 Core.EventBus 隔离，仅传递飘字、受击闪白、射击弹道等视觉事件）。
+    /// </summary>
+    public static class CombatFeedbackBus
+    {
+        public struct DamagePopupEvent
+        {
+            public Vector3 worldPosition;
+            public float amount;
+            public bool isCritical;
+            public bool isPlayerTarget;
+        }
+
+        public struct ShotTracerEvent
+        {
+            public Vector3 from;
+            public Vector3 to;
+            public bool isCritical;
+        }
+
+        public static event Action<DamagePopupEvent> DamagePopupRequested;
+        public static event Action<ShotTracerEvent> ShotTracerRequested;
+        public static event Action<float, float> CameraShakeRequested;
+        public static event Action<float> HitStopRequested;
+        public static event Action CurrencyChanged;
+
+        public static void RaiseDamagePopup(Vector3 worldPos, float amount, bool isCritical, bool isPlayerTarget = false)
+        {
+            DamagePopupRequested?.Invoke(new DamagePopupEvent
+            {
+                worldPosition = worldPos,
+                amount = amount,
+                isCritical = isCritical,
+                isPlayerTarget = isPlayerTarget
+            });
+        }
+
+        public static void RaiseShotTracer(Vector3 from, Vector3 to, bool isCritical)
+        {
+            ShotTracerRequested?.Invoke(new ShotTracerEvent
+            {
+                from = from,
+                to = to,
+                isCritical = isCritical
+            });
+        }
+
+        public static void RaiseCameraShake(float intensity, float duration)
+        {
+            CameraShakeRequested?.Invoke(intensity, duration);
+        }
+
+        public static void RaiseHitStop(float duration)
+        {
+            HitStopRequested?.Invoke(duration);
+        }
+
+        public static void RaiseCurrencyChanged()
+        {
+            CurrencyChanged?.Invoke();
+        }
+    }
+}

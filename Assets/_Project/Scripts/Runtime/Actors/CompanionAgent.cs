@@ -91,7 +91,12 @@ namespace SOA.Runtime
                 _brain = s.BrainFor(_data);
                 _moveSpeed = s.Db.Companion(_data.defId).moveSpeed;
                 _pendingSkill = null;
-                // TODO(Antigravity): 按 defId + visualParts 切换立绘图层
+                var bb = GetComponentInChildren<Billboard25D>(true);
+                if (bb != null)
+                {
+                    bb.SetSpriteId(_data.defId);
+                    bb.BindCompanionInstance(_data.instanceId, _data.visualParts);
+                }
             }
             return true;
         }

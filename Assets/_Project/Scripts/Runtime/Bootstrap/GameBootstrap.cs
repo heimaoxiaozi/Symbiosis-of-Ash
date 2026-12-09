@@ -15,17 +15,23 @@ namespace SOA.Runtime
         public static GameSession Session { get; private set; }
         public static event Action<GameSession> SessionReady;
 
+        [Header("视觉资产注册表（可选，无图时自动回退程序化占位）")]
+        [SerializeField] ConceptArtRegistry conceptArtRegistry;
+
         [Header("主角")]
-        [SerializeField] float playerMaxHp = 200f;
+        [SerializeField] float playerMaxHp = 1200f;
 
         [Header("调试 / 序章")]
         [Tooltip("开局直接给予的伙伴（序章跑通前用于测试）。留空则不给。")]
-        [SerializeField] string[] grantOnStart = { "ironjaw" };
+        [SerializeField] string[] grantOnStart = { "ironjaw", "weeping_halo" };
         [SerializeField] bool autoSelectFirstAsFusionPartner = true;
+        [SerializeField] bool startPrologueOnBoot = true;
+        [SerializeField] int initialSoulEssences = 1420;
         [SerializeField] int targetFrameRate = 60;
 
         void Awake()
         {
+            if (conceptArtRegistry != null) ConceptArtRegistry.Current = conceptArtRegistry;
             Application.targetFrameRate = targetFrameRate;
             Screen.orientation = ScreenOrientation.Portrait;
             StartCoroutine(ConfigLoader.LoadAll(OnLoaded, err => Debug.LogError("[SOA] " + err)));
@@ -34,6 +40,13 @@ namespace SOA.Runtime
         void OnLoaded(ConfigDatabase db)
         {
             Session = new GameSession(db, playerMaxHp);
+            // 写入真实库存（PlayerInventory），并给予少量初始补给以便开局验证投喂/吞噬与 NoStock 校验
+            Session.Inventory.AddSoul(initialSoulEssences);
+            Session.Inventory.AddMaterial("raw_meat", 3);
+            Session.Inventory.AddMaterial("soul_crystal", 2);
+            Session.Inventory.AddMaterial("funeral_incense", 2);
+            Session.Inventory.AddOrgan("rust_tyrant_furnace_heart", 1);
+
             foreach (var id in grantOnStart)
             {
                 if (string.IsNullOrEmpty(id)) continue;
@@ -45,11 +58,17 @@ namespace SOA.Runtime
 
             Debug.Log($"[SOA] 配置加载完成：{db.Raw.companions.Count} 伙伴 / {db.Raw.skills.Count} 招式");
             SessionReady?.Invoke(Session);
+
+            // 在 SessionReady 之后开启序章，保证已订阅 EventBus 的 UI 能收到 Phase1_Escape
+            if (startPrologueOnBoot)
+                Session.Prologue.Begin();
         }
 
         void Update()
         {
-            Session?.Tick(Time.deltaTime);
+            if (Session == null) return;
+            Session.Tick(Time.deltaTime);
+            Session.World.playSeconds += Time.deltaTime;
         }
 
         void OnDestroy()

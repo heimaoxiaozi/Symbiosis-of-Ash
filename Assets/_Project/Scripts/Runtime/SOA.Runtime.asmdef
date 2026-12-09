@@ -1,7 +1,7 @@
 {
     "name": "SOA.Runtime",
     "rootNamespace": "SOA.Runtime",
-    "references": ["SOA.Core"],
+    "references": ["SOA.Core", "UnityEngine.UI"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

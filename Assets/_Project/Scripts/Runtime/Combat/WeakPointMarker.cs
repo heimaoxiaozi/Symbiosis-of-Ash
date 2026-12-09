@@ -16,6 +16,14 @@ namespace SOA.Runtime
         public EnemyActor Owner => owner;
         public bool Visible { get; private set; }
 
+        public void BindRuntime(EnemyActor targetOwner, GameObject targetVisual)
+        {
+            owner = targetOwner;
+            visual = targetVisual;
+            if (visual != null) _baseScale = visual.transform.localScale;
+            SetVisible(false);
+        }
+
         Vector3 _baseScale;
 
         void Awake()

@@ -1,0 +1,82 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace SOA.Runtime
+{
+    /// <summary>
+    /// 左下角暗黑哥特虚拟摇杆（UI-05）：
+    /// 拖拽控制主角移动，双击摇杆盘面可触发翻滚闪避。
+    /// </summary>
+    public class VirtualJoystickWidget : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+    {
+        [SerializeField] OneThumbInput inputTarget;
+        [SerializeField] RectTransform outerRing;
+        [SerializeField] RectTransform knob;
+        [SerializeField] float maxRadius = 72f;
+        [SerializeField] float doubleTapRollWindow = 0.28f;
+
+        float _lastTapTime = -10f;
+        bool _active;
+
+        void Awake()
+        {
+            if (outerRing != null)
+            {
+                var img = outerRing.GetComponent<UnityEngine.UI.Image>();
+                if (img != null && img.sprite == null) img.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f);
+            }
+            if (knob != null)
+            {
+                var img = knob.GetComponent<UnityEngine.UI.Image>();
+                if (img != null && img.sprite == null) img.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f);
+            }
+        }
+
+        public void Bind(OneThumbInput input, RectTransform outer, RectTransform handle)
+        {
+            inputTarget = input;
+            outerRing = outer;
+            knob = handle;
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            _active = true;
+            if (Time.unscaledTime - _lastTapTime <= doubleTapRollWindow)
+            {
+                if (inputTarget != null) inputTarget.RequestRoll();
+            }
+            _lastTapTime = Time.unscaledTime;
+            UpdateStick(eventData);
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (!_active) return;
+            UpdateStick(eventData);
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            _active = false;
+            if (knob != null) knob.anchoredPosition = Vector2.zero;
+            if (inputTarget != null) inputTarget.SetVirtualMove(Vector2.zero);
+        }
+
+        void UpdateStick(PointerEventData eventData)
+        {
+            if (outerRing == null) return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    outerRing, eventData.position, eventData.pressEventCamera, out var localPoint))
+                return;
+
+            var clamped = Vector2.ClampMagnitude(localPoint, maxRadius);
+            if (knob != null) knob.anchoredPosition = clamped;
+            if (inputTarget != null)
+            {
+                Vector2 norm = maxRadius > 0.01f ? clamped / maxRadius : Vector2.zero;
+                inputTarget.SetVirtualMove(norm);
+            }
+        }
+    }
+}

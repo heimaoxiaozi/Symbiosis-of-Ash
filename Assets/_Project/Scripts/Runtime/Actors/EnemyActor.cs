@@ -1,11 +1,13 @@
+using System;
 using System.Collections.Generic;
+using SOA.Core.Data;
 using UnityEngine;
 
 namespace SOA.Runtime
 {
     /// <summary>
-    /// MVP 敌人：追主角、近身攻击。后续模块化拼接（躯干+头+四肢+寄生器官）在此之上叠加组件。
-    /// 所有敌人注册到静态列表，供伙伴感知层查询（MVP 规模下比物理查询更省）。
+    /// MVP 敌人：追主角、近身攻击、受击闪白与飘字反馈、死亡掉落魂质与变异提取物。
+    /// 所有敌人注册到静态列表，供伙伴感知层查询。
     /// </summary>
     public class EnemyActor : MonoBehaviour
     {
@@ -18,19 +20,47 @@ namespace SOA.Runtime
         [SerializeField] float attackRange = 1.6f;
         [SerializeField] float attackDamage = 12f;
         [SerializeField] float attackInterval = 1.4f;
+        [SerializeField] int soulReward = 35;
+        [SerializeField] int extractReward = 0;
 
         public int Id { get; private set; }
         public float Hp { get; private set; }
         public float MaxHp => maxHp;
         public bool IsElite => isElite;
+        public bool IsBoss { get; private set; }
+        public string MonsterId { get; private set; }
         public bool IsAlive => Hp > 0f;
-        public float HpRatio => Hp / maxHp;
+        public float HpRatio => maxHp <= 0f ? 0f : Hp / maxHp;
+
+        Action<EnemyActor> _onKilled;
+        bool _managedByEncounter;
+
+        public void ConfigureFromMonster(MonsterDef def, bool waveElite, bool waveBoss, Action<EnemyActor> onKilled)
+        {
+            if (def != null)
+            {
+                MonsterId = def.id;
+                maxHp = Mathf.Max(1f, def.baseHp);
+                attackDamage = Mathf.Max(1f, def.baseAttack);
+                IsBoss = def.rank == MonsterRank.Boss || waveBoss;
+                isElite = IsBoss || def.rank == MonsterRank.Elite || waveElite;
+                moveSpeed = IsBoss ? 2.1f : (isElite ? 2.5f : 2.9f);
+                attackRange = IsBoss ? 2.6f : (isElite ? 2.0f : 1.6f);
+            }
+            Hp = maxHp;
+            _onKilled = onKilled;
+            _managedByEncounter = true;
+        }
 
         /// <summary>被打时记录攻击者，给“主角正在挨打”等感知用。</summary>
         public float LastAttackTime { get; private set; } = -99f;
 
         PlayerActor _player;
         float _cooldown;
+        float _flashTimer;
+        Billboard25D _billboard;
+        Renderer[] _renderers;
+        Color[] _baseColors;
 
         void OnEnable()
         {
@@ -41,10 +71,29 @@ namespace SOA.Runtime
 
         void OnDisable() => All.Remove(this);
 
-        void Start() => _player = FindObjectOfType<PlayerActor>();
+        void Start()
+        {
+            _player = FindObjectOfType<PlayerActor>();
+            _billboard = GetComponentInChildren<Billboard25D>(true);
+            _renderers = GetComponentsInChildren<Renderer>(true);
+            _baseColors = new Color[_renderers.Length];
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                if (_renderers[i] != null && _renderers[i].sharedMaterial != null && _renderers[i].sharedMaterial.HasProperty("_Color"))
+                    _baseColors[i] = _renderers[i].sharedMaterial.color;
+                else
+                    _baseColors[i] = Color.white;
+            }
+        }
 
         void Update()
         {
+            if (_flashTimer > 0f)
+            {
+                _flashTimer -= Time.deltaTime;
+                if (_flashTimer <= 0f) RestoreTint();
+            }
+
             if (!IsAlive || _player == null || GameBootstrap.Session == null) return;
             _cooldown -= Time.deltaTime;
             var to = _player.transform.position - transform.position;
@@ -62,17 +111,81 @@ namespace SOA.Runtime
             }
         }
 
-        public void TakeDamage(float amount)
+        public void TakeDamage(float amount, bool isCritical = false)
         {
             if (!IsAlive) return;
             Hp = Mathf.Max(0f, Hp - amount);
+
+            // 视觉受击反馈：飘字 + 闪红/闪白 + 轻微击退
+            CombatFeedbackBus.RaiseDamagePopup(
+                transform.position + Vector3.up * (isElite ? 2.6f : 1.7f),
+                amount,
+                isCritical,
+                false);
+            TriggerHitFlash(isCritical);
+            if (_player != null)
+            {
+                var push = (transform.position - _player.transform.position);
+                push.y = 0f;
+                if (push.sqrMagnitude > 0.01f)
+                    transform.position += push.normalized * (isCritical ? 0.35f : 0.14f);
+            }
+
             if (!IsAlive) Die();
+        }
+
+        void TriggerHitFlash(bool critical)
+        {
+            _flashTimer = critical ? 0.16f : 0.09f;
+            if (_billboard != null)
+            {
+                _billboard.Flash(critical ? new Color(1f, 0.35f, 0.25f) : Color.white, _flashTimer);
+                return;
+            }
+            if (_renderers == null) return;
+            var flashCol = critical ? new Color(1f, 0.25f, 0.2f) : Color.white;
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                var r = _renderers[i];
+                if (r == null || r.GetComponentInParent<WeakPointMarker>() != null) continue;
+                if (r.material != null && r.material.HasProperty("_Color")) r.material.color = flashCol;
+            }
+        }
+
+        void RestoreTint()
+        {
+            if (_billboard != null) return;
+            if (_renderers == null || _baseColors == null) return;
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                var r = _renderers[i];
+                if (r == null || r.GetComponentInParent<WeakPointMarker>() != null) continue;
+                if (r.material != null && r.material.HasProperty("_Color")) r.material.color = _baseColors[i];
+            }
         }
 
         void Die()
         {
-            // TODO(Antigravity): 处决/血肉崩坏演出、掉落器官与素材
+            if (!_managedByEncounter)
+            {
+                var s = GameBootstrap.Session;
+                if (s != null)
+                {
+                    int souls = soulReward > 0 ? soulReward : (isElite ? 250 : 35);
+                    s.Inventory.AddSoul(souls);
+                    CombatFeedbackBus.RaiseCurrencyChanged();
+                }
+            }
+            var cb = _onKilled;
+            _onKilled = null;
             gameObject.SetActive(false);
+            cb?.Invoke(this);
+        }
+
+        static void AddWorldCounter(Core.GameSession s, string key, int delta)
+        {
+            s.World.flags.TryGetValue(key, out int cur);
+            s.World.flags[key] = cur + delta;
         }
 
         public static int CountNear(Vector3 pos, float radius)

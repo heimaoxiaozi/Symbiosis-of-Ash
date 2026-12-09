@@ -1,0 +1,646 @@
+using System;
+using SOA.Core;
+using SOA.Core.Combat;
+using SOA.Core.Data;
+using SOA.Core.Narrative;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace SOA.Runtime
+{
+    /// <summary>
+    /// 正式暗黑哥特 9:16 竖屏战斗主界面控制器（参照 UI_Combat_HUD_Spec）：
+    /// - UI-01 左上角：主角【烬 / Ash】头像框、HP 条、Sanity 条 + sanityMaxPenalty 侵蚀段；
+    /// - UI-02 右上角：魂质（Soul Essences）与变异提取物（Mutagenic Extracts）计数器 + 安全屋面板开关；
+    /// - 顶部中央：序章五阶段状态横幅（订阅 ProloguePhaseChanged / PrologueCompleted，兼容读档 RestoreAndNotify）；
+    /// - UI-03 中央：目标弱点锁定准星（TARGET_CRITICAL）；
+    /// - UI-04 / UI-05 左下角：哨音召回/集火按钮、翻滚按钮、虚拟摇杆；
+    /// - UI-06 / UI-07 右下角：普攻射击键、共生融合/超载充能大招键（含解除键）、2 个随行伙伴自动招式（EQUIPPED AUTO-SKILLS）冷却监视槽（纯展示不可点击）。
+    /// </summary>
+    public class CombatHudController : MonoBehaviour
+    {
+        [Serializable]
+        public class AutoSkillMonitorSlot
+        {
+            public GameObject root;
+            public Text titleText;
+            public Text statusText;
+            public Image cooldownFill;
+            public Image borderGlow;
+        }
+
+        [Header("核心场景引用")]
+        [SerializeField] PlayerActor player;
+        [SerializeField] CompanionAgent[] companions;
+        [SerializeField] EncounterRunner encounterRunner;
+        [SerializeField] SafehousePanelController safehousePanel;
+        [SerializeField] Camera worldCamera;
+
+        [Header("UI-01 主角状态")]
+        [SerializeField] Image ashPortraitImage;
+        [SerializeField] Image hpFill;
+        [SerializeField] Text hpText;
+        [SerializeField] Image sanityFill;
+        [SerializeField] RectTransform sanityPenaltyOverlay;
+        [SerializeField] Text sanityText;
+        [SerializeField] Text corruptionBadgeText;
+
+        [Header("UI-02 货币与安全屋切换")]
+        [SerializeField] Text soulEssenceText;
+        [SerializeField] Text mutagenicExtractText;
+        [SerializeField] Button safehouseToggleBtn;
+
+        [Header("顶部序章横幅")]
+        [SerializeField] GameObject prologueBannerRoot;
+        [SerializeField] Text prologueBannerTitle;
+        [SerializeField] Text prologueBannerSub;
+        [SerializeField] Button prologueAdvanceDebugBtn;
+
+        [Header("顶部遭遇与波次进度条")]
+        [SerializeField] GameObject encounterBarRoot;
+        [SerializeField] Text encounterNameText;
+        [SerializeField] Text waveProgressText;
+        [SerializeField] Button retreatBtn;
+
+        [Header("遗骸行囊（PendingCorpseBag）提示条")]
+        [SerializeField] GameObject corpseBagBannerRoot;
+        [SerializeField] Text corpseBagBannerText;
+        [SerializeField] Button corpseBagReclaimBtn;
+
+        [Header("UI-03 弱点锁定准星")]
+        [SerializeField] RectTransform weakPointReticleRoot;
+        [SerializeField] Image weakPointReticleRing;
+        [SerializeField] Text weakPointCritLabel;
+        [SerializeField] Button weakPointTapBtn;
+
+        [Header("UI-04/05 哨音与翻滚")]
+        [SerializeField] Button whistleBtn;
+        [SerializeField] Text whistleBtnLabel;
+        [SerializeField] Button rollBtn;
+        [SerializeField] Image rollCooldownOverlay;
+
+        [Header("UI-06/07 融合大招 / 普攻 / 伙伴自动招式监视槽")]
+        [SerializeField] Button basicAttackBtn;
+        [SerializeField] Button fusionBtn;
+        [SerializeField] Image fusionChargeFill;
+        [SerializeField] Image fusionRingBorder;
+        [SerializeField] Text fusionStateLabel;
+        [SerializeField] Button disengageBtn;
+        [SerializeField] AutoSkillMonitorSlot[] companionAutoSkillSlots;
+
+        [Header("事件提示条与预警脉冲")]
+        [SerializeField] GameObject toastRoot;
+        [SerializeField] Text toastText;
+        [SerializeField] Image toastBg;
+        [SerializeField] Image weakPointPulseOverlay;
+
+        GameSession _session;
+        EnemyActor _lockedWeakPointEnemy;
+        float _toastTimer;
+        float _weakPointPulseTimer;
+        AudioSource _alertAudio;
+        AudioClip _weakPointClip;
+        string _currentPortraitKey;
+
+        void Awake()
+        {
+            if (worldCamera == null) worldCamera = Camera.main;
+            ApplyProceduralSprites();
+            InitAlertAudio();
+            WireButtons();
+            if (weakPointReticleRoot != null) weakPointReticleRoot.gameObject.SetActive(false);
+            if (toastRoot != null) toastRoot.SetActive(false);
+            if (weakPointPulseOverlay != null) weakPointPulseOverlay.color = new Color(0.95f, 0.15f, 0.15f, 0f);
+        }
+
+        void InitAlertAudio()
+        {
+            _alertAudio = gameObject.GetComponent<AudioSource>();
+            if (_alertAudio == null) _alertAudio = gameObject.AddComponent<AudioSource>();
+            _alertAudio.playOnAwake = false;
+            _alertAudio.spatialBlend = 0f;
+            _alertAudio.volume = 0.25f;
+
+            // 程序化合成简短弱点预警提示音（无需外部音频文件）
+            int sr = 22050;
+            int samples = sr / 6; // ~0.16s
+            var data = new float[samples];
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / sr;
+                float env = Mathf.Exp(-t * 18f);
+                data[i] = (Mathf.Sin(2f * Mathf.PI * 880f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * 1320f * t) * 0.4f) * env;
+            }
+            _weakPointClip = AudioClip.Create("WeakPointPing", samples, 1, sr, false);
+            _weakPointClip.SetData(data, 0);
+        }
+
+        void ApplyProceduralSprites()
+        {
+            if (weakPointReticleRing != null && weakPointReticleRing.sprite == null)
+                weakPointReticleRing.sprite = RuntimeSpriteFactory.GetGothicReticleSprite(128);
+            if (fusionBtn != null)
+            {
+                var baseImg = fusionBtn.GetComponent<Image>();
+                if (baseImg != null && baseImg.sprite == null)
+                    baseImg.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f);
+            }
+            if (fusionChargeFill != null && fusionChargeFill.sprite == null)
+                fusionChargeFill.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f);
+            if (fusionRingBorder != null && fusionRingBorder.sprite == null)
+                fusionRingBorder.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0.14f);
+        }
+
+        void OnEnable()
+        {
+            GameBootstrap.SessionReady += BindSession;
+            CombatFeedbackBus.CurrencyChanged += RefreshCurrency;
+            if (GameBootstrap.Session != null) BindSession(GameBootstrap.Session);
+        }
+
+        void OnDisable()
+        {
+            GameBootstrap.SessionReady -= BindSession;
+            CombatFeedbackBus.CurrencyChanged -= RefreshCurrency;
+            UnbindSession();
+        }
+
+        void WireButtons()
+        {
+            if (safehouseToggleBtn != null)
+                safehouseToggleBtn.onClick.AddListener(() => { if (safehousePanel != null) safehousePanel.TogglePanel(); });
+            if (whistleBtn != null)
+                whistleBtn.onClick.AddListener(() => { if (player != null) player.ToggleWhistle(); });
+            if (rollBtn != null)
+                rollBtn.onClick.AddListener(() => { if (player != null) player.TriggerRoll(); });
+            if (basicAttackBtn != null)
+                basicAttackBtn.onClick.AddListener(() => { if (player != null) player.TriggerBasicShot(); });
+            if (fusionBtn != null)
+                fusionBtn.onClick.AddListener(() => { if (player != null) player.PressFusion(); });
+            if (disengageBtn != null)
+                disengageBtn.onClick.AddListener(() => { if (player != null) player.PressDisengage(); });
+            if (weakPointTapBtn != null)
+                weakPointTapBtn.onClick.AddListener(() =>
+                {
+                    if (player != null && _lockedWeakPointEnemy != null && _lockedWeakPointEnemy.IsAlive)
+                        player.TriggerWeakPointShot(_lockedWeakPointEnemy);
+                });
+            if (prologueAdvanceDebugBtn != null)
+                prologueAdvanceDebugBtn.onClick.AddListener(() =>
+                {
+                    if (_session != null && !_session.Prologue.Advance())
+                        ShowToast("序章已完成：开放世界已解锁", GothicUiTheme.GoldTrim);
+                });
+            if (retreatBtn != null)
+                retreatBtn.onClick.AddListener(() =>
+                {
+                    if (encounterRunner != null) encounterRunner.TriggerRetreat();
+                });
+            if (corpseBagReclaimBtn != null)
+                corpseBagReclaimBtn.onClick.AddListener(() =>
+                {
+                    if (_session != null && _session.ReclaimCorpseBag())
+                    {
+                        RefreshCurrency();
+                        ShowToast("已找回遗骸行囊！全部遗落战利品已入账库存", GothicUiTheme.ReadyGreen);
+                    }
+                });
+        }
+
+        void BindSession(GameSession s)
+        {
+            UnbindSession();
+            _session = s;
+            if (_session == null) return;
+
+            _session.Bus.Subscribe<ProloguePhaseChanged>(OnProloguePhaseChanged);
+            _session.Bus.Subscribe<PrologueCompleted>(OnPrologueCompleted);
+            _session.Bus.Subscribe<FusionStateChanged>(OnFusionStateChanged);
+            _session.Bus.Subscribe<WeakPointExposed>(OnWeakPointExposed);
+            _session.Bus.Subscribe<SkillEvolved>(OnSkillEvolved);
+            _session.Bus.Subscribe<CompanionSacrificed>(OnCompanionSacrificed);
+            _session.Bus.Subscribe<PlayerRevived>(OnPlayerRevived);
+            _session.Bus.Subscribe<OrganDevoured>(OnOrganDevoured);
+            _session.Bus.Subscribe<FeedingRejected>(OnFeedingRejected);
+            _session.Bus.Subscribe<WaveStarted>(OnWaveStarted);
+            _session.Bus.Subscribe<WaveCleared>(OnWaveCleared);
+            _session.Bus.Subscribe<SafehouseReached>(OnSafehouseReached);
+
+            RefreshPrologueBanner(_session.Prologue.Phase);
+            RefreshCurrency();
+        }
+
+        void UnbindSession()
+        {
+            if (_session == null) return;
+            _session.Bus.Unsubscribe<ProloguePhaseChanged>(OnProloguePhaseChanged);
+            _session.Bus.Unsubscribe<PrologueCompleted>(OnPrologueCompleted);
+            _session.Bus.Unsubscribe<FusionStateChanged>(OnFusionStateChanged);
+            _session.Bus.Unsubscribe<WeakPointExposed>(OnWeakPointExposed);
+            _session.Bus.Unsubscribe<SkillEvolved>(OnSkillEvolved);
+            _session.Bus.Unsubscribe<CompanionSacrificed>(OnCompanionSacrificed);
+            _session.Bus.Unsubscribe<PlayerRevived>(OnPlayerRevived);
+            _session.Bus.Unsubscribe<OrganDevoured>(OnOrganDevoured);
+            _session.Bus.Unsubscribe<FeedingRejected>(OnFeedingRejected);
+            _session.Bus.Unsubscribe<WaveStarted>(OnWaveStarted);
+            _session.Bus.Unsubscribe<WaveCleared>(OnWaveCleared);
+            _session.Bus.Unsubscribe<SafehouseReached>(OnSafehouseReached);
+            _session = null;
+        }
+
+        void Update()
+        {
+            if (_session == null) return;
+            UpdateVitals();
+            UpdateEncounterProgress();
+            UpdateCorpseBagBanner();
+            UpdateWhistleAndRoll();
+            UpdateFusion();
+            UpdateCompanionAutoSkillMonitors();
+            UpdateWeakPointReticle();
+
+            if (_toastTimer > 0f)
+            {
+                _toastTimer -= Time.unscaledDeltaTime;
+                if (_toastTimer <= 0f && toastRoot != null) toastRoot.SetActive(false);
+            }
+            if (_weakPointPulseTimer > 0f && weakPointPulseOverlay != null)
+            {
+                _weakPointPulseTimer -= Time.unscaledDeltaTime;
+                float a = Mathf.Clamp01(_weakPointPulseTimer / 0.45f) * 0.26f;
+                weakPointPulseOverlay.color = new Color(0.95f, 0.12f, 0.14f, a);
+            }
+            SyncAshPortrait();
+        }
+
+        void SyncAshPortrait()
+        {
+            if (ashPortraitImage == null || _session == null) return;
+            string desired = "ash";
+            if ((_session.Fusion.State == FusionState.Armor || _session.Fusion.State == FusionState.Overload)
+                && _session.Fusion.Partner != null)
+                desired = "fusion_" + _session.Fusion.Partner.defId;
+            if (desired == _currentPortraitKey) return;
+            _currentPortraitKey = desired;
+            var sp = ConceptArtRegistry.Current != null ? ConceptArtRegistry.Current.GetPortraitSprite(desired) : null;
+            ashPortraitImage.sprite = sp;
+            ashPortraitImage.color = sp != null ? Color.white : GothicUiTheme.ParchmentCard;
+        }
+
+        void UpdateEncounterProgress()
+        {
+            if (encounterBarRoot == null) return;
+            var wc = encounterRunner != null ? encounterRunner.ActiveWaveController : null;
+            var def = encounterRunner != null ? encounterRunner.CurrentEncounterDef : null;
+            bool visible = wc != null && def != null && wc.State != EncounterState.NotStarted;
+            if (encounterBarRoot.activeSelf != visible) encounterBarRoot.SetActive(visible);
+            if (!visible) return;
+
+            if (encounterNameText != null)
+                encounterNameText.text = $"{def.nameZh}";
+
+            if (waveProgressText != null)
+            {
+                int waveNum = Mathf.Clamp(wc.CurrentWaveIndex + 1, 1, Mathf.Max(1, wc.TotalWaves));
+                if (def.clearCondition == EncounterClearCondition.SurviveDuration)
+                {
+                    float remain = encounterRunner.RemainingSurviveSeconds();
+                    waveProgressText.text = $"Wave {waveNum}/{wc.TotalWaves}  ·  存活倒计时 {remain:0.0}s  ·  场内 {wc.AliveInCurrentWave} 敌";
+                }
+                else if (wc.State == EncounterState.AwaitingWave)
+                {
+                    waveProgressText.text = $"Wave {waveNum}/{wc.TotalWaves}  ·  增援波次接近中...";
+                }
+                else if (wc.State == EncounterState.Completed)
+                {
+                    waveProgressText.text = $"Wave {wc.TotalWaves}/{wc.TotalWaves}  ·  遭遇已清空";
+                }
+                else if (wc.State == EncounterState.Failed)
+                {
+                    waveProgressText.text = $"Wave {waveNum}/{wc.TotalWaves}  ·  遭遇已中止";
+                }
+                else
+                {
+                    waveProgressText.text = $"Wave {waveNum}/{wc.TotalWaves}  ·  剩余敌人 {wc.AliveInCurrentWave}";
+                }
+            }
+
+            if (retreatBtn != null)
+                retreatBtn.interactable = encounterRunner != null && encounterRunner.IsEncounterActive;
+        }
+
+        void UpdateVitals()
+        {
+            var p = _session.Player;
+            float hpRatio = Mathf.Clamp01(p.HpRatio);
+            if (hpFill != null) hpFill.fillAmount = hpRatio;
+            if (hpText != null) hpText.text = $"HP: {Mathf.RoundToInt(hpRatio * 100f)}% / {Mathf.RoundToInt(p.maxHp)}";
+
+            float baseMax = Mathf.Max(1f, p.baseSanityMax);
+            float sanityRatio = Mathf.Clamp01(p.sanity / baseMax);
+            float penaltyRatio = Mathf.Clamp01(p.sanityMaxPenalty / baseMax);
+            if (sanityFill != null) sanityFill.fillAmount = sanityRatio;
+            if (sanityPenaltyOverlay != null)
+            {
+                // 从理智条右端向左侵蚀的暗紫腐蚀段
+                sanityPenaltyOverlay.anchorMin = new Vector2(1f - penaltyRatio, 0f);
+                sanityPenaltyOverlay.anchorMax = Vector2.one;
+                sanityPenaltyOverlay.offsetMin = Vector2.zero;
+                sanityPenaltyOverlay.offsetMax = Vector2.zero;
+                sanityPenaltyOverlay.gameObject.SetActive(penaltyRatio > 0.001f);
+            }
+            if (sanityText != null)
+            {
+                string pen = p.sanityMaxPenalty > 0f ? $" (-{p.sanityMaxPenalty:0} 侵蚀)" : "";
+                sanityText.text = $"SAN: {p.sanity:0} / {p.SanityMax:0}{pen}";
+            }
+            if (corruptionBadgeText != null)
+                corruptionBadgeText.text = $"侵蚀 Lv.{p.corruptionLevel}";
+        }
+
+        void UpdateWhistleAndRoll()
+        {
+            if (player == null) return;
+            if (whistleBtnLabel != null)
+            {
+                switch (player.Whistle)
+                {
+                    case WhistleCommand.Focus:
+                        whistleBtnLabel.text = "哨音\n[狂暴集火]";
+                        whistleBtnLabel.color = GothicUiTheme.FusionAmber;
+                        break;
+                    case WhistleCommand.Recall:
+                        whistleBtnLabel.text = "哨音\n[撤回护主]";
+                        whistleBtnLabel.color = GothicUiTheme.SanityCyan;
+                        break;
+                    default:
+                        whistleBtnLabel.text = "哨音\n(战术指令)";
+                        whistleBtnLabel.color = GothicUiTheme.BoneText;
+                        break;
+                }
+            }
+            if (rollCooldownOverlay != null)
+                rollCooldownOverlay.fillAmount = player.RollCooldownRatio;
+        }
+
+        void UpdateFusion()
+        {
+            var f = _session.Fusion;
+            float gaugeMax = f.Def != null ? Mathf.Max(1f, f.Def.gaugeMax) : 100f;
+            float ratio = 0f;
+            Color ringColor = GothicUiTheme.IronBorder;
+            string label = "FUSION";
+
+            switch (f.State)
+            {
+                case FusionState.Charging:
+                    ratio = Mathf.Clamp01(f.Gauge / gaugeMax);
+                    bool ready = f.GaugeFull;
+                    ringColor = ready ? GothicUiTheme.FusionAmber : GothicUiTheme.IronBorder;
+                    label = ready ? "READY\n共生融合" : $"充能\n{Mathf.RoundToInt(ratio * 100f)}%";
+                    break;
+                case FusionState.Armor:
+                    ratio = f.Def != null && f.Def.armorDuration > 0f ? Mathf.Clamp01(f.StateTimer / f.Def.armorDuration) : 1f;
+                    ringColor = GothicUiTheme.FusionAmber;
+                    label = $"外骨骼\n{f.StateTimer:0.0}s\n(再按超载)";
+                    break;
+                case FusionState.Overload:
+                    ratio = 1f;
+                    ringColor = GothicUiTheme.OverloadViolet;
+                    label = $"极限超载\n{f.StateTimer:0.0}s";
+                    break;
+                case FusionState.Cooldown:
+                    ratio = f.Def != null && f.Def.disengageCooldown > 0f ? 1f - Mathf.Clamp01(f.StateTimer / f.Def.disengageCooldown) : 0f;
+                    ringColor = GothicUiTheme.MutedText;
+                    label = $"冷却中\n{f.StateTimer:0.0}s";
+                    break;
+            }
+
+            if (fusionChargeFill != null)
+            {
+                fusionChargeFill.fillAmount = ratio;
+                fusionChargeFill.color = f.State == FusionState.Overload ? GothicUiTheme.OverloadViolet : GothicUiTheme.FusionAmber;
+            }
+            if (fusionRingBorder != null) fusionRingBorder.color = ringColor;
+            if (fusionStateLabel != null) fusionStateLabel.text = label;
+            if (disengageBtn != null)
+                disengageBtn.gameObject.SetActive(f.State == FusionState.Armor || f.State == FusionState.Overload);
+        }
+
+        void UpdateCompanionAutoSkillMonitors()
+        {
+            if (companionAutoSkillSlots == null) return;
+            var active = _session.Roster.Active;
+            for (int i = 0; i < companionAutoSkillSlots.Length; i++)
+            {
+                var slot = companionAutoSkillSlots[i];
+                if (slot == null || slot.root == null) continue;
+                if (i >= active.Count)
+                {
+                    slot.root.SetActive(false);
+                    continue;
+                }
+
+                slot.root.SetActive(true);
+                var c = active[i];
+                var def = _session.Db.Companion(c.defId);
+                var brain = _session.BrainFor(c);
+                var agent = (companions != null && i < companions.Length) ? companions[i] : null;
+
+                // 优先展示正在施放的自动招式，否则展示第一槽位自动招式及其冷却进度
+                string skillId = (agent != null && !string.IsNullOrEmpty(agent.PendingSkill))
+                    ? agent.PendingSkill
+                    : (c.loadout.Count > 0 ? c.loadout[0] : null);
+
+                if (string.IsNullOrEmpty(skillId))
+                {
+                    if (slot.titleText != null) slot.titleText.text = $"{def.nameZh} · 无自动招式";
+                    if (slot.statusText != null) slot.statusText.text = "IDLE";
+                    if (slot.cooldownFill != null) slot.cooldownFill.fillAmount = 0f;
+                    continue;
+                }
+
+                var skillDef = _session.Db.Skill(skillId);
+                var prog = c.GetSkill(skillId);
+                var stageDef = skillDef.stages[(int)(prog != null ? prog.stage : SkillStage.Nascent)];
+                float cd = brain.CooldownOf(skillId);
+                float maxCd = Mathf.Max(0.1f, stageDef.cooldown);
+
+                if (slot.titleText != null)
+                    slot.titleText.text = $"{skillDef.nameZh} ({def.nameZh})";
+
+                bool casting = agent != null && agent.PendingSkill == skillId;
+                if (slot.statusText != null)
+                {
+                    if (c.criticallyInjured) { slot.statusText.text = "重伤休眠"; slot.statusText.color = GothicUiTheme.ErrorCrimson; }
+                    else if (casting) { slot.statusText.text = "AUTO CAST"; slot.statusText.color = GothicUiTheme.FusionAmber; }
+                    else if (cd > 0.05f) { slot.statusText.text = $"CD {cd:0.0}s"; slot.statusText.color = GothicUiTheme.MutedText; }
+                    else { slot.statusText.text = "READY"; slot.statusText.color = GothicUiTheme.ReadyGreen; }
+                }
+
+                if (slot.cooldownFill != null)
+                    slot.cooldownFill.fillAmount = cd > 0f ? Mathf.Clamp01(cd / maxCd) : 0f;
+
+                if (slot.borderGlow != null)
+                    slot.borderGlow.color = casting ? GothicUiTheme.FusionAmber
+                        : (cd <= 0.05f ? GothicUiTheme.GoldTrim : GothicUiTheme.IronBorder);
+            }
+        }
+
+        void UpdateWeakPointReticle()
+        {
+            if (weakPointReticleRoot == null) return;
+            _lockedWeakPointEnemy = null;
+            foreach (var e in EnemyActor.All)
+            {
+                if (e != null && e.IsAlive && _session.WeakPoints.IsExposed(e.Id))
+                {
+                    _lockedWeakPointEnemy = e;
+                    break;
+                }
+            }
+
+            bool show = _lockedWeakPointEnemy != null && worldCamera != null;
+            if (weakPointReticleRoot.gameObject.activeSelf != show)
+                weakPointReticleRoot.gameObject.SetActive(show);
+
+            if (!show) return;
+
+            var worldTarget = _lockedWeakPointEnemy.transform.position + Vector3.up * (_lockedWeakPointEnemy.IsElite ? 2.0f : 1.2f);
+            var sp = worldCamera.WorldToScreenPoint(worldTarget);
+            if (sp.z < 0f)
+            {
+                weakPointReticleRoot.gameObject.SetActive(false);
+                return;
+            }
+            weakPointReticleRoot.position = sp;
+            float pulse = 1f + Mathf.Sin(Time.unscaledTime * 8f) * 0.1f;
+            weakPointReticleRoot.localScale = Vector3.one * pulse;
+            if (weakPointReticleRing != null)
+                weakPointReticleRing.transform.Rotate(0f, 0f, -55f * Time.unscaledDeltaTime);
+            if (weakPointCritLabel != null)
+                weakPointCritLabel.text = $"TARGET_CRITICAL\n×{_session.WeakPoints.critMultiplier:0.0}";
+        }
+
+        void UpdateCorpseBagBanner()
+        {
+            if (corpseBagBannerRoot == null) return;
+            var bag = _session.PendingCorpseBag;
+            bool show = bag != null && bag.pending;
+            if (corpseBagBannerRoot.activeSelf != show) corpseBagBannerRoot.SetActive(show);
+            if (!show) return;
+            if (corpseBagBannerText != null)
+                corpseBagBannerText.text = $"⚠ 遗骸行囊待取回：魂质 +{bag.contents.soulEssence} · 道具 {bag.contents.items.Count} 种";
+        }
+
+        public void RefreshCurrency()
+        {
+            if (_session == null) return;
+            var inv = _session.Inventory;
+            int totalItems = 0;
+            foreach (var kv in inv.materials) totalItems += kv.Value;
+            foreach (var kv in inv.organs) totalItems += kv.Value;
+            if (soulEssenceText != null) soulEssenceText.text = inv.soulEssences.ToString("N0");
+            if (mutagenicExtractText != null) mutagenicExtractText.text = totalItems.ToString("N0");
+        }
+
+        // ---------------- 序章与事件总线回调 ----------------
+
+        void OnProloguePhaseChanged(ProloguePhaseChanged evt)
+        {
+            RefreshPrologueBanner(evt.to);
+            ShowToast($"序章推进：{FormatPrologueTitle(evt.to)}", GothicUiTheme.GoldTrim);
+        }
+
+        void OnPrologueCompleted(PrologueCompleted evt)
+        {
+            RefreshPrologueBanner(evt.finalPhase);
+            ShowToast("加油站安全屋篝火已点燃 · 开放世界正式解锁", GothicUiTheme.ReadyGreen);
+        }
+
+        void OnFusionStateChanged(FusionStateChanged evt)
+        {
+            if (evt.to == FusionState.Armor)
+            {
+                CombatFeedbackBus.RaiseCameraShake(0.28f, 0.25f);
+                ShowToast("共生融合：外骨骼装甲启动（划屏劈砍）", GothicUiTheme.FusionAmber);
+            }
+            else if (evt.to == FusionState.Overload)
+            {
+                CombatFeedbackBus.RaiseCameraShake(0.42f, 0.35f);
+                ShowToast("警告：极限超载启动（持续扣血 · 杀戮吸血）", GothicUiTheme.OverloadViolet);
+            }
+        }
+
+        void OnWeakPointExposed(WeakPointExposed evt)
+        {
+            _weakPointPulseTimer = 0.45f;
+            if (_alertAudio != null && _weakPointClip != null) _alertAudio.PlayOneShot(_weakPointClip);
+            ShowToast("弱点暴露！点击中央红色准星触发处决暴击", GothicUiTheme.ErrorCrimson);
+        }
+        void OnSkillEvolved(SkillEvolved evt) => ShowToast($"招式质变：{evt.skillId} → {evt.newStage}", GothicUiTheme.GoldTrim);
+        void OnCompanionSacrificed(CompanionSacrificed evt) => ShowToast("伙伴舍命替死！已陷入重伤，请送入安全屋疗养岗", GothicUiTheme.ErrorCrimson);
+        void OnPlayerRevived(PlayerRevived evt) => ShowToast($"篝火重塑肉身 · 左臂侵蚀加深 (Lv.{evt.corruptionLevel})", GothicUiTheme.CorrosionPurple);
+        void OnOrganDevoured(OrganDevoured evt) => ShowToast($"器官吞噬完成：解锁外观模块 [{evt.visualPartId}]", GothicUiTheme.FusionAmber);
+        void OnFeedingRejected(FeedingRejected evt) => ShowToast($"排异反应！禁忌食物 [{evt.foodId}] 导致稳定度下降", GothicUiTheme.ErrorCrimson);
+        void OnWaveStarted(WaveStarted evt)
+        {
+            if (evt.isBoss) ShowToast($"首领波降临！Wave {evt.index + 1}（击败首领即可通关）", GothicUiTheme.ErrorCrimson);
+            else if (evt.isElite) ShowToast($"精英波来袭！Wave {evt.index + 1}（敌群 {evt.monsterCount}）", GothicUiTheme.FusionAmber);
+            else ShowToast($"第 {evt.index + 1} 波敌群出现（共 {evt.monsterCount} 只）", GothicUiTheme.GoldTrim);
+        }
+        void OnWaveCleared(WaveCleared evt) => ShowToast($"第 {evt.index + 1} 波已清空！", GothicUiTheme.ReadyGreen);
+        void OnSafehouseReached(SafehouseReached evt) => ShowToast($"安全屋前哨解锁！驻守岗已扩建至 {evt.unlockedBaseSlots}/3", GothicUiTheme.ReadyGreen);
+
+        void RefreshPrologueBanner(ProloguePhase phase)
+        {
+            if (prologueBannerRoot == null) return;
+            bool visible = phase != ProloguePhase.NotStarted;
+            prologueBannerRoot.SetActive(visible);
+            if (!visible) return;
+            if (prologueBannerTitle != null) prologueBannerTitle.text = FormatPrologueTitle(phase);
+            if (prologueBannerSub != null) prologueBannerSub.text = FormatPrologueSubtitle(phase);
+        }
+
+        public static string FormatPrologueTitle(ProloguePhase phase)
+        {
+            switch (phase)
+            {
+                case ProloguePhase.Phase1_Escape: return "序章 I · 绝望逃亡";
+                case ProloguePhase.Phase2_IronjawAmbush: return "序章 II · 铁颚伏击";
+                case ProloguePhase.Phase3_FieldRescue: return "序章 III · 荒野救援";
+                case ProloguePhase.Phase4_FirstFusion: return "序章 IV · 初次共生融合";
+                case ProloguePhase.Phase5_GasStationCamp: return "序章 V · 加油站安全屋营地";
+                default: return "序章待命";
+            }
+        }
+
+        public static string FormatPrologueSubtitle(ProloguePhase phase)
+        {
+            switch (phase)
+            {
+                case ProloguePhase.Phase1_Escape: return "逃亡 → 铁颚伏击 → 荒野救援 → 共生融合 → 加油站营地";
+                case ProloguePhase.Phase2_IronjawAmbush: return "铁颚挣断锁链压制领主 · 抓住红色弱点准星暴击";
+                case ProloguePhase.Phase3_FieldRescue: return "拔除钢筋止血结缘 · 与铁颚建立血肉共鸣";
+                case ProloguePhase.Phase4_FirstFusion: return "尸潮合围 · 激活右下角共生融合突围";
+                case ProloguePhase.Phase5_GasStationCamp: return "篝火已点燃 · 开放世界与安全屋编制已解锁";
+                default: return "";
+            }
+        }
+
+        public void ShowToast(string message, Color accentColor)
+        {
+            if (toastRoot == null || toastText == null) return;
+            toastRoot.SetActive(true);
+            toastText.text = message;
+            toastText.color = GothicUiTheme.BoneText;
+            if (toastBg != null)
+            {
+                var bg = Color.Lerp(GothicUiTheme.ObsidianBg, accentColor, 0.25f);
+                bg.a = 0.94f;
+                toastBg.color = bg;
+            }
+            _toastTimer = 3.2f;
+        }
+    }
+}
