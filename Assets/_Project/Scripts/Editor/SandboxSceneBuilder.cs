@@ -718,16 +718,16 @@ namespace SOA.EditorTools
                 portrait.raycastTarget = false;
 
                 // HP 条
-                var hpBg = GothicUiTheme.CreatePanel("HpBg", ob.transform,
+                var cardHpBg = GothicUiTheme.CreatePanel("HpBg", ob.transform,
                     new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
                     new Vector2(0f, 18f), new Vector2(-28f, 10f), GothicUiTheme.PanelBg);
-                hpBg.raycastTarget = false;
-                var hpFill = GothicUiTheme.CreatePanel("HpFill", hpBg.transform,
+                cardHpBg.raycastTarget = false;
+                var cardHpFill = GothicUiTheme.CreatePanel("HpFill", cardHpBg.transform,
                     Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.HpCrimson);
-                hpFill.type = Image.Type.Filled;
-                hpFill.fillMethod = Image.FillMethod.Horizontal;
-                GothicUiTheme.ApplyBarFill(hpFill);
-                hpFill.raycastTarget = false;
+                cardHpFill.type = Image.Type.Filled;
+                cardHpFill.fillMethod = Image.FillMethod.Horizontal;
+                GothicUiTheme.ApplyBarFill(cardHpFill);
+                cardHpFill.raycastTarget = false;
 
                 // 底部就绪条：轮到该段时金色脉动、已触发点亮、未轮到灰
                 var bar = GothicUiTheme.CreatePanel("ReadyBar", ob.transform,
@@ -740,7 +740,7 @@ namespace SOA.EditorTools
                 burstOwnerBars[i] = bar;
                 burstOwnerPortraits[i] = portrait;
                 burstOwnerRings[i] = ring;
-                burstOwnerHp[i] = hpFill;
+                burstOwnerHp[i] = cardHpFill;
             }
 
             var fullBurst = GothicUiTheme.CreatePanel("FullBurstBanner", canvasGo.transform,
