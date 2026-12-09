@@ -49,6 +49,9 @@ Assets/
         Combat/UtilityAI/           ResponseCurve、CombatContext、UtilityBrain、PartyCoordinator
         Combat/Fusion/              FusionStateMachine（双阶段共生融合）
         Combat/Damage/              PlayerVitals、WeakPointTracker、DeathRules、Infirmary
+        Narrative/                  PrologueController（序章 3 分钟流程状态机）
+        World/                      WorldProgress（当前/已解锁生态区、标记位、游玩时长）
+        Save/                       Json（零依赖 JSON 读写）、SaveData、SaveSystem（存档序列化+校验）
       Runtime/                      SOA.Runtime
         Bootstrap/                  GameBootstrap、ConfigLoader（兼容 Android StreamingAssets）
         Input/OneThumbInput.cs      单指：拖动移动 / 点射 / 上下划哨音 / 融合态划屏劈砍
@@ -138,6 +141,19 @@ Charging ───────────────▶ Armor ─────�
 - `DeathRules.ApplyDamageToPlayer`：致命伤时，好感 ≥ 40 且可战斗的随行伙伴中好感最高者替死 → 进入重伤（`criticallyInjured`），不可战斗、不可融合，需放进疗养岗 `Infirmary.Treat()`。
 - 无人替死 → 倒地 → `ReviveAtCampfire()`：侵蚀层数 +1、理智上限 −15、满血。行囊掉落与跑尸由 Runtime 实现。
 
+### 3.7 序章状态机 PrologueController（`Core/Narrative`）
+
+- 线性 5 阶段：`Phase1_Escape → Phase2_IronjawAmbush → Phase3_FieldRescue → Phase4_FirstFusion → Phase5_GasStationCamp`，不可跳段/回退。
+- `Begin()` 进入 Phase1，`Advance()` 推进一阶，`AdvanceFrom(expected)` 幂等推进（同一触发条件被多次满足也只推进一次）。
+- 每次切换发布 `ProloguePhaseChanged`；进入最后阶段（加油站篝火）额外发布 `PrologueCompleted`（= 开放世界解锁信号）。剧情演出、镜头、尸潮刷怪、篝火均订阅事件实现，不反向侵入战斗代码。
+- 挂在 `GameSession.Prologue` 下统一访问。
+
+### 3.8 存档 SaveSystem（`Core/Save`）
+
+- Core 只负责**生成/解析 JSON 字符串**；文件读写路径由 Runtime 传入（`File.WriteAllText(path, SaveSystem.ToJson(session))` / `SaveSystem.LoadInto(json, session)`）。
+- 序列化内容：Roster 的 2+3 槽位结构（含空岗下标）、每只 `CompanionInstance`（阶位/招式熟练度/visualParts/器官等）、`PlayerVitals`（血量/理智上限/侵蚀度）、`WorldProgress` 与当前序章阶段。
+- 不依赖任何 JSON 库：内置 `Json`（纯 C# 读写，InvariantCulture 数字、确定性 key 顺序）。`SaveSystem.Validate()` 做版本/槽位/阶位/引用（可选传 `ConfigDatabase`）校验。
+
 ---
 
 ## 4. 配置表
@@ -169,6 +185,8 @@ Charging ───────────────▶ Armor ─────�
 | `WeakPointExposed` | 弱点暴露 | 准星、慢动作提示 |
 | `CompanionSacrificed` | 舍命替死 | 挡刀特写 |
 | `PlayerRevived` | 篝火重塑 | 左臂异变加深表现、记忆闪回 |
+| `ProloguePhaseChanged` | 序章阶段推进 | 插画/配音、镜头、尸潮刷怪、篝火 |
+| `PrologueCompleted` | 进入加油站篝火（开放世界解锁） | 无缝切换开放世界、存盘点 |
 
 ---
 
@@ -195,7 +213,7 @@ dotnet test
 
 代码中所有 `TODO(Antigravity)` 处，以及：
 
-- [ ] 序章 3 分钟流程脚本（铁颚挣链 → 弱点处决 → 拔钢筋结缘 → 首次融合 → 加油站篝火），建议订阅事件驱动而不是写死在战斗代码里
+- [x] 序章 3 分钟流程**状态机**（Core：`PrologueController`，事件驱动）已就绪；表现层仍需订阅 `ProloguePhaseChanged`/`PrologueCompleted` 做插画、配音、镜头、尸潮刷怪与篝火演出
 - [ ] 2.5D 管线：Spine/2D 骨骼立绘 + 法线贴图在 URP 3D 光照下的 Sprite 着色器；`visualParts` → 图层替换
 - [ ] 敌人模块化拼接（躯干/头/四肢/寄生器官 + 词缀），在 `EnemyActor` 上叠组件
 - [ ] 正式 uGUI：融合按钮、能量条、哨音提示、弱点准星 UI

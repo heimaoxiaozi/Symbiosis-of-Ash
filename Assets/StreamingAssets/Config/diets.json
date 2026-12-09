@@ -66,6 +66,42 @@
         "holy"
       ],
       "nutrition": 5
+    },
+    {
+      "id": "slag_core",
+      "nameZh": "熔渣核心",
+      "tags": [
+        "slag",
+        "energy_core"
+      ],
+      "nutrition": 38
+    },
+    {
+      "id": "power_cell",
+      "nameZh": "高能电池",
+      "tags": [
+        "battery",
+        "energy_core"
+      ],
+      "nutrition": 42
+    },
+    {
+      "id": "void_crystal",
+      "nameZh": "虚空结晶",
+      "tags": [
+        "void_crystal",
+        "soul_crystal"
+      ],
+      "nutrition": 44
+    },
+    {
+      "id": "black_sun_shard",
+      "nameZh": "黑日残片",
+      "tags": [
+        "void_shard",
+        "eclipse"
+      ],
+      "nutrition": 50
     }
   ],
   "dietGroups": [
@@ -121,6 +157,43 @@
       "acceptedAffinity": 3,
       "forbiddenAffinityPenalty": -12,
       "forbiddenStabilityPenalty": -8
+    },
+    {
+      "id": "mecha_graft",
+      "preferredTags": [
+        "slag",
+        "battery"
+      ],
+      "acceptedTags": [
+        "energy_core",
+        "raw_flesh"
+      ],
+      "forbiddenTags": [
+        "holy"
+      ],
+      "preferredAffinity": 8,
+      "acceptedAffinity": 3,
+      "forbiddenAffinityPenalty": -12,
+      "forbiddenStabilityPenalty": -10
+    },
+    {
+      "id": "void_old_god",
+      "preferredTags": [
+        "void_crystal",
+        "void_shard"
+      ],
+      "acceptedTags": [
+        "soul_crystal",
+        "energy_core"
+      ],
+      "forbiddenTags": [
+        "carrion",
+        "rotten"
+      ],
+      "preferredAffinity": 10,
+      "acceptedAffinity": 2,
+      "forbiddenAffinityPenalty": -15,
+      "forbiddenStabilityPenalty": -12
     }
   ]
 }

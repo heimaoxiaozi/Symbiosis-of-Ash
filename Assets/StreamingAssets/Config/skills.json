@@ -909,6 +909,656 @@
           "extraEffect": "infect_spread"
         }
       ]
+    },
+    {
+      "id": "hellforge_lava_spray",
+      "nameZh": "高温熔岩喷射",
+      "nameEn": "Lava Spray",
+      "category": "Engage",
+      "range": 9,
+      "aoeRadius": 4,
+      "weight": 1.1,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": true,
+      "considerations": [
+        {
+          "name": "敌群喷射",
+          "input": "EnemiesNearSelf",
+          "min": 0,
+          "max": 6,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 1.2,
+            "b": 0.0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "中距离",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 9,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1.0,
+            "b": 0.0,
+            "invert": true,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 9.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 7.65,
+          "usesToEvolve": 40,
+          "extraEffect": "burn"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 6.3,
+          "usesToEvolve": 0,
+          "extraEffect": "magma_field"
+        }
+      ]
+    },
+    {
+      "id": "hellforge_slag_cannon",
+      "nameZh": "熔渣炮击",
+      "nameEn": "Slag Cannon",
+      "category": "Engage",
+      "range": 12,
+      "aoeRadius": 2,
+      "weight": 1.0,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "拉开炮击距离",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 12,
+          "curve": {
+            "type": "Logistic",
+            "m": 8,
+            "k": 1.0,
+            "b": 0.0,
+            "invert": false,
+            "threshold": 0.4
+          }
+        },
+        {
+          "name": "优先精英",
+          "input": "TargetIsElite",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.4,
+            "k": 1.0,
+            "b": 0.6,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 7.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 5.95,
+          "usesToEvolve": 40,
+          "extraEffect": "armor_break"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 4.9,
+          "usesToEvolve": 0,
+          "extraEffect": "molten_shell"
+        }
+      ]
+    },
+    {
+      "id": "hellforge_bulwark",
+      "nameZh": "重甲熔盾",
+      "nameEn": "Molten Bulwark",
+      "category": "Protect",
+      "range": 14,
+      "aoeRadius": 0,
+      "weight": 1.3,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "主角低血",
+          "input": "OwnerHpRatio",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 2,
+            "b": 0.0,
+            "invert": true,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "主角正在挨打",
+          "input": "OwnerUnderAttack",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.6,
+            "k": 1.0,
+            "b": 0.4,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 16.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 13.6,
+          "usesToEvolve": 40,
+          "extraEffect": "heat_barrier"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 11.2,
+          "usesToEvolve": 0,
+          "extraEffect": "overheat_aegis"
+        }
+      ]
+    },
+    {
+      "id": "hellforge_molten_charge",
+      "nameZh": "过热冲撞",
+      "nameEn": "Overheat Charge",
+      "category": "Engage",
+      "range": 10,
+      "aoeRadius": 0,
+      "weight": 1.0,
+      "exposesWeakPoint": true,
+      "weakPointDuration": 3.0,
+      "comboStarter": true,
+      "considerations": [
+        {
+          "name": "中远突进",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 11,
+          "curve": {
+            "type": "Logistic",
+            "m": 9,
+            "k": 1.0,
+            "b": 0.0,
+            "invert": false,
+            "threshold": 0.3
+          }
+        },
+        {
+          "name": "撞散敌群",
+          "input": "EnemiesNearSelf",
+          "min": 0,
+          "max": 6,
+          "curve": {
+            "type": "Linear",
+            "m": 0.5,
+            "k": 1.0,
+            "b": 0.5,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 8.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 6.8,
+          "usesToEvolve": 40,
+          "extraEffect": "knockdown"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 5.6,
+          "usesToEvolve": 0,
+          "extraEffect": "molten_trail"
+        }
+      ]
+    },
+    {
+      "id": "void_singularity",
+      "nameZh": "黑洞坍缩",
+      "nameEn": "Singularity Collapse",
+      "category": "Control",
+      "range": 11,
+      "aoeRadius": 5,
+      "weight": 1.2,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": true,
+      "considerations": [
+        {
+          "name": "聚拢敌群",
+          "input": "EnemiesNearSelf",
+          "min": 0,
+          "max": 6,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 1.3,
+            "b": 0.0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "保护主角周围",
+          "input": "EnemiesNearOwner",
+          "min": 0,
+          "max": 6,
+          "curve": {
+            "type": "Linear",
+            "m": 0.5,
+            "k": 1.0,
+            "b": 0.2,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 14.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 11.9,
+          "usesToEvolve": 40,
+          "extraEffect": "pull_in"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 9.8,
+          "usesToEvolve": 0,
+          "extraEffect": "event_horizon"
+        }
+      ]
+    },
+    {
+      "id": "void_eclipse_lance",
+      "nameZh": "黑日真伤矛",
+      "nameEn": "Eclipse Lance",
+      "category": "Execute",
+      "range": 10,
+      "aoeRadius": 0,
+      "weight": 1.5,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "斩杀线",
+          "input": "TargetHpRatio",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Logistic",
+            "m": -14,
+            "k": 1.0,
+            "b": 0.0,
+            "invert": false,
+            "threshold": 0.35
+          }
+        },
+        {
+          "name": "贯穿精英",
+          "input": "TargetIsElite",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.4,
+            "k": 1.0,
+            "b": 0.6,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 10.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.5,
+          "cooldown": 8.5,
+          "usesToEvolve": 40,
+          "extraEffect": "true_damage"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.3,
+          "cooldown": 7.0,
+          "usesToEvolve": 0,
+          "extraEffect": "void_pierce"
+        }
+      ]
+    },
+    {
+      "id": "void_gravity_well",
+      "nameZh": "引力深渊",
+      "nameEn": "Gravity Well",
+      "category": "Control",
+      "range": 12,
+      "aoeRadius": 4,
+      "weight": 1.1,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "主角被围",
+          "input": "EnemiesNearOwner",
+          "min": 0,
+          "max": 6,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 1.2,
+            "b": 0.0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "主角正在挨打",
+          "input": "OwnerUnderAttack",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.5,
+            "k": 1.0,
+            "b": 0.3,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 15.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 12.75,
+          "usesToEvolve": 40,
+          "extraEffect": "slow_field"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 10.5,
+          "usesToEvolve": 0,
+          "extraEffect": "crush_field"
+        }
+      ]
+    },
+    {
+      "id": "void_umbral_blink",
+      "nameZh": "蚀影突袭",
+      "nameEn": "Umbral Blink",
+      "category": "Execute",
+      "range": 13,
+      "aoeRadius": 0,
+      "weight": 1.0,
+      "exposesWeakPoint": true,
+      "weakPointDuration": 3.0,
+      "comboStarter": true,
+      "considerations": [
+        {
+          "name": "远距瞬袭",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 13,
+          "curve": {
+            "type": "Logistic",
+            "m": 7,
+            "k": 1.0,
+            "b": 0.0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "残血收割",
+          "input": "TargetHpRatio",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1.0,
+            "b": 0.0,
+            "invert": true,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 9.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 7.65,
+          "usesToEvolve": 40,
+          "extraEffect": "true_damage"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 6.3,
+          "usesToEvolve": 0,
+          "extraEffect": "shadow_echo"
+        }
+      ]
+    },
+    {
+      "id": "organ_magma_core",
+      "nameZh": "岩浆核心喷发",
+      "nameEn": "Magma Core Burst",
+      "category": "Control",
+      "range": 7,
+      "aoeRadius": 4,
+      "weight": 1.0,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "身边敌人多",
+          "input": "EnemiesNearSelf",
+          "min": 0,
+          "max": 6,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 1.2,
+            "b": 0.0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "中近距离",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 8,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1.0,
+            "b": 0.0,
+            "invert": true,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 12.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 10.2,
+          "usesToEvolve": 40,
+          "extraEffect": "armor_melt"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 8.4,
+          "usesToEvolve": 0,
+          "extraEffect": "eruption_pool"
+        }
+      ]
+    },
+    {
+      "id": "organ_black_hole",
+      "nameZh": "黑洞奇点",
+      "nameEn": "Black Hole Singularity",
+      "category": "Control",
+      "range": 10,
+      "aoeRadius": 6,
+      "weight": 1.1,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "敌群坍缩",
+          "input": "EnemiesNearSelf",
+          "min": 0,
+          "max": 8,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 1.3,
+            "b": 0.0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "解救被围主角",
+          "input": "EnemiesNearOwner",
+          "min": 0,
+          "max": 6,
+          "curve": {
+            "type": "Linear",
+            "m": 0.5,
+            "k": 1.0,
+            "b": 0.3,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 18.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 15.3,
+          "usesToEvolve": 40,
+          "extraEffect": "mass_pull"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 12.6,
+          "usesToEvolve": 0,
+          "extraEffect": "collapse_nova"
+        }
+      ]
     }
   ]
 }

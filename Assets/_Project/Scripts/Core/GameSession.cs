@@ -3,7 +3,9 @@ using SOA.Core.Bonding;
 using SOA.Core.Combat;
 using SOA.Core.Combat.UtilityAI;
 using SOA.Core.Data;
+using SOA.Core.Narrative;
 using SOA.Core.Roster;
+using SOA.Core.World;
 
 namespace SOA.Core
 {
@@ -23,9 +25,14 @@ namespace SOA.Core
         public readonly BondingService Bonding;
         public readonly FeedingService Feeding;
         public readonly PartyCoordinator Party = new PartyCoordinator();
+        public readonly PrologueController Prologue;
+        public readonly WorldProgress World = new WorldProgress();
 
         readonly Dictionary<string, UtilityBrain> _brains = new Dictionary<string, UtilityBrain>();
         int _nextInstance = 1;
+
+        /// <summary>实例 id 计数器（存档恢复时写回，避免新伙伴 id 与存档冲突）。</summary>
+        public int InstanceSeq { get => _nextInstance; set => _nextInstance = value; }
 
         public GameSession(ConfigDatabase db, float playerMaxHp = 200f)
         {
@@ -37,6 +44,7 @@ namespace SOA.Core
             Death = new DeathRules(Bus);
             Bonding = new BondingService(db);
             Feeding = new FeedingService(db, Bus);
+            Prologue = new PrologueController(Bus);
         }
 
         public string NewInstanceId() => "cmp_" + (_nextInstance++).ToString("D4");
