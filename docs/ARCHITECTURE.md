@@ -62,7 +62,7 @@ Assets/
       Editor/SandboxSceneBuilder.cs 菜单 SOA/Build Combat Sandbox
     Tests/EditMode/                 NUnit，Unity Test Runner 与 dotnet 共用
   StreamingAssets/Config/           rules / companions / skills / diets / organs .json
-tools/CoreTests/                    在 Unity 外运行 Core 测试的 csproj
+tools/CoreTests/                    在 Unity 外运行 Core 测试的 NUnitLite 控制台程序（NUnit DLL 在 lib/）
 docs/ARCHITECTURE.md
 ```
 
@@ -114,7 +114,7 @@ docs/ARCHITECTURE.md
 
 可用曲线：`Linear (y=mx+b)`、`Quadratic (y=m·x^k+b)`、`Logistic (m=陡度, threshold=中点；m 取负数即反向)`、`Step (x≥threshold)`；任一曲线可 `invert`。
 
-**新增一个招式的步骤**：在 `skills.json` 加条目（3 个 stage + ≥1 consideration）→ 加到某伙伴 `defaultSkills` 或某器官 `grantsSkillId` → `dotnet test` 确认 `AllConfigFiles_LoadAndValidate` 通过 → 若需要特定表现，在 Animator 里加同名 Trigger。
+**新增一个招式的步骤**：在 `skills.json` 加条目（3 个 stage + ≥1 consideration）→ 加到某伙伴 `defaultSkills` 或某器官 `grantsSkillId` → 运行 `dotnet run --project tools/CoreTests -c Release`，确认 `AllConfigFiles_LoadAndValidate` 通过 → 若需要特定表现，在 Animator 里加同名 Trigger。
 
 ### 3.5 共生融合状态机
 
@@ -235,10 +235,9 @@ Charging ───────────────▶ Armor ─────�
 
 **Unity 外（CI / Antigravity 自动验证）**
 ```
-cd tools/CoreTests
-dotnet test
+dotnet run --project tools/CoreTests -c Release
 ```
-需要 .NET 8 SDK 和 nuget.org 网络。测试直接读取真实的 `StreamingAssets/Config`，因此改 JSON 后跑一遍即可确认配置没坏。
+只需要 .NET 8 SDK，不需要联网（NUnit DLL 放在 `tools/CoreTests/lib/`）。返回码 0 表示全部通过。测试直接读取真实的 `StreamingAssets/Config`，因此改 JSON 后跑一遍即可确认配置没坏。
 
 ---
 

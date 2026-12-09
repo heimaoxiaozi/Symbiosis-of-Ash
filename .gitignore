@@ -159,3 +159,6 @@ _to_delete/
 *.tgz
 *.zip
 *.7z
+
+# NUnitLite 默认输出的测试结果文件
+TestResult.xml

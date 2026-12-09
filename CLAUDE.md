@@ -23,10 +23,12 @@
 改动 Core 或任何 JSON 配置后必须运行，全部通过才算完成：
 
 ```bash
-cd tools/CoreTests && dotnet test
+dotnet run --project tools/CoreTests -c Release
 ```
 
-- 需要 .NET 8 SDK，并且能访问 nuget.org。
+- 返回码 0 = 全部通过；非 0 = 有失败。运行器是 NUnitLite，NUnit 3.14.0 的 DLL 放在 `tools/CoreTests/lib/`（来源与哈希见该目录 README），**restore 不需要联网**，只需要 .NET 8 SDK。
+- 只跑某个测试类：`dotnet run --project tools/CoreTests -c Release -- --where "class == SOA.Tests.UtilityAITests"`。
+- CoreTests 已经不是 `dotnet test` 项目，不要再用 `dotnet test`。
 - 测试源码在 `Assets/_Project/Tests/EditMode/`，与 Unity Test Runner 共用；测试直接读取真实的 `StreamingAssets/Config`，所以配置表也会被校验。
 - 新增规则必须补测试。
 - Unity 内：Window → General → Test Runner → EditMode → Run All。
@@ -50,12 +52,14 @@ docs/                              GDD.md、ARCHITECTURE.md
 
 ## CI 与自动合并
 
-- `.github/workflows/auto-merge.yml`：目标分支为 `main` 的 PR 触发；先跑 `dotnet test tools/CoreTests`，全绿后用内置 `GITHUB_TOKEN` 执行 `gh pr review --approve` 并 `gh pr merge --auto --squash`（仓库未开启 Allow auto-merge 时回退为直接 squash 合并）。仅对本仓库分支的 PR 生效，fork PR 不自动合并。
-- **约定**：每次完成任务、本地 `dotnet test` 通过后，直接提交 PR 以触发该流水线——本地/有 porcelain 权限时用 `gh pr create --fill`；受限的云端会话改用 `gh api repos/{owner}/{repo}/pulls`（二者等价，都会触发自动合并）。
-- ⚠️ 该流水线在测试通过时**不经人工审查**即合并进 `main`。若日后需要强制人工 review，请在仓库 Branch protection 另行配置（会覆盖自动合并）。
+- 通往 `main` 只有一条路径：**PR → `.github/workflows/auto-merge.yml`**。目标分支为 `main` 的 PR 触发；先跑 `dotnet run --project tools/CoreTests --configuration Release`，全绿后用内置 `GITHUB_TOKEN` 执行 `gh pr review --approve` 和 `gh pr merge --auto --squash`（仓库未开启 Allow auto-merge 时回退为直接 squash 合并）。只对本仓库分支的 PR 生效，fork PR 不自动合并。
+- **约定**：每次完成任务、本地 CoreTests 通过后，把提交推到工作分支（`claude/**` 等），然后开 PR 触发流水线。本地或有完整权限时用 `gh pr create --fill`；受限的云端会话改用 `gh api repos/{owner}/{repo}/pulls`，两者等价。
+- 已删除 `direct-sync-main.yml`（推 `claude/**` 分支直接合并进 main 的旧路径）：它绕过 PR 和分支保护，还会和 PR 路径抢着写 main。**现在只推分支不会进 main，必须开 PR。** `WorkflowTests` 会检查它没有被加回来。
+- ⚠️ 自动合并在测试通过时**不经人工审查**。若需要强制人工 review，请在仓库 Branch protection 另行配置。
 
-### 直接同步 main（免 PR）
+## 本地沙盒（Cowork）注意事项
 
-- `.github/workflows/direct-sync-main.yml`：推送到 `claude/**` 或 `codex/**` 分支时触发；跑 `dotnet test tools/CoreTests`，全绿后把该分支合并进 `main`、`git push origin main`，再删除该临时分支（有合并冲突则任务失败、不动 `main`）。
-- **约定**：每次任务跑通 `dotnet test` 后，如果当前环境**无法直接 `git push origin HEAD:main`**（例如受限会话、`main` 受保护），只需把提交 push 到当前工作分支（`claude/**` 或 `codex/**`）即可，GitHub Actions 会自动把它同步进 `main`。
-- ⚠️ 此路径同样**不经人工审查与 PR**。它与上面的 PR 自动合并是两条通往 `main` 的并行路径，按需保留其一即可。
+- 沙盒不允许 `git push`；提交后由用户在 Windows 终端 push，或交给云端会话推分支并开 PR。
+- 沙盒里 git 需要用户授权删除权限才能清理 `.lock` 文件。用户本地仓库（D:\\蚀日血契Symbiosis of Ash）的 `.git/config` 已设 `maintenance.auto=false`、`gc.auto=0`、`core.trustctime=false`、`core.checkStat=minimal`，减少锁文件残留和状态误报。
+- git 命令带 `-c safe.directory="$PWD"`，不要用 `safe.directory='*'`。
+- 换行符由 `.gitattributes` 统一为 LF；只改了换行符的文件不应出现在提交里。

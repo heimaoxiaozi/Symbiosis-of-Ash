@@ -7,5 +7,5 @@
 - 玩法数据（伙伴 / 招式 / 食谱 / 器官 / 编制规则）：`Assets/StreamingAssets/Config/`
 - 核心规则代码（纯 C#）：`Assets/_Project/Scripts/Core/`
 - 一键灰盒战斗沙盒：Unity 菜单 **SOA → Build Combat Sandbox**
-- Unity 外跑核心测试：`cd tools/CoreTests && dotnet test`
+- Unity 外跑核心测试：`dotnet run --project tools/CoreTests -c Release`（NUnitLite，离线可跑）
 - 协作规则（Claude / Antigravity 必读）：[`CLAUDE.md`](CLAUDE.md)

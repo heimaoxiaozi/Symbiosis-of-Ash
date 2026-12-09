@@ -1,25 +1,37 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    在 Unity 之外跑 Core 逻辑测试（CI / 命令行 / Antigravity 自动验证）：
-      cd tools/CoreTests && dotnet test
-    直接链接 Assets 下的 Core 源码和 EditMode 测试，与 Unity Test Runner 用的是同一份代码。
-    LangVersion 锁在 9.0，保证 Core 代码能被 Unity 2022.3 / Unity 6 编译。
+    在 Unity 之外跑 Core 逻辑测试（CI / 命令行 / Claude / Antigravity 自动验证）：
+      dotnet run (project tools/CoreTests, configuration Release)
+    返回码 0 = 全部通过；非 0 = 有失败或错误。
+
+    - 测试运行器是 NUnitLite（控制台程序），不依赖 Microsoft.NET.Test.Sdk / NUnit3TestAdapter。
+    - NUnit 与 NUnitLite 的 DLL 已放进 lib/（来自 NUnit 官方 GitHub Release v3.14.0，见 lib/README.md），
+      项目没有任何 PackageReference，nuget.config 清空了包源，所以 restore 完全不需要联网，
+      在 nuget.org 被挡的沙盒里也能跑真正的 NUnit。
+    - 直接链接 Assets 下的 Core 源码和 EditMode 测试，与 Unity Test Runner 用的是同一份代码。
+    - LangVersion 锁在 9.0，保证 Core 代码能被 Unity 2022.3 / Unity 6 编译。
   -->
   <PropertyGroup>
+    <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
     <IsPackable>false</IsPackable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RootNamespace>SOA.CoreTests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Program.cs" />
     <Compile Include="../../Assets/_Project/Scripts/Core/**/*.cs" LinkBase="Core" />
     <Compile Include="../../Assets/_Project/Tests/EditMode/**/*.cs" LinkBase="Tests" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
-    <PackageReference Include="NUnit" Version="3.14.0" />
-    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <Reference Include="nunit.framework">
+      <HintPath>lib/nunit.framework.dll</HintPath>
+    </Reference>
+    <Reference Include="nunitlite">
+      <HintPath>lib/nunitlite.dll</HintPath>
+    </Reference>
   </ItemGroup>
 </Project>
