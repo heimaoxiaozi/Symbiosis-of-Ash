@@ -113,17 +113,35 @@ namespace SOA.Runtime
 
         public static Button CreateButton(string name, Transform parent, string label, int fontSize, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 anchoredPos, Vector2 sizeDelta, Color bg, Color border, out Text labelText)
         {
-            var img = CreatePanel(name, parent, anchorMin, anchorMax, pivot, anchoredPos, sizeDelta, bg, border);
+            // 统一深炭黑半透明切角底板（bg 仅作极轻微染色以保留功能色识别），border 作为暗金/金属描边
+            var rt = CreateRect(name, parent, anchorMin, anchorMax, pivot, anchoredPos, sizeDelta);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = RuntimeSpriteFactory.GetButtonFrameSprite();
+            img.type = Image.Type.Sliced;
+            img.color = Color.Lerp(Color.white, bg, 0.18f); // 近白，保留一点功能色倾向
+
+            // 1px 金属/暗金细描边
+            var outline = rt.gameObject.AddComponent<Outline>();
+            outline.effectColor = border;
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+
             var btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
             var colors = btn.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.15f, 1.1f, 1.05f, 1f);
-            colors.pressedColor = new Color(0.8f, 0.75f, 0.72f, 1f);
-            colors.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.65f);
+            colors.highlightedColor = new Color(1.12f, 1.08f, 1.0f, 1f); // 悬停微亮
+            colors.pressedColor = new Color(0.82f, 0.78f, 0.74f, 1f);    // 按下压暗
+            colors.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.55f);
+            colors.fadeDuration = 0.08f;
             btn.colors = colors;
 
+            // 按压缩放下沉 + 释放回弹
+            img.gameObject.AddComponent<UiButtonPress>();
+
+            // 统一按钮文案：居中、紧凑行距；首行主标题 + 次行副标题共用一个 Text，
+            // 保证运行时整体替换（如哨音按钮切换指令）时不会与独立副标题错位。
             labelText = CreateText("Label", img.transform, label, fontSize, TextAnchor.MiddleCenter, BoneText, true);
+            labelText.lineSpacing = 0.9f;
             return btn;
         }
     }

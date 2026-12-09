@@ -289,10 +289,10 @@ namespace SOA.Runtime
             _ground.SetParent(transform, false);
             float footprint = Mathf.Max(0.6f, _width * groundScale);
             bool hover = _rig.locomotion == Locomotion.Hover;
-            // 悬浮类（如泣环）：底圈收紧半径 + 抬高贴近袍摆底部，避免离地脱节；投影也相应收小变淡
-            float ringMul = hover ? 0.74f : 1.15f;
-            float ringLift = hover ? _hover * 0.40f : 0f;
-            float shadowMul = hover ? 0.80f : 1.05f;
+            // 悬浮类（如泣环）：底圈明显收紧半径 + 抬高到贴近袍摆底部，避免离地脱节；投影保留在地面但收小变淡
+            float ringMul = hover ? 0.64f : 1.15f;
+            float ringLift = hover ? _hover * 0.72f : 0f;
+            float shadowMul = hover ? 0.78f : 1.05f;
             if (blobShadow) MakeGroundSprite("BlobShadow", ActorMaterialFactory.BlobShadow, new Color(1f, 1f, 1f, hover ? 0.7f : 1f), footprint * shadowMul, footprint * shadowMul * 0.5f, -2, 0f);
             if (factionRing) MakeGroundSprite("FactionRing", ActorMaterialFactory.FactionRing, FactionColor(faction), footprint * ringMul, footprint * ringMul * 0.52f, -1, ringLift);
 
