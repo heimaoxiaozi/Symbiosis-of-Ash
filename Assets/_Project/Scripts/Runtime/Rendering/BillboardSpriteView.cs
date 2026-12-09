@@ -94,7 +94,7 @@ namespace SOA.Runtime
 
         [Header("2.5D 朝向")]
         [Tooltip("根节点后仰角度，适配俯视镜头，避免立绘被压扁")]
-        [Range(0f, 30f)] [SerializeField] float backTiltDegrees = 15f;
+        [Range(0f, 30f)] [SerializeField] float backTiltDegrees = 4f; // 超低机位越肩：镜头近乎平视，只留轻微后仰
         [Tooltip("左右翻转所用时间（秒）")]
         [SerializeField] float flipTime = 0.12f;
 
@@ -116,7 +116,8 @@ namespace SOA.Runtime
 
         [Header("地面")]
         [SerializeField] bool blobShadow = true;
-        [SerializeField] bool factionRing = true;
+        [Tooltip("脚底阵营光圈。NIKKE 式战斗画面默认关闭，只保留软投影")]
+        [SerializeField] bool factionRing = false;
         [Tooltip("投影 / 底圈相对角色宽度的比例")]
         [SerializeField] float groundScale = 0.6f;
 

@@ -10,8 +10,12 @@ namespace SOA.Runtime
     public class PortraitCameraRig : MonoBehaviour
     {
         [SerializeField] Transform target;
-        [SerializeField] Vector3 offset = new Vector3(0f, 9f, -7.5f);
-        [SerializeField] float lookAheadDistance = 3.5f;   // 视线落点在主角前方，让主角处于下三分之一
+        // NIKKE 式超低机位越肩近景：机位在小队正后方、略高于头顶，视线平视向纵深远景，
+        // 让三人落在下半屏（约 21%~38% 屏高，掩体线挡住下半身），敌人居中纵深。
+        [SerializeField] Vector3 offset = new Vector3(0f, 3.6f, -8.9f);
+        [SerializeField] float lookAheadDistance = 16f;    // 视线落点在小队前方纵深
+        [Tooltip("视线落点离地高度：越高镜头越平视（超低机位越肩）")]
+        [SerializeField] float lookAtHeight = 2.0f;
         [SerializeField] float followSmooth = 8f;
         [SerializeField] float lookAheadSmooth = 3f;
         [Tooltip("Cover 蹲伏时镜头轻微下压的比例（稳健、不大幅晃动竖屏）")]
@@ -76,7 +80,7 @@ namespace SOA.Runtime
             ZoomTarget = session != null && session.Stance.InCover ? 1f - coverDip : 1f;
             _zoom = Mathf.Lerp(_zoom, ZoomTarget, Time.unscaledDeltaTime * 2f);
 
-            var forward = Vector3.forward * lookAheadDistance;
+            var forward = Vector3.forward * lookAheadDistance + Vector3.up * lookAtHeight;
             _lookAhead = Vector3.Lerp(_lookAhead, forward, Time.unscaledDeltaTime * lookAheadSmooth);
 
             var focus = target.position + _lookAhead;

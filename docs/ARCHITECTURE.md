@@ -172,6 +172,9 @@ dotnet run --project tools/CoreTests -c Release
 - **顶部区**：`bossBarRoot/bossBarFill/bossBarNameText` —— 扫描 `EnemyActor.All` 取 Boss/精英，显示 `HpRatio` 与 `Db.Monster(id).nameZh`；波次/关卡与倒计时信息分区不遮挡战场。
 - **中部战场**：上半屏敌人与纵深弹道轨迹；下半屏小队越肩背身站位、准星安全扇形偏转；`coverBarRoot/coverBarFill/coverBarLabel` 展示全队共享 `CoverState` 的 `Ratio`，碎裂（`Shattered`）给出失保护反馈。
 - **底部操作与爆裂栏**：`coverBtn`→`ToggleCover()`（Aiming/Cover 一键切）；`burstOwnerButtons[3]` / `burstOwnerLabels[3]` / `burstOwnerFrames[3]` = 三人分阶按钮，点击时按 `BurstOwnerOf(stage)` 解析担当者并调 `PlayerActor.PressBurstBy(owner)`，轮到该段时金色脉动、已触发点亮、未轮到置灰；`burstBtn`（大圆键）→`PressBurst()` = 交给下一段担当者；`burstStagePips`（3 颗）按已达阶位点亮；`fullBurstBanner/fullBurstBannerText` 在 Full Burst（10s、全队 1.5× 增伤）期间提示。
+- **NIKKE 式精简（阶段B）**：战斗 HUD 只保留——左上 HP / SAN / 侵蚀；右上波次 / 剩余敌人；顶部 Boss/精英血条；中上弱点准星 / 提示 / 伤害跳字；下半屏掩体线与三人越肩立绘；底部掩体耐久条（COVER）、三角色头像状态槽（= 分阶 Burst 按钮，卡上 `burstOwnerPortraits` 头像 / `burstOwnerRings` 充能环 / `burstOwnerHpFills` HP）、蹲伏键与射击键。
+  `SandboxSceneBuilder.StripHud` 解除布线并停用：魂质 / 变异提取物 / 安全屋按钮（UI02）、序章面包屑与推进序章、遭遇名、撤退、遗骸行囊提示条、哨音、自动招式监视槽、旧 Burst 大圆键、摇杆盘；脚底阵营光圈默认关闭；DebugHud 沙盒按钮默认隐藏（F1 切换）。
+  镜头：`PortraitCameraRig` 超低机位越肩 `offset (0, 3.6, −8.9)`、`lookAheadDistance 16`、`lookAtHeight 2.0`；立绘后仰 4°；小队间距 ±1.9。
 - HUD 字段名与 `Editor/SandboxSceneBuilder.cs` 的 `FindProperty` 布线一一对应，改名需同步。
 
 ## 8. 退役与迁移（阶段 B 清理，已完成）

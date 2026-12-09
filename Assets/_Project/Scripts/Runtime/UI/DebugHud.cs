@@ -17,6 +17,8 @@ namespace SOA.Runtime
         [SerializeField] CompanionAgent[] companions;
         [SerializeField] EncounterRunner encounter;
         [SerializeField] bool showAiScores = true;
+        [Tooltip("沙盒调试按钮与信息面板。默认隐藏，保持战斗画面干净；Play 时按 F1 切换")]
+        [SerializeField] bool showSandboxTools = false;
 
         readonly StringBuilder _sb = new StringBuilder();
         GUIStyle _style;
@@ -43,6 +45,16 @@ namespace SOA.Runtime
             // 正式包不绘制（编辑器与 Development Build 中 Debug.isDebugBuild 为 true）。
             // 不再用已弃用的 DEVELOPMENT_BUILD 宏（Unity 6 警告 UAC0009）
             if (!Debug.isDebugBuild) return;
+            if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.F1)
+            {
+                showSandboxTools = !showSandboxTools;
+                Event.current.Use();
+            }
+            if (!showSandboxTools)
+            {
+                if (Event.current.type == EventType.Layout) s_blockingRects.Clear(); // 隐藏时不拦截触点
+                return;
+            }
             if (Event.current.type == EventType.Layout) s_blockingRects.Clear();
             var s = GameBootstrap.Session;
             if (s == null) return;

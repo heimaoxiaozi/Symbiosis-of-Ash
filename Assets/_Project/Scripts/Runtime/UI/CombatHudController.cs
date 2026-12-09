@@ -91,6 +91,10 @@ namespace SOA.Runtime
         [SerializeField] Button[] burstOwnerButtons;   // [0]=I [1]=II [2]=III，担当者由 Core 的 BurstOwnerOf 决定
         [SerializeField] Text[] burstOwnerLabels;
         [SerializeField] Image[] burstOwnerFrames;
+        [Header("三角色头像状态槽（与分阶 Burst 按钮同一张卡，下标同为 I / II / III 阶位）")]
+        [SerializeField] Image[] burstOwnerPortraits;  // 头像：从正式立绘按 rig.head 截取
+        [SerializeField] Image[] burstOwnerRings;      // Burst 充能环（Filled Radial）：轮到的那张卡显示共享能量
+        [SerializeField] Image[] burstOwnerHpFills;    // 角色 HP 条
         [SerializeField] GameObject fullBurstBanner;    // Full Burst 增伤状态横幅
         [SerializeField] Text fullBurstBannerText;
         [SerializeField] AutoSkillMonitorSlot[] companionAutoSkillSlots;
@@ -517,10 +521,12 @@ namespace SOA.Runtime
                 if (burstOwnerLabels != null && i < burstOwnerLabels.Length && burstOwnerLabels[i] != null)
                 {
                     string roman = i == 0 ? "I" : i == 1 ? "II" : "III";
-                    burstOwnerLabels[i].text = $"BURST {roman}\n{BurstOwnerName(owner)}";
+                    burstOwnerLabels[i].text = $"{BurstOwnerName(owner)} · BURST {roman}";
                     burstOwnerLabels[i].color = owner == null ? GothicUiTheme.MutedText
                         : (canFire || done ? GothicUiTheme.BoneText : GothicUiTheme.MutedText);
                 }
+                UpdateOwnerCard(i, stage, owner, b, canFire, done);
+
                 if (burstOwnerFrames != null && i < burstOwnerFrames.Length && burstOwnerFrames[i] != null)
                 {
                     Color c;
@@ -533,6 +539,56 @@ namespace SOA.Runtime
                     else c = GothicUiTheme.IronBorder;
                     burstOwnerFrames[i].color = c;
                 }
+            }
+        }
+
+        readonly string[] _cardPortraitKeys = new string[3];
+
+        /// <summary>头像 / 充能环 / HP 条。充能环：起手前在 Burst I 卡上显示共享能量，轮到某段时满环脉动，已触发段常亮。</summary>
+        void UpdateOwnerCard(int i, BurstStage stage, string owner, BurstController b, bool canFire, bool done)
+        {
+            if (burstOwnerPortraits != null && i < burstOwnerPortraits.Length && burstOwnerPortraits[i] != null)
+            {
+                string key = owner == SOA.Core.GameSession.HeroBurstOwnerId ? "ash" : owner;
+                if (key != _cardPortraitKeys[i])
+                {
+                    _cardPortraitKeys[i] = key;
+                    var sp = PortraitSprites.Get(key);
+                    burstOwnerPortraits[i].sprite = sp;
+                    burstOwnerPortraits[i].color = sp != null ? Color.white : GothicUiTheme.PanelBg;
+                }
+                // 担当者不在小队：头像压暗
+                var pc = burstOwnerPortraits[i].color;
+                float tint = owner == null ? 0.35f : 1f;
+                if (burstOwnerPortraits[i].sprite != null) burstOwnerPortraits[i].color = new Color(tint, tint, tint, pc.a);
+            }
+
+            if (burstOwnerRings != null && i < burstOwnerRings.Length && burstOwnerRings[i] != null)
+            {
+                var ring = burstOwnerRings[i];
+                float fill; Color c;
+                if (done) { fill = 1f; c = b.IsFullBurst ? GothicUiTheme.OverloadViolet : GothicUiTheme.FusionAmber; }
+                else if (canFire)
+                {
+                    fill = 1f;
+                    float g = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7f);
+                    c = Color.Lerp(GothicUiTheme.FusionAmber, GothicUiTheme.MetalEdgeHot, g);
+                }
+                else if (b.Idle && stage == BurstStage.I) { fill = Mathf.Clamp01(b.GaugeRatio); c = GothicUiTheme.FusionAmber; }
+                else { fill = 0f; c = GothicUiTheme.IronBorder; }
+                ring.fillAmount = fill;
+                ring.color = c;
+            }
+
+            if (burstOwnerHpFills != null && i < burstOwnerHpFills.Length && burstOwnerHpFills[i] != null)
+            {
+                float hp = 0f;
+                if (owner == SOA.Core.GameSession.HeroBurstOwnerId) hp = _session.Player.HpRatio;
+                else if (owner != null)
+                    foreach (var c in _session.Roster.Active)
+                        if (c != null && c.defId == owner) { hp = c.maxHp > 0f ? c.hp / c.maxHp : 0f; break; }
+                burstOwnerHpFills[i].fillAmount = Mathf.Clamp01(hp);
+                burstOwnerHpFills[i].color = hp < 0.3f ? GothicUiTheme.ErrorCrimson : GothicUiTheme.HpCrimson;
             }
         }
 
