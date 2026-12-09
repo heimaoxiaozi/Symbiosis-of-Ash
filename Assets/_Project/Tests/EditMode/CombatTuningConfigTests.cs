@@ -21,7 +21,6 @@ namespace SOA.Tests
             Assert.That(c.recoil.burstFire.kickAmplitude, Is.EqualTo(0.04f).Within(1e-4));
             Assert.That(c.recoil.heavy.kickAmplitude, Is.EqualTo(0.14f).Within(1e-4));
             Assert.That(c.fire.shotDamage, Is.EqualTo(18f).Within(1e-4));
-            Assert.That(c.fire.autoFireInterval, Is.EqualTo(0.5f).Within(1e-4));
             Assert.That(c.fire.autoAimRadius, Is.EqualTo(18f).Within(1e-4));
             Assert.That(c.fire.burstGainOnDealt, Is.EqualTo(0.6f).Within(1e-4));
             Assert.That(c.fire.burstGainOnHit, Is.EqualTo(0.5f).Within(1e-4));
@@ -32,11 +31,11 @@ namespace SOA.Tests
         {
             var cfg = new GameConfig();
             cfg.combat.fire.shotDamage = 0f;
-            cfg.combat.fire.autoFireInterval = -0.1f;
+            cfg.combat.fire.autoAimRadius = -0.1f;
             cfg.combat.fire.burstGainOnHit = -1f;
             var errors = new ConfigDatabase(cfg).Validate();
             Assert.That(errors, Has.Some.Contains("combat.fire.shotDamage"));
-            Assert.That(errors, Has.Some.Contains("combat.fire.autoFireInterval"));
+            Assert.That(errors, Has.Some.Contains("combat.fire.autoAimRadius"));
             Assert.That(errors, Has.Some.Contains("combat.fire.burstGainOnHit"));
         }
 

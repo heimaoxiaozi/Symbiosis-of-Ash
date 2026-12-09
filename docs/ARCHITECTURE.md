@@ -58,7 +58,7 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 
 - 枚举 `BurstStage { None, I, II, III, Full }` + 能量 `Gauge`。
 - 连携窗口：`TryAdvance(stage)` 在窗口内依次 I→II→III 衔接，集满后进入 `Full`（发布 `FullBurstTriggered`）；`Tick(dt)` 推进 / 回落窗口；每步发布 `BurstStageAdvanced`。
-- 每名角色数据声明可担当的 Burst 阶位（`companions.json`）。
+- 每名角色在配置里固定担当一个阶位（`companions.json` 的 `burstStage`、主角为 `combat.hero.burstStage`）：铁证 I、泣环 II、烬 III。`GameSession.BurstOwnerOf(stage)` / `CanBurstBy(owner)` / `TryBurstBy(owner)` / `TryBurstNext()` 负责“谁、何时可以按”，担当者必须在随行小队且能战斗。
 - **取代旧的共生融合大招**。
 - 每场遭遇开始（`EncounterStarted`）由 `GameSession.ResetCombatState()` 统一重置：起身回 Aiming、掩体修满、Burst 能量与连携清零。
 
@@ -71,6 +71,12 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 ### 2.5.1 主角开火与 Burst 充能（`combat.fire`）
 
 - `shotDamage`、`autoFireInterval`、`autoAimRadius`、`burstGainOnDealt`、`burstGainOnHit` 均来自 `rules.json` 的 `combat.fire`（阶段 B 从 `PlayerActor` 序列化字段迁入，Runtime 不再写死），`ConfigDatabase.ValidateCombat` 校验范围。
+
+### 2.5.2 单武器（`WeaponDef`）与伙伴自动攻击
+
+- `WeaponDef { type, nameZh, attackInterval, damageMul, recoilTier }`；`WeaponRules.BaseShotDamage = combat.fire.shotDamage × damageMul`，`RecoilProfile.IsHeavy(recoilTier, fullBurst)`（Full Burst 一律 heavy）。
+- 烬：战损突击步枪（0.5s、×1.0、连射档）；泣环：紫电荆棘环刃（1.1s、×1.6、连射档）；铁证：熔渣动力战锤（1.8s、×2.8、重击档）。
+- Runtime：`CompanionAgent.UpdateWeapon` 站桩向纵深最近敌人自动攻击，伤害经 `PlayerActor.DealDamage`（统一 Full Burst 增伤与 Burst 充能）；`CombatFeedbackBus.RaiseRecoil(source, heavy)` 只让开火者自己的 `RecoilShaker` 挫动。Cover 态全员不攻击、不放招。
 
 ### 2.6 弱点 WeakPointTracker（`Core/Combat/Damage`，沿用）
 
@@ -132,7 +138,7 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 2. Package Manager 按需添加 `com.unity.nuget.newtonsoft-json`。
 3. Player → Active Input Handling = **Both**。
 4. 菜单 **SOA → Build Combat Sandbox**，打开生成场景，Game 视图 1080×1920，Play。
-5. 操作（新）：准星拖动瞄准 / 偏转；角色自动开火；点红球=弱点暴击；**一键蹲伏=全队 Cover**；Burst 按钮依次触发连携 → Full Burst。
+5. 操作（新）：拖拽只控制准星（Aim Only，不走位）；角色按各自武器间隔自动开火；点红球=弱点暴击；**一键蹲伏=全队 Cover**；底部三个分阶按钮按 铁证 I → 泣环 II → 烬 III 接力 → Full Burst（快捷键 Space/B、上划 = 交给下一段担当者）。
 6. Test Runner → EditMode → Run All。
 
 **Unity 外（CI / 云端会话）**
@@ -157,7 +163,7 @@ dotnet run --project tools/CoreTests -c Release
 
 - **顶部区**：`bossBarRoot/bossBarFill/bossBarNameText` —— 扫描 `EnemyActor.All` 取 Boss/精英，显示 `HpRatio` 与 `Db.Monster(id).nameZh`；波次/关卡与倒计时信息分区不遮挡战场。
 - **中部战场**：上半屏敌人与纵深弹道轨迹；下半屏小队越肩背身站位、准星安全扇形偏转；`coverBarRoot/coverBarFill/coverBarLabel` 展示全队共享 `CoverState` 的 `Ratio`，碎裂（`Shattered`）给出失保护反馈。
-- **底部操作与爆裂栏**：`coverBtn`→`ToggleCover()`（Aiming/Cover 一键切）；`burstBtn`→`PressBurst()` 依 `None→I→II→III` 推进；`burstStagePips`（3 颗）按已达阶位点亮；`fullBurstBanner/fullBurstBannerText` 在 Full Burst（10s、全队 1.5× 增伤）期间提示。
+- **底部操作与爆裂栏**：`coverBtn`→`ToggleCover()`（Aiming/Cover 一键切）；`burstOwnerButtons[3]` / `burstOwnerLabels[3]` / `burstOwnerFrames[3]` = 三人分阶按钮，点击时按 `BurstOwnerOf(stage)` 解析担当者并调 `PlayerActor.PressBurstBy(owner)`，轮到该段时金色脉动、已触发点亮、未轮到置灰；`burstBtn`（大圆键）→`PressBurst()` = 交给下一段担当者；`burstStagePips`（3 颗）按已达阶位点亮；`fullBurstBanner/fullBurstBannerText` 在 Full Burst（10s、全队 1.5× 增伤）期间提示。
 - HUD 字段名与 `Editor/SandboxSceneBuilder.cs` 的 `FindProperty` 布线一一对应，改名需同步。
 
 ## 8. 退役与迁移（阶段 B 清理，已完成）

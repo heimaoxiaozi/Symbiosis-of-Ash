@@ -7,7 +7,8 @@ namespace SOA.Runtime
     /// <summary>
     /// 主角【烬 / Ash】：NIKKE-like 越肩掩体射击的玩家端表现与空间查询。
     /// 规则全部委托 GameSession：自动点射向纵深敌群（Aiming 态），一键全队蹲伏切 Cover，
-    /// 手动触发 Burst I/II/III → Full Burst。准星拖拽在安全扇形内偏转朝向（不做横向翻转）。
+    /// 小队分阶接力触发 Burst（铁证 I → 泣环 II → 烬 III → Full Burst）。
+    /// Aim Only：战斗中站桩不走位，拖拽只控制准星在安全扇形内偏转朝向（不做横向翻转）。
     /// 共生融合（Fusion）已退役，由 Burst 取代。
     /// TODO(Antigravity): 小队下半屏越肩站位与掩体实体、敌人上半屏纵深平面布阵与推进、
     /// 蹲伏/探身的镜头与立绘动作细化，均在场景/表现层打磨。
@@ -25,6 +26,10 @@ namespace SOA.Runtime
         static FireTuningDef Fire =>
             GameBootstrap.Session?.CombatTuning?.fire ?? s_defaultFire;
         static readonly FireTuningDef s_defaultFire = new FireTuningDef();
+        // 主角单武器（战损突击步枪）：攻击间隔 / 伤害倍率 / 后坐力档位读 rules.json 的 combat.hero.weapon。
+        static WeaponDef HeroWeapon =>
+            GameBootstrap.Session?.CombatTuning?.hero?.weapon ?? s_defaultWeapon;
+        static readonly WeaponDef s_defaultWeapon = new WeaponDef();
         float _autoFireTimer;
         float _aimYaw;   // 当前水平偏转角（度），安全扇形内
         float _aimPitch; // 当前垂直偏转角（度）
@@ -75,7 +80,7 @@ namespace SOA.Runtime
                     var target = FindWeakPointTarget(Fire.autoAimRadius) ?? NearestEnemy(Fire.autoAimRadius);
                     if (target != null)
                     {
-                        _autoFireTimer = Fire.autoFireInterval;
+                        _autoFireTimer = HeroWeapon.attackInterval;
                         FireAt(target, s.WeakPoints.IsExposed(target.Id));
                     }
                 }
@@ -121,22 +126,24 @@ namespace SOA.Runtime
             Debug.Log($"[SOA] 架势: {next}");
         }
 
-        /// <summary>手动触发下一段 Burst：None(能量满)→I→II→III(自动接 Full Burst)。</summary>
+        /// <summary>快捷键 / 上划：交给“下一段”的担当者触发（铁证 I → 泣环 II → 烬 III → Full Burst）。</summary>
         public void PressBurst()
         {
             var s = GameBootstrap.Session;
             if (s == null) return;
-            var b = s.Burst;
-            BurstStage want;
-            switch (b.Stage)
-            {
-                case BurstStage.None: want = BurstStage.I; break;
-                case BurstStage.I: want = BurstStage.II; break;
-                case BurstStage.II: want = BurstStage.III; break;
-                default: return; // III/Full 期间不接受
-            }
-            bool ok = b.TryAdvance(want);
-            Debug.Log($"[SOA] Burst {want}: {(ok ? "成功" : "失败")}（阶位 {b.Stage}）");
+            var want = s.Burst.NextStage;
+            bool ok = s.TryBurstNext();
+            Debug.Log($"[SOA] Burst {want}（{s.BurstOwnerOf(want) ?? "无人担当"}）: {(ok ? "成功" : "失败")}，当前阶位 {s.Burst.Stage}");
+        }
+
+        /// <summary>HUD 分阶按钮：由指定角色（"hero" 或伙伴 defId）接力触发自己担当的那一段。</summary>
+        public bool PressBurstBy(string ownerId)
+        {
+            var s = GameBootstrap.Session;
+            if (s == null) return false;
+            bool ok = s.TryBurstBy(ownerId);
+            Debug.Log($"[SOA] {ownerId} 触发 Burst {s.BurstStageOf(ownerId)}: {(ok ? "成功" : "失败")}，当前阶位 {s.Burst.Stage}");
+            return ok;
         }
 
         public void ToggleWhistle()
@@ -172,10 +179,10 @@ namespace SOA.Runtime
             if (s == null || target == null || !target.IsAlive) return;
 
             _view?.TriggerAttack(target.transform.position);
-            // 后坐力挫动：Full Burst 期间用重击档，否则连射档（参数来自 combat.recoil）。
-            CombatFeedbackBus.RaiseRecoil(s.Burst.IsFullBurst);
+            // 后坐力挫动：武器档位（步枪 = 连射档），Full Burst 期间一律重击档（参数来自 combat.recoil）。
+            CombatFeedbackBus.RaiseRecoil(transform, RecoilProfile.IsHeavy(HeroWeapon.recoilTier, s.Burst.IsFullBurst));
 
-            float dmg = s.WeakPoints.ResolvePlayerShot(target.Id, Fire.shotDamage, tappedWeakPoint, out bool crit);
+            float dmg = s.WeakPoints.ResolvePlayerShot(target.Id, WeaponRules.BaseShotDamage(Fire, HeroWeapon), tappedWeakPoint, out bool crit);
             DealDamage(target, dmg, crit);
             CombatFeedbackBus.RaiseShotTracer(transform.position + Vector3.up * 1.1f, target.transform.position + Vector3.up * 1.0f, crit);
             if (crit)

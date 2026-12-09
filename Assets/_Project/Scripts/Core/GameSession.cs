@@ -74,7 +74,7 @@ namespace SOA.Core
 
         public string NewInstanceId() => "cmp_" + (_nextInstance++).ToString("D4");
 
-        /// <summary>剧情/调试直接入队（序章【铁颚】走这里）。</summary>
+        /// <summary>剧情/调试直接入队（序章【铁证】走这里）。</summary>
         public CompanionInstance GrantCompanion(string defId)
         {
             var c = CompanionInstance.Create(Db.Companion(defId), NewInstanceId());
@@ -178,6 +178,52 @@ namespace SOA.Core
             GrantRewards(PendingCorpseBag.contents);
             PendingCorpseBag.Clear();
             return true;
+        }
+
+        // ---------------- 小队分阶 Burst（每人固定担当 1 / 2 / 3 阶位） ----------------
+
+        /// <summary>主角在 Burst 担当中的 id（伙伴用各自的 defId）。</summary>
+        public const string HeroBurstOwnerId = "hero";
+
+        /// <summary>某角色担当的 Burst 阶位；hero = combat.hero.burstStage，伙伴读 companions.json 的 burstStage。</summary>
+        public BurstStage BurstStageOf(string ownerId)
+        {
+            int st = 0;
+            if (ownerId == HeroBurstOwnerId) st = CombatTuning.hero != null ? CombatTuning.hero.burstStage : 0;
+            else if (!string.IsNullOrEmpty(ownerId) && Db.HasCompanion(ownerId)) st = Db.Companion(ownerId).burstStage;
+            return st >= 1 && st <= 3 ? (BurstStage)st : BurstStage.None;
+        }
+
+        /// <summary>当前小队里担当该阶位的角色（主角优先，其次随行伙伴）；没人担当返回 null。</summary>
+        public string BurstOwnerOf(BurstStage stage)
+        {
+            if (stage < BurstStage.I || stage > BurstStage.III) return null;
+            if (BurstStageOf(HeroBurstOwnerId) == stage) return HeroBurstOwnerId;
+            foreach (var c in Roster.Active)
+                if (c != null && c.CanFight && BurstStageOf(c.defId) == stage) return c.defId;
+            return null;
+        }
+
+        /// <summary>该角色此刻能否接力触发自己担当的那一段（HUD 点亮分阶按钮用）。</summary>
+        public bool CanBurstBy(string ownerId)
+        {
+            var stage = BurstStageOf(ownerId);
+            return stage != BurstStage.None && BurstOwnerOf(stage) == ownerId && Burst.CanAdvance(stage);
+        }
+
+        /// <summary>由指定角色触发其担当的 Burst 段；必须在小队里、能战斗，且轮到这一段。</summary>
+        public bool TryBurstBy(string ownerId)
+        {
+            var stage = BurstStageOf(ownerId);
+            if (stage == BurstStage.None || BurstOwnerOf(stage) != ownerId) return false;
+            return Burst.TryAdvance(stage);
+        }
+
+        /// <summary>快捷键 / 上划：交给“下一段”的担当者触发。</summary>
+        public bool TryBurstNext()
+        {
+            var owner = BurstOwnerOf(Burst.NextStage);
+            return owner != null && TryBurstBy(owner);
         }
 
         /// <summary>战斗层回到开场状态：Aiming、掩体满耐久、Burst 清零。遭遇开始时自动调用。</summary>

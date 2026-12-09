@@ -56,6 +56,7 @@ namespace SOA.Core.Data
         public bool HasSkill(string id) => id != null && _skills.ContainsKey(id);
         public bool HasFood(string id) => id != null && _foods.ContainsKey(id);
         public bool HasOrgan(string id) => id != null && _organs.ContainsKey(id);
+        public bool HasCompanion(string id) => id != null && _companions.ContainsKey(id);
         public bool HasMonster(string id) => id != null && _monsters.ContainsKey(id);
         public bool HasDropTable(string id) => id != null && _dropTables.ContainsKey(id);
         public bool HasEncounter(string id) => id != null && _encounters.ContainsKey(id);
@@ -174,14 +175,40 @@ namespace SOA.Core.Data
 
             var fire = combat.fire ?? new FireTuningDef();
             if (fire.shotDamage <= 0f) errors.Add("combat.fire.shotDamage 必须为正");
-            if (fire.autoFireInterval <= 0f) errors.Add("combat.fire.autoFireInterval 必须为正");
             if (fire.autoAimRadius <= 0f) errors.Add("combat.fire.autoAimRadius 必须为正");
             if (fire.burstGainOnDealt < 0f) errors.Add("combat.fire.burstGainOnDealt 不能为负");
             if (fire.burstGainOnHit < 0f) errors.Add("combat.fire.burstGainOnHit 不能为负");
+            if (fire.burstGainOnCompanionSkill < 0f) errors.Add("combat.fire.burstGainOnCompanionSkill 不能为负");
+
+            // 主角与伙伴的单武器、Burst 阶位
+            var hero = combat.hero ?? new HeroCombatDef();
+            if (hero.weapon == null) errors.Add("combat.hero.weapon 缺失（主角必须聚焦一把武器）");
+            else ValidateWeapon(errors, "combat.hero.weapon", hero.weapon);
+            if (hero.burstStage < 1 || hero.burstStage > 3) errors.Add("combat.hero.burstStage 必须是 1~3");
+            var stageCovered = new bool[4];
+            if (hero.burstStage >= 1 && hero.burstStage <= 3) stageCovered[hero.burstStage] = true;
+            foreach (var c in Raw.companions)
+            {
+                if (c.weapon != null) ValidateWeapon(errors, $"companion {c.id}.weapon", c.weapon);
+                if (c.burstStage < 0 || c.burstStage > 3) errors.Add($"companion {c.id}.burstStage 必须是 0~3（0 = 不担当）");
+                else if (c.burstStage > 0)
+                {
+                    if (c.weapon == null) errors.Add($"companion {c.id} 担当 Burst {c.burstStage} 却没有配置 weapon");
+                    stageCovered[c.burstStage] = true;
+                }
+            }
+            for (int st = 1; st <= 3; st++)
+                if (!stageCovered[st]) errors.Add($"没有任何角色担当 Burst {st}，连携 I→II→III 无法打通");
 
             var recoil = combat.recoil ?? new RecoilTuningDef();
             ValidateRecoilStage(errors, "burstFire", recoil.burstFire);
             ValidateRecoilStage(errors, "heavy", recoil.heavy);
+        }
+
+        static void ValidateWeapon(List<string> errors, string path, WeaponDef w)
+        {
+            if (w.attackInterval <= 0f) errors.Add($"{path}.attackInterval 必须为正");
+            if (w.damageMul <= 0f) errors.Add($"{path}.damageMul 必须为正");
         }
 
         static void ValidateRecoilStage(List<string> errors, string name, RecoilStageDef stage)

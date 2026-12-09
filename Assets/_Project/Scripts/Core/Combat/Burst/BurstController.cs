@@ -56,6 +56,29 @@ namespace SOA.Core.Combat
         /// 玩家点击触发某一阶位。必须按 None(能量满)→I→II→III 顺序，且后续段需在窗口内。
         /// 触发 III 会接续自动进入 Full Burst。成功返回 true。
         /// </summary>
+        /// <summary>此刻能否触发该阶位（与 TryAdvance 条件一致，但不改变状态；供 HUD 点亮分阶按钮）。</summary>
+        public bool CanAdvance(BurstStage requested)
+        {
+            if (IsFullBurst) return false;
+            if (Idle) return GaugeFull && requested == BurstStage.I;
+            return WindowRemaining > 0f && (int)requested == (int)Stage + 1;
+        }
+
+        /// <summary>下一段应触发的阶位：None→I、I→II、II→III；III/Full 时返回 None。</summary>
+        public BurstStage NextStage
+        {
+            get
+            {
+                switch (Stage)
+                {
+                    case BurstStage.None: return BurstStage.I;
+                    case BurstStage.I: return BurstStage.II;
+                    case BurstStage.II: return BurstStage.III;
+                    default: return BurstStage.None;
+                }
+            }
+        }
+
         public bool TryAdvance(BurstStage requested)
         {
             if (IsFullBurst) return false;

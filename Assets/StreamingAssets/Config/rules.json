@@ -40,10 +40,21 @@
   "combat": {
     "fire": {
       "shotDamage": 18.0,
-      "autoFireInterval": 0.5,
       "autoAimRadius": 18.0,
       "burstGainOnDealt": 0.6,
-      "burstGainOnHit": 0.5
+      "burstGainOnHit": 0.5,
+      "burstGainOnCompanionSkill": 4.0
+    },
+    "hero": {
+      "nameZh": "烬",
+      "weapon": {
+        "type": "AssaultRifle",
+        "nameZh": "战损突击步枪",
+        "attackInterval": 0.5,
+        "damageMul": 1.0,
+        "recoilTier": "BurstFire"
+      },
+      "burstStage": 3
     },
     "cover": {
       "maxDurability": 300.0,

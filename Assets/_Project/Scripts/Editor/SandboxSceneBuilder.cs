@@ -207,6 +207,13 @@ namespace SOA.EditorTools
 
         // ======================= 2.5D 角色与怪物 =======================
 
+        static void SetArray(SerializedObject so, string prop, Object[] values)
+        {
+            var p = so.FindProperty(prop);
+            p.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+        }
+
         static CompanionAgent MakeCompanion(string name, int slot, CompanionAgent.FormationSide side,
             string spriteId, Billboard25D.Archetype arch, Color body, Color accent, Color eye, Vector2 size)
         {
@@ -215,6 +222,7 @@ namespace SOA.EditorTools
             AttachBillboard(go.transform, spriteId, ActorFaction.Companion, arch, body, accent, eye, size);
 
             var agent = go.AddComponent<CompanionAgent>();
+            go.AddComponent<RecoilShaker>(); // 伙伴单武器各自挫动：环刃=连射档，战锤=重击档（combat.recoil；Full Burst 一律 heavy）
             var so = new SerializedObject(agent);
             so.FindProperty("activeSlotIndex").intValue = slot;
             so.FindProperty("side").enumValueIndex = side == CompanionAgent.FormationSide.Left ? 0 : 1;
@@ -387,7 +395,7 @@ namespace SOA.EditorTools
             var prologueTitle = GothicUiTheme.CreateText("PrologueTitle", prologuePanel.transform, "序章 I · 绝望逃亡", 24, TextAnchor.UpperLeft, GothicUiTheme.GoldTrim, true);
             prologueTitle.rectTransform.offsetMin = new Vector2(20f, 40f);
             prologueTitle.rectTransform.offsetMax = new Vector2(-210f, -10f);
-            var prologueSub = GothicUiTheme.CreateText("PrologueSub", prologuePanel.transform, "逃亡 → 铁颚伏击 → 荒野救援 → 爆裂连携 → 加油站营地", 15, TextAnchor.LowerLeft, GothicUiTheme.MutedText, false);
+            var prologueSub = GothicUiTheme.CreateText("PrologueSub", prologuePanel.transform, "逃亡 → 铁证伏击 → 荒野救援 → 爆裂连携 → 加油站营地", 15, TextAnchor.LowerLeft, GothicUiTheme.MutedText, false);
             prologueSub.rectTransform.offsetMin = new Vector2(20f, 10f);
             prologueSub.rectTransform.offsetMax = new Vector2(-210f, -44f);
             var prologueNextBtn = GothicUiTheme.CreateButton("Btn_AdvancePrologue", prologuePanel.transform, "推进序章 ▸", 20,
@@ -595,6 +603,30 @@ namespace SOA.EditorTools
                 GothicUiTheme.CreateText($"PipLbl_{i}", pip.transform, (i == 0 ? "I" : i == 1 ? "II" : "III"), 16, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
                 burstPips[i] = pip;
             }
+            // 7.7 小队分阶 Burst 接力按钮（I 铁证 / II 泣环 / III 烬，担当者由配置 burstStage 决定，运行时刷新名字）
+            var burstOwnerBtns = new Button[3];
+            var burstOwnerLbls = new Text[3];
+            var burstOwnerBars = new Image[3];
+            string[] defaultOwnerNames = { "铁证", "泣环", "烬" };
+            for (int i = 0; i < 3; i++)
+            {
+                string roman = i == 0 ? "I" : i == 1 ? "II" : "III";
+                var ob = GothicUiTheme.CreateButton($"UI08_BurstStage_{roman}", canvasGo.transform,
+                    $"BURST {roman}\n{defaultOwnerNames[i]}", 20,
+                    new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                    new Vector2((i - 1) * 206f, 448f), new Vector2(190f, 84f), GothicUiTheme.CardBg, GothicUiTheme.GoldTrim, out var obLbl);
+                // 底部状态条：轮到该段时金色脉动、已触发点亮、未轮到灰（放在文字下面不挡字）
+                var bar = GothicUiTheme.CreatePanel("ReadyBar", ob.transform,
+                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
+                    new Vector2(0f, 6f), new Vector2(-20f, 8f), GothicUiTheme.IronBorder);
+                bar.raycastTarget = false;
+                bar.transform.SetSiblingIndex(0);
+                ob.gameObject.AddComponent<UiButtonPress>();
+                burstOwnerBtns[i] = ob;
+                burstOwnerLbls[i] = obLbl;
+                burstOwnerBars[i] = bar;
+            }
+
             var fullBurst = GothicUiTheme.CreatePanel("FullBurstBanner", canvasGo.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 300f), new Vector2(780f, 64f), GothicUiTheme.ObsidianBg, GothicUiTheme.OverloadViolet);
@@ -665,6 +697,9 @@ namespace SOA.EditorTools
             pipsProp.arraySize = burstPips.Length;
             for (int i = 0; i < burstPips.Length; i++) pipsProp.GetArrayElementAtIndex(i).objectReferenceValue = burstPips[i];
             hso.FindProperty("fullBurstBanner").objectReferenceValue = fullBurst.gameObject;
+            SetArray(hso, "burstOwnerButtons", burstOwnerBtns);
+            SetArray(hso, "burstOwnerLabels", burstOwnerLbls);
+            SetArray(hso, "burstOwnerFrames", burstOwnerBars);
             hso.FindProperty("fullBurstBannerText").objectReferenceValue = fullBurstTxt;
 
             hso.FindProperty("coverBarRoot").objectReferenceValue = coverBar.gameObject;
@@ -778,7 +813,7 @@ namespace SOA.EditorTools
             var nextCompBtn = GothicUiTheme.CreateButton("Btn_NextComp", compSelector.transform, "下一只 ▶", 20,
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-12f, 0f), new Vector2(142f, 52f), GothicUiTheme.CardBg, GothicUiTheme.IronBorder, out _);
-            var targetCompTitle = GothicUiTheme.CreateText("TargetCompTitle", compSelector.transform, "铁颚 (Ironjaw) · 阶位 1", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            var targetCompTitle = GothicUiTheme.CreateText("TargetCompTitle", compSelector.transform, "铁证 (Ironjaw) · 阶位 1", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
             targetCompTitle.rectTransform.offsetMin = new Vector2(246f, 4f);
             targetCompTitle.rectTransform.offsetMax = new Vector2(-162f, -4f);
 

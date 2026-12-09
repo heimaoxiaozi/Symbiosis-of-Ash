@@ -28,7 +28,7 @@
 | UI-06 | 下方居中 | **Burst 连携槽**：I → II → III → Full Burst，窗口内依次点亮可点触发 |
 | UI-07 | 左下 | 快捷战术道具（诱饵 / 肾上腺素 / 燃烧瓶等） |
 
-> 不再有虚拟摇杆（角色固定掩体位 / 自动走位）、哨音键、融合 / 超载键、翻滚键、伙伴自动招式监视槽。
+> 左下虚拟摇杆保留但只控制准星（Aim Only，阶段B 起不走位、不翻滚）。不再有融合 / 超载键、翻滚键。
 
 ## 2. 血条 / 理智条（沿用现有 vitals）
 
@@ -51,7 +51,7 @@
 
 ## 5. Burst 连携槽（I/II/III → Full Burst，🔶 已接数据）
 
-- 字段：`burstBtn`（→`PlayerActor.PressBurst()`，`None→I→II→III`）、`burstGaugeFill`、`burstRingBorder`、`burstStageLabel`、`burstStagePips`（3 颗，按已达阶位点亮，`Stage==Full?3:(int)Stage`）、`fullBurstBanner/fullBurstBannerText`。由 `UpdateBurst()` 每帧更新；`OnBurstStageAdvanced` / `OnFullBurstTriggered` 响应事件。
+- 字段：`burstOwnerButtons/burstOwnerLabels/burstOwnerFrames`（各 3 个：I 铁证 / II 泣环 / III 烬，点击 → `PlayerActor.PressBurstBy(owner)`，担当者由 `GameSession.BurstOwnerOf` 解析）、`burstBtn`（大圆键，→`PlayerActor.PressBurst()` = 交给下一段担当者）、`burstGaugeFill`、`burstRingBorder`、`burstStageLabel`、`burstStagePips`（3 颗，按已达阶位点亮，`Stage==Full?3:(int)Stage`）、`fullBurstBanner/fullBurstBannerText`。由 `UpdateBurst()` 每帧更新；`OnBurstStageAdvanced` / `OnFullBurstTriggered` 响应事件。
 
 | 状态 | 表现 |
 |---|---|

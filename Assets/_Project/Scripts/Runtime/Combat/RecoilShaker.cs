@@ -14,7 +14,7 @@ namespace SOA.Runtime
         [SerializeField] Transform target;                                // 被挫动对象（默认自身）
         [SerializeField] Vector3 kickAxisLocal = new Vector3(0f, 0f, -1f); // 后坐方向（朝后，局部空间）
 
-        Vector3 _baseLocalPos;
+        Vector3 _appliedOffset; // 上一帧叠加的挫动位移：只加增量，不覆盖 Actor 自己的站位移动
         SpringState _spring;
         float _stiffness = 120f;
         float _damping = 14f;
@@ -25,15 +25,22 @@ namespace SOA.Runtime
         void Awake()
         {
             if (target == null) target = transform;
-            _baseLocalPos = target.localPosition;
             _ready = true;
         }
 
         void OnEnable() => CombatFeedbackBus.RecoilRequested += OnRecoil;
-        void OnDisable() => CombatFeedbackBus.RecoilRequested -= OnRecoil;
-
-        void OnRecoil(bool heavy)
+        void OnDisable()
         {
+            CombatFeedbackBus.RecoilRequested -= OnRecoil;
+            if (target != null) target.localPosition -= _appliedOffset; // 停用时把残余挫动位移还原
+            _appliedOffset = Vector3.zero;
+            _spring = default;
+        }
+
+        void OnRecoil(Transform source, bool heavy)
+        {
+            // 每个角色各自挫动：只响应自己开的火（source 为空表示全体，例如演出）。
+            if (source != null && source != transform) return;
             var s = GameBootstrap.Session;
             if (s == null) return;
             var p = RecoilProfile.Pick(s.CombatTuning, heavy);
@@ -59,7 +66,9 @@ namespace SOA.Runtime
             }
 
             _spring = SpringDamper.Step(_spring, 0f, _stiffness, _damping, dt);
-            target.localPosition = _baseLocalPos + kickAxisLocal.normalized * _spring.value;
+            var offset = kickAxisLocal.normalized * _spring.value;
+            target.localPosition += offset - _appliedOffset;
+            _appliedOffset = offset;
         }
     }
 }

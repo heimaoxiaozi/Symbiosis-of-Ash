@@ -110,7 +110,9 @@ namespace SOA.Core.Data
         public float baseAttack = 10f;
         public float moveSpeed = 4f;
         public List<string> defaultSkills = new List<string>(); // 2~4 个
-        public FusionDef fusion = new FusionDef();
+        public FusionDef fusion = new FusionDef();               // 阶段B 起战斗不再使用（Fusion 退役），保留只为养成/存档兼容
+        public WeaponDef weapon;                                 // 单武器聚焦（不换枪）；为空 = 不参与自动开火
+        public int burstStage;                                   // 担当的 Burst 阶位：1 / 2 / 3；0 = 不担当
     }
 
     public class FoodDef
@@ -209,17 +211,51 @@ namespace SOA.Core.Data
     /// <summary>主角自动点射与 Burst 充能（阶段B 从 PlayerActor 写死的序列化字段迁入）。</summary>
     public class FireTuningDef
     {
-        public float shotDamage = 18f;         // 单发基础伤害（弱点/暴击倍率由 WeakPointTracker 再乘）
-        public float autoFireInterval = 0.5f;  // 自动点射间隔（秒）
+        public float shotDamage = 18f;         // 单发基础伤害；实际 = shotDamage × 武器 damageMul（弱点/暴击再乘）
         public float autoAimRadius = 18f;      // 自动索敌半径（世界单位）
         public float burstGainOnDealt = 0.6f;  // 造成伤害 → Burst 能量的系数
         public float burstGainOnHit = 0.5f;    // 承受伤害 → Burst 能量的系数
+        public float burstGainOnCompanionSkill = 4f; // 伙伴自动招式施放 → Burst 能量（原 CompanionAgent 写死）
+    }
+
+    /// <summary>武器类型：每名角色聚焦一把，不换枪。</summary>
+    public enum WeaponType
+    {
+        AssaultRifle,  // 战损突击步枪（烬）
+        ThornChakram,  // 紫电荆棘环刃（泣环）
+        PowerHammer    // 熔渣动力战锤（铁证）
+    }
+
+    /// <summary>后坐力档位，对应 combat.recoil 的 burstFire / heavy。Full Burst 期间一律走 Heavy。</summary>
+    public enum RecoilTier
+    {
+        BurstFire,
+        Heavy
+    }
+
+    /// <summary>单武器手感与数值（companions.json 的 weapon、rules.json 的 combat.hero.weapon）。</summary>
+    public class WeaponDef
+    {
+        public WeaponType type = WeaponType.AssaultRifle;
+        public string nameZh;
+        public float attackInterval = 0.5f;   // 自动攻击间隔（秒）
+        public float damageMul = 1f;          // 相对 combat.fire.shotDamage 的单发倍率
+        public RecoilTier recoilTier = RecoilTier.BurstFire;
+    }
+
+    /// <summary>主角【烬】的战斗配置（主角不在 companions.json 里）。</summary>
+    public class HeroCombatDef
+    {
+        public string nameZh = "烬";
+        public WeaponDef weapon = new WeaponDef { type = WeaponType.AssaultRifle, nameZh = "战损突击步枪" };
+        public int burstStage = 3;            // 终结主 C：Burst III 后直接进入 Full Burst
     }
 
     /// <summary>战斗手感总调参，JSON 中的 "combat" 段。缺省也有安全默认值。</summary>
     public class CombatTuningDef
     {
         public FireTuningDef fire = new FireTuningDef();
+        public HeroCombatDef hero = new HeroCombatDef();
         public CoverTuningDef cover = new CoverTuningDef();
         public AimTuningDef aim = new AimTuningDef();
         public BurstTuningDef burst = new BurstTuningDef();

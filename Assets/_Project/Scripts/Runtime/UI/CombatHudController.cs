@@ -87,6 +87,10 @@ namespace SOA.Runtime
         [SerializeField] Image burstRingBorder;
         [SerializeField] Text burstStageLabel;
         [SerializeField] Image[] burstStagePips;       // I / II / III 分阶指示灯（点亮=已触发该段）
+        [Header("小队分阶 Burst（每人固定担当 I / II / III，按顺序接力）")]
+        [SerializeField] Button[] burstOwnerButtons;   // [0]=I [1]=II [2]=III，担当者由 Core 的 BurstOwnerOf 决定
+        [SerializeField] Text[] burstOwnerLabels;
+        [SerializeField] Image[] burstOwnerFrames;
         [SerializeField] GameObject fullBurstBanner;    // Full Burst 增伤状态横幅
         [SerializeField] Text fullBurstBannerText;
         [SerializeField] AutoSkillMonitorSlot[] companionAutoSkillSlots;
@@ -190,7 +194,21 @@ namespace SOA.Runtime
             if (basicAttackBtn != null)
                 basicAttackBtn.onClick.AddListener(() => { if (player != null) player.TriggerBasicShot(); });
             if (burstBtn != null)
-                burstBtn.onClick.AddListener(() => { if (player != null) player.PressBurst(); });
+                burstBtn.onClick.AddListener(() => { if (player != null) player.PressBurst(); }); // 大圆键 = 交给下一段担当者
+            if (burstOwnerButtons != null)
+            {
+                for (int i = 0; i < burstOwnerButtons.Length; i++)
+                {
+                    if (burstOwnerButtons[i] == null) continue;
+                    var stage = (BurstStage)(i + 1);
+                    burstOwnerButtons[i].onClick.AddListener(() =>
+                    {
+                        if (player == null || _session == null) return;
+                        var owner = _session.BurstOwnerOf(stage); // 点击时再解析：随行编队可能已变化
+                        if (owner != null) player.PressBurstBy(owner);
+                    });
+                }
+            }
             if (weakPointTapBtn != null)
                 weakPointTapBtn.onClick.AddListener(() =>
                 {
@@ -471,10 +489,59 @@ namespace SOA.Runtime
                 }
             }
 
+            UpdateBurstOwnerButtons(b);
+
             if (fullBurstBanner != null && fullBurstBanner.activeSelf != b.IsFullBurst)
                 fullBurstBanner.SetActive(b.IsFullBurst);
             if (b.IsFullBurst && fullBurstBannerText != null)
                 fullBurstBannerText.text = $"FULL BURST · 全队增伤 ×{_session.CombatTuning.burst.fullBurstDamageMul:0.0} · {b.FullBurstRemaining:0.0}s";
+        }
+
+        /// <summary>
+        /// 三人分阶 Burst 按钮：标签 = 阶位 + 担当者名；轮到该段（能量满起手 / 窗口内衔接）时金色脉动可点，
+        /// 已触发的段点亮（Full 时紫色），未轮到或担当者不在小队时置灰不可点。
+        /// </summary>
+        void UpdateBurstOwnerButtons(BurstController b)
+        {
+            if (burstOwnerButtons == null) return;
+            int reached = b.Stage == BurstStage.Full ? 3 : (int)b.Stage;
+            for (int i = 0; i < burstOwnerButtons.Length; i++)
+            {
+                var stage = (BurstStage)(i + 1);
+                string owner = _session.BurstOwnerOf(stage);
+                bool canFire = owner != null && _session.CanBurstBy(owner);
+                bool done = i < reached;
+                var btn = burstOwnerButtons[i];
+                if (btn != null && btn.interactable != canFire) btn.interactable = canFire;
+
+                if (burstOwnerLabels != null && i < burstOwnerLabels.Length && burstOwnerLabels[i] != null)
+                {
+                    string roman = i == 0 ? "I" : i == 1 ? "II" : "III";
+                    burstOwnerLabels[i].text = $"BURST {roman}\n{BurstOwnerName(owner)}";
+                    burstOwnerLabels[i].color = owner == null ? GothicUiTheme.MutedText
+                        : (canFire || done ? GothicUiTheme.BoneText : GothicUiTheme.MutedText);
+                }
+                if (burstOwnerFrames != null && i < burstOwnerFrames.Length && burstOwnerFrames[i] != null)
+                {
+                    Color c;
+                    if (done) c = b.IsFullBurst ? GothicUiTheme.OverloadViolet : GothicUiTheme.FusionAmber;
+                    else if (canFire)
+                    {
+                        float g = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7f);
+                        c = Color.Lerp(GothicUiTheme.FusionAmber, GothicUiTheme.MetalEdgeHot, g);
+                    }
+                    else c = GothicUiTheme.IronBorder;
+                    burstOwnerFrames[i].color = c;
+                }
+            }
+        }
+
+        string BurstOwnerName(string owner)
+        {
+            if (owner == null) return "（无人担当）";
+            if (owner == SOA.Core.GameSession.HeroBurstOwnerId)
+                return _session.CombatTuning.hero != null ? _session.CombatTuning.hero.nameZh : "烬";
+            return _session.Db.HasCompanion(owner) ? _session.Db.Companion(owner).nameZh : owner;
         }
 
         void UpdateCoverBar()
@@ -730,7 +797,7 @@ namespace SOA.Runtime
             switch (phase)
             {
                 case ProloguePhase.Phase1_Escape: return "序章 I · 绝望逃亡";
-                case ProloguePhase.Phase2_IronjawAmbush: return "序章 II · 铁颚伏击";
+                case ProloguePhase.Phase2_IronjawAmbush: return "序章 II · 铁证伏击";
                 case ProloguePhase.Phase3_FieldRescue: return "序章 III · 荒野救援";
                 case ProloguePhase.Phase4_FirstFusion: return "序章 IV · 初次爆裂连携";
                 case ProloguePhase.Phase5_GasStationCamp: return "序章 V · 加油站安全屋营地";
@@ -742,10 +809,10 @@ namespace SOA.Runtime
         {
             switch (phase)
             {
-                case ProloguePhase.Phase1_Escape: return "逃亡 → 铁颚伏击 → 荒野救援 → 爆裂连携 → 加油站营地";
-                case ProloguePhase.Phase2_IronjawAmbush: return "铁颚挣断锁链压制领主 · 抓住红色弱点准星暴击";
-                case ProloguePhase.Phase3_FieldRescue: return "拔除钢筋止血结缘 · 与铁颚建立血肉共鸣";
-                case ProloguePhase.Phase4_FirstFusion: return "尸潮合围 · 蹲伏吃伤蓄能，右下角 Burst 连携突围";
+                case ProloguePhase.Phase1_Escape: return "逃亡 → 铁证伏击 → 荒野救援 → 爆裂连携 → 加油站营地";
+                case ProloguePhase.Phase2_IronjawAmbush: return "铁证挣断锁链压制领主 · 抓住红色弱点准星暴击";
+                case ProloguePhase.Phase3_FieldRescue: return "拔除钢筋止血结缘 · 与铁证建立血肉共鸣";
+                case ProloguePhase.Phase4_FirstFusion: return "尸潮合围 · 蹲伏吃伤蓄能，底部 铁证 I → 泣环 II → 烬 III 接力 Full Burst 突围";
                 case ProloguePhase.Phase5_GasStationCamp: return "篝火已点燃 · 开放世界与安全屋编制已解锁";
                 default: return "";
             }

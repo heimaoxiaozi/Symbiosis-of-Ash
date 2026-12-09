@@ -1,0 +1,145 @@
+using NUnit.Framework;
+using SOA.Core;
+using SOA.Core.Combat;
+using SOA.Core.Data;
+
+namespace SOA.Tests
+{
+    /// <summary>
+    /// 阶段B 拍板：单武器聚焦写进配置；小队分阶 Burst（铁证 I → 泣环 II → 烬 III → Full Burst）；
+    /// 铁证改名只改显示名、id 保持 ironjaw。
+    /// </summary>
+    public class BurstSquadTests
+    {
+        static GameSession NewSessionWithSquad(ConfigDatabase db)
+        {
+            var s = new GameSession(db, 200f);
+            s.GrantCompanion("ironjaw");
+            s.GrantCompanion("weeping_halo");
+            return s;
+        }
+
+        [Test]
+        public void Ironjaw_DisplayNameIsTiezheng_IdUnchanged()
+        {
+            var db = TestConfig.Load();
+            Assert.That(db.HasCompanion("ironjaw"), Is.True, "id 必须保持 ironjaw，存档与 meta 依赖它");
+            Assert.That(db.Companion("ironjaw").nameZh, Is.EqualTo("铁证"));
+        }
+
+        [Test]
+        public void SingleWeapons_AreDeclaredInConfig()
+        {
+            var db = TestConfig.Load();
+            var hero = db.Combat.hero;
+            Assert.That(hero.nameZh, Is.EqualTo("烬"));
+            Assert.That(hero.weapon.type, Is.EqualTo(WeaponType.AssaultRifle));
+            Assert.That(hero.weapon.recoilTier, Is.EqualTo(RecoilTier.BurstFire));
+
+            var halo = db.Companion("weeping_halo").weapon;
+            Assert.That(halo, Is.Not.Null);
+            Assert.That(halo.type, Is.EqualTo(WeaponType.ThornChakram));
+
+            var hammer = db.Companion("ironjaw").weapon;
+            Assert.That(hammer, Is.Not.Null);
+            Assert.That(hammer.type, Is.EqualTo(WeaponType.PowerHammer));
+            Assert.That(hammer.recoilTier, Is.EqualTo(RecoilTier.Heavy));
+            Assert.That(hammer.attackInterval, Is.GreaterThan(halo.attackInterval), "重锤应比环刃慢");
+        }
+
+        [Test]
+        public void BurstStages_AreFixedPerCharacter()
+        {
+            var db = TestConfig.Load();
+            var s = NewSessionWithSquad(db);
+            Assert.That(s.BurstStageOf("ironjaw"), Is.EqualTo(BurstStage.I));
+            Assert.That(s.BurstStageOf("weeping_halo"), Is.EqualTo(BurstStage.II));
+            Assert.That(s.BurstStageOf(GameSession.HeroBurstOwnerId), Is.EqualTo(BurstStage.III));
+            Assert.That(s.BurstOwnerOf(BurstStage.I), Is.EqualTo("ironjaw"));
+            Assert.That(s.BurstOwnerOf(BurstStage.II), Is.EqualTo("weeping_halo"));
+            Assert.That(s.BurstOwnerOf(BurstStage.III), Is.EqualTo(GameSession.HeroBurstOwnerId));
+        }
+
+        [Test]
+        public void SquadRelay_I_II_III_EntersFullBurst()
+        {
+            var db = TestConfig.Load();
+            var s = NewSessionWithSquad(db);
+            s.Burst.AddGauge(db.Combat.burst.gaugeMax);
+
+            // 不按顺序：泣环 / 烬 都不能起手
+            Assert.That(s.CanBurstBy("weeping_halo"), Is.False);
+            Assert.That(s.TryBurstBy(GameSession.HeroBurstOwnerId), Is.False);
+            Assert.That(s.CanBurstBy("ironjaw"), Is.True);
+
+            Assert.That(s.TryBurstBy("ironjaw"), Is.True);
+            Assert.That(s.Burst.Stage, Is.EqualTo(BurstStage.I));
+            Assert.That(s.TryBurstBy("ironjaw"), Is.False, "同一人不能连按两段");
+            Assert.That(s.TryBurstBy("weeping_halo"), Is.True);
+            Assert.That(s.Burst.Stage, Is.EqualTo(BurstStage.II));
+            Assert.That(s.TryBurstBy(GameSession.HeroBurstOwnerId), Is.True);
+
+            // Burst III 触发后立即进入 Full Burst（无额外等待），Full 期间 1.5× 增伤
+            Assert.That(s.Burst.IsFullBurst, Is.True);
+            Assert.That(s.Burst.OutgoingDamageMultiplier, Is.EqualTo(db.Combat.burst.fullBurstDamageMul).Within(1e-4));
+            Assert.That(s.Burst.FullBurstRemaining, Is.EqualTo(db.Combat.burst.fullBurstDuration).Within(1e-4));
+        }
+
+        [Test]
+        public void TryBurstNext_RoutesToCurrentStageOwner()
+        {
+            var db = TestConfig.Load();
+            var s = NewSessionWithSquad(db);
+            s.Burst.AddGauge(db.Combat.burst.gaugeMax);
+            Assert.That(s.TryBurstNext(), Is.True); Assert.That(s.Burst.Stage, Is.EqualTo(BurstStage.I));
+            Assert.That(s.TryBurstNext(), Is.True); Assert.That(s.Burst.Stage, Is.EqualTo(BurstStage.II));
+            Assert.That(s.TryBurstNext(), Is.True); Assert.That(s.Burst.IsFullBurst, Is.True);
+            Assert.That(s.TryBurstNext(), Is.False, "Full Burst 期间不接受新的连携");
+        }
+
+        [Test]
+        public void OwnerNotInSquad_CannotTrigger_AndChainIsBlocked()
+        {
+            var db = TestConfig.Load();
+            var s = new GameSession(db, 200f);
+            s.GrantCompanion("weeping_halo"); // 小队里没有铁证
+            s.Burst.AddGauge(db.Combat.burst.gaugeMax);
+            Assert.That(s.BurstOwnerOf(BurstStage.I), Is.Null);
+            Assert.That(s.TryBurstBy("ironjaw"), Is.False, "不在随行小队里的角色不能触发");
+            Assert.That(s.TryBurstNext(), Is.False);
+        }
+
+        [Test]
+        public void Recoil_HammerIsHeavy_FullBurstForcesHeavy()
+        {
+            Assert.That(RecoilProfile.IsHeavy(RecoilTier.Heavy, false), Is.True);
+            Assert.That(RecoilProfile.IsHeavy(RecoilTier.BurstFire, false), Is.False);
+            Assert.That(RecoilProfile.IsHeavy(RecoilTier.BurstFire, true), Is.True, "Full Burst 走 heavy 档");
+        }
+
+        [Test]
+        public void WeaponDamage_ScalesShotDamageByWeaponMul()
+        {
+            var db = TestConfig.Load();
+            var fire = db.Combat.fire;
+            var hammer = db.Companion("ironjaw").weapon;
+            Assert.That(WeaponRules.BaseShotDamage(fire, hammer), Is.EqualTo(fire.shotDamage * hammer.damageMul).Within(1e-4));
+            Assert.That(WeaponRules.BaseShotDamage(fire, null), Is.EqualTo(fire.shotDamage).Within(1e-4));
+        }
+
+        [Test]
+        public void Validate_FlagsBadWeaponAndUncoveredStage()
+        {
+            var cfg = new GameConfig();
+            cfg.combat.hero.burstStage = 3;
+            cfg.combat.hero.weapon.attackInterval = 0f;           // 非法
+            cfg.companions.Add(new CompanionDef { id = "x", burstStage = 5 }); // 超出 0~3
+            cfg.companions.Add(new CompanionDef { id = "y", burstStage = 1 }); // 担当却没武器
+            var errors = new ConfigDatabase(cfg).Validate();
+            Assert.That(errors, Has.Some.Contains("combat.hero.weapon.attackInterval"));
+            Assert.That(errors, Has.Some.Contains("companion x.burstStage"));
+            Assert.That(errors, Has.Some.Contains("companion y 担当 Burst 1 却没有配置 weapon"));
+            Assert.That(errors, Has.Some.Contains("没有任何角色担当 Burst 2"));
+        }
+    }
+}
