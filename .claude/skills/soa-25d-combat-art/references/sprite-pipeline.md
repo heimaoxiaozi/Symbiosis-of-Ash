@@ -6,22 +6,23 @@
 - **单体**：一张图只画一个角色，全身入画，不裁掉脚和武器尖。
 - **无字**：不要标题、注释、编号、水印、签名、色卡。
 - **无设定板**：不要多视图、细节框、分栏排版。设定板只能当概念参考，不能裁切后当立绘用。
-- **背景**：优先透明底；做不到就用纯白或纯浅灰平涂背景，不要渐变、地面、烟雾铺满。
-- **姿态**：3/4 侧身，身体朝向固定在一侧（记下朝左还是朝右，后面填 `baseFacing`）。手和武器、头部、双脚彼此分开，不要交叠，方便部位框切分。
-- **风格**：暗黑哥特、手绘质感、轮廓清晰，与已入库的六张立绘统一。
+- **背景**：**纯透明底**（做不到就纯白 / 纯浅灰平涂）；**绝不画掩体、地面、落地阴影、烟雾铺底**——掩体与阴影由引擎运行时程序化生成。
+- **姿态（越肩背身纵深）**：角色**背对 / 越肩朝向画面纵深**（后背或 3/4 背朝镜头、持械向前方远景），对标 NIKKE 越肩射击视角，**不再用左右侧身 / `baseFacing`**。持械臂、头部、双腿尽量分开不交叠，便于部位框切分与切层。
+- **风格**：暗黑废土成人向，偏真实摄影 / 高质感半写实，轮廓清晰，画风统一。
 
 ### 提示词模板（中英双语，可直接复制）
 
 ```
-Full-body character sprite of [角色描述：外形、服饰、变异特征、武器], dark gothic horror style,
-hand-painted texture, strong clean silhouette, 3/4 view facing [left/right],
-standing in a [idle combat / prowling] pose with [head / attacking hand or claw / both feet] clearly separated,
-single character only, centered, entire body in frame including feet and weapon tips,
-plain pure white background (or transparent background), no ground, no shadow on background,
+Full-body character sprite of [角色描述：外形、服饰、变异特征、核心武器], dark post-apocalyptic mature style,
+semi-realistic / photographic high-quality rendering, strong clean silhouette,
+OVER-THE-SHOULDER / BACK-FACING view, character seen from behind aiming a weapon toward the distance (into screen depth),
+standing in a [combat-ready aiming / crouched-cover] pose with [head / weapon arm / both legs] clearly separated,
+single character only, centered, entire body in frame including feet and weapon,
+fully TRANSPARENT background, NO cover, NO ground, NO cast shadow, no scenery,
 no text, no labels, no watermark, no frame, no concept sheet layout, no multiple views.
 ```
 
-拿到两张候选时，自己挑：轮廓更完整、四肢分得更开、背景更干净的那张，并告诉用户选了哪张、为什么。
+拿到两张候选时，自己挑：轮廓更完整、肢体分得更开、背景更干净、越肩朝向更准的那张，并告诉用户选了哪张、为什么。
 
 ## 2. 去底
 

@@ -1,76 +1,70 @@
-# 2.5D 朝向与分部位程序化动效
+# 越肩朝向、部位切层与后坐力 / 弹簧阻尼动效
 
-## 1. art.json 部位绑定
+> 对标 NIKKE 越肩掩体射击。旧的「横向 `baseFacing` 左右翻转 + 挥击 + 共生融合」动效已退役。
+> 以下含目标规范；带「阶段B」标注的为 Runtime 表现层落地项。
 
-每个条目一行，保持现有的「一条目一行」格式。示例（黑日侍祭）：
+## 1. art.json 部位绑定（格式沿用）
+
+每个条目一行。示例：
 
 ```json
-{"key": "mob_spire_acolyte", "kind": "Monster", "concept": "...", "sprite": "Characters/enemy_cultist.png",
- "rig": {"locomotion": "Biped", "baseFacing": 1, "worldHeight": 2.0, "hoverHeight": 0, "bodyPivot": [0.5, 0.42],
+{"key": "comp_iron_jaw", "kind": "Companion", "concept": "...", "sprite": "Characters/comp_iron_jaw.png",
+ "rig": {"locomotion": "Biped", "worldHeight": 2.0, "bodyPivot": [0.5, 0.42],
   "head":  {"rect": [0.42, 0.79, 0.24, 0.21], "pivot": [0.53, 0.80]},
   "hand":  {"rect": [0.76, 0.58, 0.22, 0.26], "pivot": [0.70, 0.74]},
   "footL": {"rect": [0.32, 0.0, 0.18, 0.20], "pivot": [0.42, 0.20]},
   "footR": {"rect": [0.56, 0.0, 0.20, 0.20], "pivot": [0.64, 0.20]}}}
 ```
 
-### 字段
-
 | 字段 | 含义 |
 |---|---|
-| `locomotion` | `Biped`（两足）/ `Quadruped`（四足）/ `Hover`（悬浮，footL/footR 当翅膀或下摆用） |
-| `baseFacing` | 原图朝右填 `1`，朝左填 `-1`，只能是这两个值 |
-| `worldHeight` | 世界高度（米），大于 0。参考值：人形 2.0、主角 2.1、犬类 1.3~1.45、悬浮伙伴 2.5、Boss 3.0 |
-| `hoverHeight` | 悬浮离地高度，只有 Hover 用，例如泣光环 0.35 |
-| `bodyPivot` | 躯干旋转中心，UV 坐标，一般在腰部或胸腔 |
-| `head / hand / footL / footR` | `rect` = `[x, y, w, h]`，`pivot` = `[u, v]` |
+| `locomotion` | `Biped` / `Quadruped` / `Hover` |
+| `worldHeight` | 世界高度（米）。人形 2.0、主角 2.1、重装 2.2、Boss 3.0+ |
+| `bodyPivot` | 躯干旋转中心（UV，原点左下） |
+| `head / hand / footL / footR` | `rect` = `[x,y,w,h]`，`pivot` = `[u,v]`（UV） |
 
-**坐标系**：UV 空间，原点在**左下角**，取值 0~1。在网格预览图上读数时要注意：预览图的纵轴标签已经换算成 `v = 1 - 行比例`。
+> **`baseFacing` 退役**：越肩背身资产不再用左右朝向翻转；朝向由准星安全扇形偏转驱动（见 §3）。阶段 B 会从 `ArtDefinitions` / 校验中移除或忽略该字段（旧档存在时容忍）。
 
-### 部位怎么选
+**`hand` 部位 = 持械臂 / 核心武器**：后坐力挫动主要作用在这个部位，务必把武器与持械臂框进去，pivot 放肩 / 肘。
 
-- **头**：整个头部加上头上的冠饰、兜帽。pivot 放在脖子根部。
-- **手**：出招的那只手或那件武器。远程施法选抬起、带特效的那只手；野兽选离镜头近的前爪或嘴。pivot 放在肩或肘。
-- **footL / footR**：两只脚，或两组腿（四足动物就是前腿一组、后腿一组）。pivot 放在髋或膝。部位框底边贴 `y = 0`。
-- 部位框之间可以略微重叠，网格权重会平滑过渡，但不要把整个躯干框进某个部位。
-- 部位框超出 0~1 范围、pivot 不是两个数、缺部位、配了 rig 却没配 sprite，`ConfigDatabase.Validate()` 都会报错，CoreTests 会挂。
-
-## 2. BillboardSpriteView 结构（IActorView 默认实现）
+## 2. 层级结构（越肩背身，阶段B 落地）
 
 ```
-View（每帧只绕 Y 轴朝向镜头，再后仰 backTiltDegrees，默认 15°）
-├─ Ground（始终水平）：BlobShadow 脚底软阴影 + FactionRing 阵营底圈（Hero / Companion / Enemy 不同色）
-└─ RigRoot（localScale.x 负责左右翻转，由 SetFacing × baseFacing 决定）
-   ├─ BodyRoot（躯干：颠簸 / 前倾 / 呼吸）
+View（镜头在小队正后方略高处，看向纵深远景；立绘背身朝纵深）
+├─ Ground（程序化生成：柔和落地阴影 + 阵营底圈；不写进立绘）
+└─ RigRoot
+   ├─ BodyRoot（呼吸 / 探身—蹲伏姿态 / 后坐挫动传导）
    │   ├─ HeadPivot
-   │   ├─ HandPivot
-   │   └─ MutationModules（器官变异部件）
+   │   ├─ HandPivot（持械臂 / 武器：后坐力弹簧阻尼主受力点）
+   │   └─ (可选) 切层子部件
    ├─ FootPivot → FootL / FootR
-   └─ SpriteMesh（SkinnedMeshRenderer：整张立绘铺在网格上，按部位框分配 5 根骨骼的权重，没有接缝）
+   └─ SpriteMesh（SkinnedMeshRenderer：整张立绘铺网格，按部位框分配骨骼权重，无接缝）
 ```
 
-外观来源按优先级回退：`CharacterSpriteRegistry` 立绘 → `ConceptArtRegistry` 概念图裁切（只在开发包里有）→ `RuntimeSpriteFactory` 程序化剪影。有正式立绘时，`sizeScale` 不生效，大小以 `worldHeight` 为准。
+- **掩体与地面阴影由 Runtime 程序化生成**，立绘纯透明底不含它们。
+- 外观回退优先级：`CharacterSpriteRegistry` 立绘 → `ConceptArtRegistry` 概念图（仅开发包）→ `RuntimeSpriteFactory` 程序化剪影。
 
-## 3. 动作与驱动方
+## 3. 朝向与准星偏转（核心变化，阶段B）
 
-| 动作 | 由谁触发 | 表现 |
+- 立绘**背身朝屏幕纵深**；镜头近静态在小队正后方。
+- 准星拖动时，Core 的 `AimDeflection` 把归一化准星偏移夹到**安全扇形角**（`combat.aim.maxYawDeg` / `maxPitchDeg`）内，输出每单位 yaw/pitch；Runtime 平滑转动 `BodyRoot` / `HandPivot`，使**武器轴线 / 弹道斜向屏幕上方远景**跟随准星，越界夹到边界避免穿模。
+- **不做横向侧身翻转**。
+
+## 4. 动作与驱动方（阶段B 表现）
+
+| 动作 | 触发 | 表现 |
 |---|---|---|
-| 移动 | `SetMoveVelocity`（移动、翻滚） | 脚交替迈步（摆角、抬脚）、躯干颠簸、向移动方向前倾、摆臂；头朝前注视 |
-| 待机 | 速度为 0 时 | 呼吸起伏、头部轻点、警觉微转 |
-| 攻击 | `TriggerAttack(targetPos)` | 蓄力（手扬起、头后仰、躯干后仰）→ 挥击（手挥下并前伸、头压低、躯干前压）→ 回位 |
-| 受击 | `TriggerHit()` / `Flash(color, dur)` | 白色闪光（0.08 秒，强度 1.6）加各部位错位，然后回弹 |
-| 悬浮 | `locomotion = Hover` | 整体上下浮动，footL/footR 当翅膀拍动 |
-| 融合 | `_view.Initialize("fusion_" + defId)` | 整体换成融合形态立绘 |
+| Aiming（探身开火） | `CombatStance = Aiming` | 探出掩体、持械臂朝纵深；核心武器自动连射，`HandPivot` 按 `combat.recoil.burstFire` 做小幅高频后坐挫动并回弹 |
+| Cover（蹲伏掩护） | `CombatStance = Cover`（一键全队蹲伏） | 背身低头缩入掩体后、停火；受击由掩体血条承担 |
+| 重击 / 冲击波 | 重击技 / Burst | `HandPivot` + `BodyRoot` 按 `combat.recoil.heavy` 做大幅低频挫动 + 较长回弹，配镜头微震；冲击波向远景扇形作用 |
+| 受击 | `TriggerHit()` / `Flash` | 暖白自发光提亮（强度 ≤ 1，不死白）+ 顺受力方向后仰挫动回弹 |
+| Burst 起手 | `BurstStageAdvanced` / `FullBurstTriggered` | 起身爆发姿态 + 强化特效 |
 
-所有数值都在 `ProceduralAnimProfile`：`stepFrequency`、`stepAngle`、`leanAngle`、`breathAmount`、`attackWindup/Strike/Recover`、`attackWindupAngle/StrikeAngle`、`hitJitterAngle`、`hoverBobHeight`、`wingFlapAngle` 等。调手感只改 Profile 的数值，或者给某类怪单独建一个 Profile，不改逻辑。
-
-## 4. Actor 侧接线（已完成，新 Actor 照抄）
-
-- `PlayerActor`、`CompanionAgent`、`EnemyActor` 都通过 `ActorViews.Find(this)` 拿到 `IActorView`。
-- 移动和翻滚时调 `SetMoveVelocity`；`FireAt`、`Slash`、`Execute` 和敌人出招时调 `TriggerAttack`；受伤时调 `TriggerHit` 或 `Flash`。
-- `EncounterRunner` 刷怪、`SandboxSceneBuilder.AttachBillboard` 搭场景时，都挂 `BillboardSpriteView`，并注入两个 Registry 和 `RenderingShaders`。
+- **后坐力 / 弹簧阻尼**：以弹簧—阻尼模型驱动各部位的挫动与回弹，参数（`kickAmplitude` / `stiffness` / `delay` / `damping`）来自 `rules.json` 的 `combat.recoil`，连射 (`burstFire`) 与重击 (`heavy`) 分档；Runtime 用 `SpringDamperShaker` 逐帧求解（阶段B 新增）。
+- 调手感只改 `combat.recoil` 数值或 `ProceduralAnimProfile`，不改逻辑。
 
 ## 5. 将来换 Spine 2D
 
-1. 新写 `SpineActorView : MonoBehaviour, IActorView`，把五个方法映射到 Spine 动画轨道：move、idle、attack、hit。
-2. 在 `art.json` 条目上加 Spine 资源字段，同时改 `ArtDefinitions` 和 `ConfigDatabase.ValidateArt`，并补测试。
-3. 刷怪和搭场景时按条目有没有 Spine 资源来选 View。Actor 和 Core 都不用改。
+1. 新写 `SpineActorView : MonoBehaviour, IActorView`，把 move / idle / aim / cover / hit / burst 映射到 Spine 轨道；读 `IActorAnimationIntents` 取语义态。
+2. `art.json` 加 Spine 资源字段，同步改 `ArtDefinitions` / 校验并补测试。
+3. 刷怪 / 搭场景按条目是否有 Spine 资源选 View。Actor 与 Core 都不用改。
