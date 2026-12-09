@@ -16,6 +16,7 @@ namespace SOA.Core.Data
         readonly Dictionary<string, DropTableDef> _dropTables = new Dictionary<string, DropTableDef>();
         readonly Dictionary<string, EncounterDef> _encounters = new Dictionary<string, EncounterDef>();
         readonly Dictionary<string, ZoneDef> _zones = new Dictionary<string, ZoneDef>();
+        readonly Dictionary<string, ArtEntryDef> _art = new Dictionary<string, ArtEntryDef>();
 
         public ConfigDatabase(GameConfig config)
         {
@@ -29,6 +30,7 @@ namespace SOA.Core.Data
             Index(config.dropTables, t => t.id, _dropTables, "dropTable");
             Index(config.encounters, e => e.encounterId, _encounters, "encounter");
             Index(config.zones, z => z.zoneId, _zones, "zone");
+            Index(config.art, a => a.key, _art, "art");
         }
 
         static void Index<T>(List<T> list, Func<T, string> key, Dictionary<string, T> dict, string kind)
@@ -58,6 +60,8 @@ namespace SOA.Core.Data
         public bool HasDropTable(string id) => id != null && _dropTables.ContainsKey(id);
         public bool HasEncounter(string id) => id != null && _encounters.ContainsKey(id);
         public bool HasZone(string id) => id != null && _zones.ContainsKey(id);
+        public bool HasArt(string key) => key != null && _art.ContainsKey(key);
+        public ArtEntryDef Art(string key) => Get(_art, key, "art");
 
         /// <summary>
         /// 合法生态区集合，一律取权威 <c>zones</c> 配置表（不再由伙伴 homeZone 隐式回退）。
@@ -141,6 +145,7 @@ namespace SOA.Core.Data
             ValidateDropTables(errors);
             ValidateMonsters(errors);
             ValidateEncounters(errors);
+            ValidateArt(errors);
             return errors;
         }
 
@@ -250,6 +255,53 @@ namespace SOA.Core.Data
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// art.json 交叉校验：key 必须指向真实存在的配置对象；裁切合法；
+        /// 每只伙伴、每个首领、每个生态区都必须有概念图（避免“图和配置对不上”再次发生）。
+        /// 概念图文件是否真的存在由测试检查（Core 不访问文件系统）。
+        /// </summary>
+        void ValidateArt(List<string> errors)
+        {
+            foreach (var a in Raw.art)
+            {
+                if (string.IsNullOrEmpty(a.concept)) errors.Add($"art {a.key}: concept 不能为空");
+                switch (a.kind)
+                {
+                    case ArtKind.Companion:
+                        if (!_companions.ContainsKey(a.key)) errors.Add($"art {a.key}: 不是已配置的伙伴 id");
+                        break;
+                    case ArtKind.Fusion:
+                        const string prefix = "fusion_";
+                        if (!a.key.StartsWith(prefix) || !_companions.ContainsKey(a.key.Substring(prefix.Length)))
+                            errors.Add($"art {a.key}: 融合形态 key 必须是 fusion_<伙伴 id>");
+                        break;
+                    case ArtKind.Monster:
+                        if (!_monsters.ContainsKey(a.key)) errors.Add($"art {a.key}: 不是已配置的怪物 id");
+                        break;
+                    case ArtKind.Zone:
+                        if (!_zones.ContainsKey(a.key)) errors.Add($"art {a.key}: 不是已配置的生态区 zoneId");
+                        break;
+                }
+                ValidateCrop(errors, a.key, "billboardCrop", a.billboardCrop);
+                ValidateCrop(errors, a.key, "portraitCrop", a.portraitCrop);
+            }
+            if (Raw.art.Count == 0) return; // 未提供 art.json 时不强制（便于最小化测试配置）
+            foreach (var c in Raw.companions)
+                if (!_art.ContainsKey(c.id)) errors.Add($"伙伴 {c.id} 缺少概念图映射（art.json）");
+            foreach (var m in Raw.monsters)
+                if (m.rank == MonsterRank.Boss && !_art.ContainsKey(m.id)) errors.Add($"首领 {m.id} 缺少概念图映射（art.json）");
+            foreach (var z in Raw.zones)
+                if (!_art.ContainsKey(z.zoneId)) errors.Add($"生态区 {z.zoneId} 缺少概念图映射（art.json）");
+        }
+
+        static void ValidateCrop(List<string> errors, string key, string field, float[] r)
+        {
+            if (r == null || r.Length != 4) { errors.Add($"art {key}: {field} 必须是 [x, y, w, h] 四个数"); return; }
+            if (r[2] <= 0f || r[3] <= 0f) errors.Add($"art {key}: {field} 宽高必须大于 0");
+            if (r[0] < 0f || r[1] < 0f || r[0] + r[2] > 1.0001f || r[1] + r[3] > 1.0001f)
+                errors.Add($"art {key}: {field} 超出 0~1 的 UV 范围");
         }
     }
 

@@ -2,7 +2,7 @@
   "organs": [
     {
       "id": "rust_tyrant_furnace_heart",
-      "nameZh": "锈蚀暴君·熔炉心脏",
+      "nameZh": "锈链屠夫·熔炉心脏",
       "sourceBossId": "boss_rust_tyrant",
       "grantsSkillId": "organ_slag_breath",
       "compatibleLineages": [
@@ -15,7 +15,7 @@
     },
     {
       "id": "cathedral_spore_lung",
-      "nameZh": "孢子主教·腐肺",
+      "nameZh": "堕落大主教·腐肺",
       "sourceBossId": "boss_spore_bishop",
       "grantsSkillId": "organ_spore_cloud",
       "compatibleLineages": [],
@@ -25,7 +25,7 @@
     },
     {
       "id": "foundry_colossus_core",
-      "nameZh": "熔炉泰坦·熔心",
+      "nameZh": "熔渣死神·熔心",
       "sourceBossId": "boss_foundry_colossus",
       "grantsSkillId": "organ_magma_core",
       "compatibleLineages": [

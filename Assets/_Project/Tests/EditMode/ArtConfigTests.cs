@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using SOA.Core.Data;
+
+namespace SOA.Tests
+{
+    /// <summary>
+    /// art.json 是“图片资产 ↔ 配置 id”的唯一来源；这里守住两件事：
+    /// 1) 每个映射指向的概念图文件真实存在；2) 配置校验能拦住错误的 key / 缺图的首领。
+    /// </summary>
+    public class ArtConfigTests
+    {
+        static string FindConceptRoot()
+        {
+            var d = new DirectoryInfo(Directory.GetCurrentDirectory());
+            while (d != null)
+            {
+                var p = Path.Combine(d.FullName, "Assets", "_Project", "Art", "Concept");
+                if (Directory.Exists(p)) return p;
+                d = d.Parent;
+            }
+            Assert.Ignore("未找到 Assets/_Project/Art/Concept（非仓库环境）");
+            return null;
+        }
+
+        [Test]
+        public void EveryArtEntry_PointsToExistingConceptFile()
+        {
+            var db = TestConfig.Load();
+            var root = FindConceptRoot();
+            Assert.That(db.Raw.art.Count, Is.GreaterThan(0), "art.json 未加载");
+            var missing = new List<string>();
+            foreach (var a in db.Raw.art)
+                if (!File.Exists(Path.Combine(root, a.concept))) missing.Add($"{a.key} → {a.concept}");
+            Assert.That(missing, Is.Empty, "概念图文件不存在:\n" + string.Join("\n", missing));
+        }
+
+        [Test]
+        public void EveryCompanionBossAndZone_HasArt()
+        {
+            var db = TestConfig.Load();
+            foreach (var c in db.Raw.companions) Assert.That(db.HasArt(c.id), Is.True, "伙伴缺图: " + c.id);
+            foreach (var z in db.Raw.zones) Assert.That(db.HasArt(z.zoneId), Is.True, "生态区缺图: " + z.zoneId);
+            foreach (var m in db.Raw.monsters)
+                if (m.rank == MonsterRank.Boss) Assert.That(db.HasArt(m.id), Is.True, "首领缺图: " + m.id);
+        }
+
+        [Test]
+        public void BossDisplayNames_FollowConceptArt()
+        {
+            var db = TestConfig.Load();
+            Assert.That(db.Monster("boss_rust_tyrant").nameZh, Is.EqualTo("锈链屠夫"));
+            Assert.That(db.Monster("boss_spore_bishop").nameZh, Is.EqualTo("堕落大主教"));
+            Assert.That(db.Monster("boss_subway_warden").nameZh, Is.EqualTo("深渊列车长"));
+            Assert.That(db.Monster("boss_foundry_colossus").nameZh, Is.EqualTo("熔渣死神"));
+            Assert.That(db.Monster("boss_black_sun_herald").nameZh, Is.EqualTo("蚀日先驱者"));
+            Assert.That(db.Monster("boss_mother_hive_empress").rank, Is.EqualTo(MonsterRank.Boss));
+        }
+
+        [Test]
+        public void SharedBossSheet_SplitsTopAndBottom()
+        {
+            // Boss_Sector01_03 合图：上半锈链屠夫，下半深渊列车长（UV 原点在左下角）
+            var db = TestConfig.Load();
+            var butcher = db.Art("boss_rust_tyrant").billboardCrop;
+            var conductor = db.Art("boss_subway_warden").billboardCrop;
+            Assert.That(butcher[1], Is.GreaterThanOrEqualTo(0.5f));
+            Assert.That(conductor[1] + conductor[3], Is.LessThanOrEqualTo(0.5f));
+        }
+
+        static GameConfig MinimalConfigWithArt(ArtEntryDef entry)
+        {
+            var cfg = new GameConfig();
+            cfg.monsters.Add(new MonsterDef { id = "boss_x", rank = MonsterRank.Boss, baseHp = 100 });
+            cfg.art.Add(entry);
+            return cfg;
+        }
+
+        [Test]
+        public void Validate_RejectsUnknownKey_BadCrop_AndBossWithoutArt()
+        {
+            var errors = new ConfigDatabase(MinimalConfigWithArt(new ArtEntryDef
+            {
+                key = "boss_typo", kind = ArtKind.Monster, concept = "x.jpeg",
+                billboardCrop = new[] { 0.5f, 0.5f, 0.8f, 0.2f },
+            })).Validate();
+            string all = string.Join("\n", errors);
+            Assert.That(all, Does.Contain("boss_typo: 不是已配置的怪物 id"));
+            Assert.That(all, Does.Contain("超出 0~1 的 UV 范围"));
+            Assert.That(all, Does.Contain("首领 boss_x 缺少概念图映射"));
+        }
+
+        [Test]
+        public void Validate_FusionKeyMustMatchCompanion()
+        {
+            var errors = new ConfigDatabase(MinimalConfigWithArt(new ArtEntryDef
+            {
+                key = "fusion_nobody", kind = ArtKind.Fusion, concept = "x.jpeg",
+            })).Validate();
+            Assert.That(string.Join("\n", errors), Does.Contain("fusion_nobody: 融合形态 key 必须是 fusion_<伙伴 id>"));
+        }
+    }
+}

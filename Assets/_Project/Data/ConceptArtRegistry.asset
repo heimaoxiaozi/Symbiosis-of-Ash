@@ -143,16 +143,16 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 685a297bff2a33b469c83acb3027a502, type: 3}
     billboardCrop:
       serializedVersion: 2
-      x: 0.02
-      y: 0.06
-      width: 0.47
-      height: 0.88
+      x: 0.06
+      y: 0.5
+      width: 0.88
+      height: 0.45
     portraitCrop:
       serializedVersion: 2
-      x: 0.08
-      y: 0.52
-      width: 0.35
-      height: 0.38
+      x: 0.45
+      y: 0.78
+      width: 0.24
+      height: 0.17
   - key: boss_spore_bishop
     texture: {fileID: 2800000, guid: e77e12019a7814c478cd117a25423ef2, type: 3}
     billboardCrop:
@@ -171,16 +171,16 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 685a297bff2a33b469c83acb3027a502, type: 3}
     billboardCrop:
       serializedVersion: 2
-      x: 0.51
-      y: 0.06
-      width: 0.47
-      height: 0.88
+      x: 0.06
+      y: 0.03
+      width: 0.88
+      height: 0.45
     portraitCrop:
       serializedVersion: 2
-      x: 0.57
-      y: 0.52
-      width: 0.35
-      height: 0.38
+      x: 0.45
+      y: 0.29
+      width: 0.24
+      height: 0.17
   - key: boss_foundry_colossus
     texture: {fileID: 2800000, guid: b423302f44ece964dadb3d89bf62ef7f, type: 3}
     billboardCrop:
@@ -209,7 +209,7 @@ MonoBehaviour:
       y: 0.52
       width: 0.5
       height: 0.38
-  - key: boss_mother_hive
+  - key: boss_mother_hive_empress
     texture: {fileID: 2800000, guid: b2a1bf4de5ec2cf46bcb0edd2c246545, type: 3}
     billboardCrop:
       serializedVersion: 2

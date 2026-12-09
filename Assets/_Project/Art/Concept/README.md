@@ -7,7 +7,8 @@
 - **路径**：`Assets/_Project/Art/Concept/<分类>/<文件名>`，按文件名引用即可。
 - **只是设定参考图**：不要直接当游戏贴图或 Sprite 用。Unity 导入设置建议：Texture Type 选 Default，关闭 Mip Maps，Max Size 1024；不要放进 Resources 或 Addressables，以免打进包体。正式资源另建 `Art/Sprites`、`Art/UI` 等目录。
 - **命名规则**：`<前缀>_<区域或编号>_<名称>.<原扩展名>`，只用英文字母、数字和下划线。前缀有 `Char`（主角、伙伴）、`Fusion`（融合形态）、`Env`（场景）、`Boss`（区域首领）、`Enemy`（魔怪图鉴、模块化敌人）、`UI`（界面、图标）、`Tech`（技术规范）。
-- **关联列**：对应 `StreamingAssets/Config` 里的 id 或代码类。标“待确认”的是图名和配置 id 还没统一。
+- **关联列**：对应 `StreamingAssets/Config` 里的 id 或代码类。
+- **单一事实来源**：图片和配置 id 的对应关系、裁切区域，**只在 `StreamingAssets/Config/art.json` 里维护**；显示名只在各配置的 `nameZh` / `nameEn` 里。本表是给人看的索引；运行时用的 `Data/ConceptArtRegistry.asset` 由菜单 **SOA → Rebuild Concept Art Registry** 按 art.json 生成。CoreTests 会检查 art.json 指向的文件都存在、每只伙伴、每个首领、每个生态区都有图。
 - **图上的 Tier**：指异变阶位（I~V），不代表敌我身份。伙伴 04 熔炉巨灵、05 蚀日残影已经在 `companions.json` 里配置。
 - **体积**：每张约 3MB，全部约 85MB。如果美术资源继续增加，建议改用 Git LFS。
 - 用 Unity 打开工程后，生成的 `.meta` 文件要一起提交。
@@ -41,11 +42,11 @@
 
 | 文件名 File | 中文说明 | English | 关联配置 / 代码 | 备注 |
 |---|---|---|---|---|
-| [`Boss_Sector01_03_Butcher_Conductor.jpeg`](Enemies_Bosses/Boss_Sector01_03_Butcher_Conductor.jpeg) | 第 1 区 Boss 锈链屠夫 + 第 3 区 Boss 深渊列车长 | Sector I Boss Rust-Chain Butcher + Sector III Boss Abyssal Conductor |  | 一张图两个 Boss；第 1 区配置 id 仍为 boss_rust_tyrant，名称待统一 |
+| [`Boss_Sector01_03_Butcher_Conductor.jpeg`](Enemies_Bosses/Boss_Sector01_03_Butcher_Conductor.jpeg) | 第 1 区 Boss 锈链屠夫 + 第 3 区 Boss 深渊列车长 | Sector I Boss Rust-Chain Butcher + Sector III Boss Abyssal Conductor | `boss_rust_tyrant`（上半）/ `boss_subway_warden`（下半） | 一张图两个 Boss，按上下两半裁切 |
 | [`Boss_Sector02_BlightedArchbishop.jpeg`](Enemies_Bosses/Boss_Sector02_BlightedArchbishop.jpeg) | 第 2 区 Boss 堕落大主教（二阶段：孢子爆发） | Sector II Boss The Blighted Archbishop, phase 2 spore eruption | `boss_spore_bishop` |  |
-| [`Boss_Sector04_SlagReaper.jpeg`](Enemies_Bosses/Boss_Sector04_SlagReaper.jpeg) | 第 4 区 Boss 熔渣死神·炼钢巨像（二阶段：熔融超载） | Sector IV Boss The Slag Reaper, phase 2 molten overload | `boss_foundry_colossus（待确认）` |  |
-| [`Boss_Sector05_VoidHarbinger.jpeg`](Enemies_Bosses/Boss_Sector05_VoidHarbinger.jpeg) | 第 5 区 次终 Boss 蚀日先驱者 / 虚空古神化身 | Sector V penultimate boss The Void-Eclipse Harbinger | `boss_black_sun_herald（待确认）` |  |
-| [`Boss_Sector05_MotherHiveEmpress.jpeg`](Enemies_Bosses/Boss_Sector05_MotherHiveEmpress.jpeg) | 第 5 区 最终 Boss 蚀日母巢之皇（三阶段） | Sector V apex boss The Mother-Hive Empress, 3 phases |  |  |
+| [`Boss_Sector04_SlagReaper.jpeg`](Enemies_Bosses/Boss_Sector04_SlagReaper.jpeg) | 第 4 区 Boss 熔渣死神·炼钢巨像（二阶段：熔融超载） | Sector IV Boss The Slag Reaper, phase 2 molten overload | `boss_foundry_colossus` |  |
+| [`Boss_Sector05_VoidHarbinger.jpeg`](Enemies_Bosses/Boss_Sector05_VoidHarbinger.jpeg) | 第 5 区 次终 Boss 蚀日先驱者 / 虚空古神化身 | Sector V penultimate boss The Void-Eclipse Harbinger | `boss_black_sun_herald` |  |
+| [`Boss_Sector05_MotherHiveEmpress.jpeg`](Enemies_Bosses/Boss_Sector05_MotherHiveEmpress.jpeg) | 第 5 区 最终 Boss 蚀日母巢之皇（三阶段） | Sector V apex boss The Mother-Hive Empress, 3 phases | `boss_mother_hive_empress` | 最终 Boss；数值与掉落为占位，尚未编入遭遇 |
 | [`Enemy_Bestiary_Common_Sectors1_2.jpeg`](Enemies_Bosses/Enemy_Bestiary_Common_Sectors1_2.jpeg) | 普通魔怪图鉴：食腐尸鬼、爆裂毒瘤魔、绞刑链魔、血泪孢子魔、机械拼接兽、深渊翼魔 | Common bestiary (6 wild demons), sectors 1-2 |  | 区段归属是按命名约定推断的，图上未标注 |
 | [`Enemy_Bestiary_Elite_Sectors3_5.jpeg`](Enemies_Bosses/Enemy_Bestiary_Elite_Sectors3_5.jpeg) | 高阶异变精锐图鉴（第 3~5 区，6 种） | Elite mutants bestiary, sectors 3-5 (6 types) |  |  |
 | [`Enemy_Modular_ScavengerDemon_Parts.jpeg`](Enemies_Bosses/Enemy_Modular_ScavengerDemon_Parts.jpeg) | 模块化拼接：食腐魔基础躯干 + 寄生酸囊 / 废铁盾 / 骨爪 / 熔炉胸腔 | Modular parts: base scavenger demon + acid sac, scrap shield, bone claw, furnace ribcage | `EnemyActor 模块化拼接` | 对应 GDD 第四节“躯干 + 头部 + 四肢 + 寄生器官”图层组合 |
