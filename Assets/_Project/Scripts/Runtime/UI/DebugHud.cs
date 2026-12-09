@@ -15,10 +15,13 @@ namespace SOA.Runtime
     {
         [SerializeField] PlayerActor player;
         [SerializeField] CompanionAgent[] companions;
+        [SerializeField] EncounterRunner encounter;
         [SerializeField] bool showAiScores = true;
 
         readonly StringBuilder _sb = new StringBuilder();
         GUIStyle _style;
+        GUIStyle _btnStyle;
+        bool _infoCollapsed;
 
         // 上一帧 OnGUI 画出的按钮区域（GUI 坐标：原点左上）。OnGUI 在 Update 之后执行，
         // 输入脚本在 Update 里只能拿到上一帧的区域，按钮位置固定，足够用。
@@ -46,6 +49,11 @@ namespace SOA.Runtime
                 _style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(Screen.height * 0.016f), richText = true };
                 _style.normal.textColor = Color.white;
             }
+            if (_btnStyle == null)
+                _btnStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(Screen.height * 0.015f) };
+
+            DrawSandboxButtons();
+            if (_infoCollapsed) return;
 
             _sb.Clear();
             _sb.AppendLine($"<b>HP</b> {s.Player.hp:0}/{s.Player.maxHp:0}   理智上限 {s.Player.SanityMax:0}   侵蚀 {s.Player.corruptionLevel}");
@@ -71,14 +79,64 @@ namespace SOA.Runtime
             }
 
             float w = Screen.width * 0.9f;
-            GUI.Label(new Rect(Screen.width * 0.05f, Screen.height * 0.03f, w, Screen.height * 0.5f), _sb.ToString(), _style);
+            GUI.Label(new Rect(Screen.width * 0.05f, Screen.height * 0.09f, w, Screen.height * 0.5f), _sb.ToString(), _style);
+        }
 
+        /// <summary>沙盒便捷调试：右侧融合/解除、左上信息与 AI 开关、左下波次与状态控制。进 Unity 6.6 可直接点按验证。</summary>
+        void DrawSandboxButtons()
+        {
+            // 右侧：融合 / 解除
             float bw = Screen.width * 0.28f, bh = Screen.height * 0.06f;
-            var fuseRect = new Rect(Screen.width - bw - 20, Screen.height - bh * 2.4f, bw, bh);
-            var offRect = new Rect(Screen.width - bw - 20, Screen.height - bh * 1.2f, bw, bh);
-            if (Event.current.type == EventType.Layout) { s_blockingRects.Add(fuseRect); s_blockingRects.Add(offRect); }
-            if (GUI.Button(fuseRect, "融合 / 超载") && player != null) player.PressFusion();
-            if (GUI.Button(offRect, "解除") && player != null) player.PressDisengage();
+            if (SandboxButton(new Rect(Screen.width - bw - 20, Screen.height - bh * 2.4f, bw, bh), "融合 / 超载") && player != null) player.PressFusion();
+            if (SandboxButton(new Rect(Screen.width - bw - 20, Screen.height - bh * 1.2f, bw, bh), "解除") && player != null) player.PressDisengage();
+
+            // 左上：信息 / AI 得分开关
+            float tw = Screen.width * 0.2f, th = Screen.height * 0.045f;
+            float tx = Screen.width * 0.05f, ty = Screen.height * 0.03f;
+            if (SandboxButton(new Rect(tx, ty, tw, th), _infoCollapsed ? "▸ 信息(关)" : "▾ 信息(开)")) _infoCollapsed = !_infoCollapsed;
+            if (SandboxButton(new Rect(tx + tw + 8, ty, tw, th), showAiScores ? "AI得分·开" : "AI得分·关")) showAiScores = !showAiScores;
+
+            // 左下：波次与状态控制
+            float lw = Screen.width * 0.26f, lh = Screen.height * 0.052f, gap = Screen.height * 0.01f;
+            float lx = 20f, ly = Screen.height - lh;
+            string[] labels = { "团灭(测试)", "撤退", "下一遭遇", "重开遭遇", "清当前波", "满血复位" };
+            for (int i = 0; i < labels.Length; i++)
+            {
+                var r = new Rect(lx, ly - i * (lh + gap), lw, lh);
+                if (!SandboxButton(r, labels[i])) continue;
+                switch (i)
+                {
+                    case 0: encounter?.TriggerWipe(); break;
+                    case 1: encounter?.TriggerRetreat(); break;
+                    case 2: encounter?.StartNextEncounter(); break;
+                    case 3: encounter?.RetryCurrentEncounter(); break;
+                    case 4: ClearCurrentWave(); break;
+                    case 5: HealAndReset(); break;
+                }
+            }
+        }
+
+        /// <summary>登记点击区域（供 OneThumbInput 屏蔽误触）并绘制按钮。</summary>
+        bool SandboxButton(Rect r, string label)
+        {
+            if (Event.current.type == EventType.Layout) { s_blockingRects.Add(r); return false; }
+            return GUI.Button(r, label, _btnStyle);
+        }
+
+        /// <summary>秒清当前存活敌人（走正常伤害管线，正确触发清波、掉落与结算）。</summary>
+        static void ClearCurrentWave()
+        {
+            var alive = EnemyActor.All.ToArray();
+            foreach (var e in alive)
+                if (e != null && e.IsAlive) e.TakeDamage(e.MaxHp * 10f, false);
+        }
+
+        /// <summary>主角回满血并复位到出生点（配合重开遭遇快速验证）。</summary>
+        void HealAndReset()
+        {
+            var s = GameBootstrap.Session;
+            if (s != null) s.Player.hp = s.Player.maxHp;
+            if (player != null) player.transform.position = new Vector3(0f, 0.05f, 0f);
         }
 #endif
     }

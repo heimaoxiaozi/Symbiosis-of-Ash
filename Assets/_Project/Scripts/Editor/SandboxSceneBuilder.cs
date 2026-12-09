@@ -103,6 +103,7 @@ namespace SOA.EditorTools
             // 7. 保留 DebugHud（默认关闭，需要调参时可在 _Game 上勾选启用）
             var debugHud = root.AddComponent<DebugHud>();
             SetRef(debugHud, "player", pa);
+            SetRef(debugHud, "encounter", encounterRunner);
             var dso = new SerializedObject(debugHud);
             var arr = dso.FindProperty("companions");
             arr.arraySize = 2;
