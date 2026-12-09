@@ -6,7 +6,7 @@ namespace SOA.Core.Bonding
 {
     public enum BondAction { BattlefieldRescue, EcologicalFeeding, DuelRecognition }
 
-    public enum FeedOutcome { Preferred, Accepted, Rejected, Neutral }
+    public enum FeedOutcome { Preferred, Accepted, Rejected, Neutral, NoStock }
 
     /// <summary>野外异类的结缘进度（未入队前），按目标单位 id 跟踪。</summary>
     public class BondProgress

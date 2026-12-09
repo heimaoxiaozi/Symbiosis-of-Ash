@@ -151,7 +151,7 @@ Charging ───────────────▶ Armor ─────�
 ### 3.8 存档 SaveSystem（`Core/Save`）
 
 - Core 只负责**生成/解析 JSON 字符串**；文件读写路径由 Runtime 传入（`File.WriteAllText(path, SaveSystem.ToJson(session))` / `SaveSystem.LoadInto(json, session)`）。
-- 序列化内容：Roster 的 2+3 槽位结构（含空岗下标）、每只 `CompanionInstance`（阶位/招式熟练度/visualParts/器官等）、`PlayerVitals`（血量/理智上限/侵蚀度）、`WorldProgress` 与当前序章阶段。
+- 序列化内容：Roster 的 2+3 槽位结构（含空岗下标）、每只 `CompanionInstance`（阶位/招式熟练度/visualParts/器官等）、`PlayerVitals`（血量/理智上限/侵蚀度）、`WorldProgress`（当前序章阶段、已通关遭遇 `clearedEncounters`、已击杀首领 `defeatedBosses`、已解锁安全屋 `unlockedSafehouses`）、`PlayerInventory`（魂质/材料/器官背包）与 `PendingCorpseBag`（待跑尸行囊）。新增字段在旧档缺失时默认空集/空库存平稳兼容；引用配置中不存在的 `encounterId`/`organId`/材料按 `Warning` 单条跳过。
 - 不依赖任何 JSON 库：内置 `Json`（纯 C# 读写）。数字模型为 `long | double`：整数（无小数点/指数且在 long 范围内）解析为 `long` 无损保全 64 位精度，其余为 `double`（「R」往返、InvariantCulture）。控制字符转义、`\uXXXX`（含 UTF-16 代理对）、确定性 key 顺序；写出 `NaN/Infinity` 降级为 `0` 并可经 `Json.Write(v, pretty, onInvalidNumber)` 诊断回调告警；非法 JSON 抛 `JsonException`。
 - **分级校验/加载**（`SaveIssue{Severity,Code,Message}` + `SaveValidationResult`/`SaveLoadResult`）：
   - `ValidateDetailed(save, db?)` 区分 `Error`（版本不支持、roster/player/world 缺失、`instanceId` 冲突、随行越界——破坏整档一致性）与 `Warning`（未知 lineage、越界/重复/未解锁驻守槽、失效 `skillId`/`devouredOrgans`、非标准 `instanceId`、`InstanceSeq` 偏小、未知 `currentZone`/序章阶段——可隔离）。`Validate(save, db?)→List<string>` 为向后兼容包装。
@@ -163,8 +163,21 @@ Charging ───────────────▶ Armor ─────�
 
 - **数据**：`encounters.json` 提供 `monsters`（含首领，按 `rank` 标记）、`dropTables`（固定掉落 + 权重池）、`encounters`（每场遭遇含 `zoneId`、波次列表、通关条件、可选完成奖励表）。覆盖 Sector 01~05 + 安全屋前哨。结算数值规则落在 `rules.json` 的 `settlement` 段。
 - **`WaveController`**（纯状态机）：`Begin()` 装填首波并广播 `EncounterStarted`/`WaveStarted`；Runtime 刷怪并在每次击杀调用 `NotifyMonsterKilled()`，清空当前波广播 `WaveCleared`；波次触发支持 `Immediate`/`OnPreviousCleared`/`AfterDelay`（延迟波由 `Tick(dt)` 到时生成）；通关条件 `AllWavesCleared`/`BossDefeated`/`SurviveDuration`（存活计时由 `Tick` 收口）→ 广播 `EncounterCompleted`；玩家撤退/团灭调用 `Abort(outcome)` → `EncounterFailed`。Core 不做空间查询与数值判断。
-- **`CombatRewardResolver`**（确定性）：随机走注入的 `IRandom`，固定种子可复现。`Roll(tableId,rng)`/`RollEncounter(enc,rng)` 判定魂质 + 材料/器官/食物掉落；`Settle(session,enc,outcome,rng)` 按战斗结果折算**奖励保留比例**（胜 1.0 / 撤 0.5 / 灭 0.0——团灭掉落入 `rolledRewards` 供跑尸捡回），结算**理智**、**腐蚀度**、**理智上限削减**，并在安全屋前哨遭遇胜利时解锁一个驻守岗（广播 `SafehouseReached`），统一广播 `BattleSettled`。
+- **`CombatRewardResolver`**（确定性）：随机走注入的 `IRandom`，固定种子可复现。`Roll(tableId,rng)`/`RollEncounter(enc,rng)` 判定魂质 + 材料/器官/食物掉落；`Settle(session,enc,outcome,rng)` 按战斗结果折算**奖励保留比例**（胜 1.0 / 撤 0.5 / 灭 0.0），结算**理智**、**腐蚀度**、**理智上限削减**，并在安全屋前哨遭遇胜利时解锁一个驻守岗（广播 `SafehouseReached`），统一广播 `BattleSettled`。
 - 统一入口：`GameSession.StartEncounter(id)` / `GameSession.SettleEncounter(id, outcome, rng)`，`GameSession.Rewards` 持有结算器。
+
+### 3.10 奖励入账、库存与跑尸行囊（`Core/Economy` + `GameSession`）
+
+- **`PlayerInventory`**（`GameSession.Inventory`）：魂质 `soulEssences`、材料库存 `materials`（按 itemId 计数）、未吞噬活性器官背包 `organs`（按 organId 计数）。
+- **正式入账闭环**：`Settle` 算出 `grantedRewards` 后——非团灭 → `GameSession.GrantRewards()`（魂质→货币、器官→背包、其余→材料）；团灭 → 不入账，整包 `rolledRewards` 记入 `GameSession.PendingCorpseBag`（`CorpseBag`）供跑尸找回，`ReclaimCorpseBag()` 并入库存并清空，**再次团灭覆盖**旧行囊。
+- **库存打通**：`DevourOrganFromBackpack()` / `FeedCompanionFromInventory()` 优先消耗真实库存（库存不足返回 `DevourResult.NoStock` / `FeedOutcome.NoStock`，吞噬仅成功才扣）；旧的 `DevourOrgan(c,id)` / `FeedingService.Feed` 保留为不校验库存的向后兼容入口。
+- **器官保底**：`RewardBundle.Scale(ratio)` 对 `DropKind.Organ` 在 `ratio>0` 时保底至少 1 个，避免撤退（0.5 倍）稀有器官向下取整清零。
+- **胜利推进进度**：`Settle` 在胜利时写 `World.MarkEncounterCleared` / `MarkBossDefeated`，并按权威 `zones` 的 `unlockByEncounterId` 解锁新区。
+
+### 3.11 权威生态区（`rules.json` 的 `zones`）
+
+- `zones` 列表（`zoneId`/`nameZh`/`nameEn`/`recommendedCorruption`/`unlockByEncounterId`）为**唯一权威生态区来源**。`ConfigDatabase.KnownZones()` 优先取 `zones`（未配置时回退伙伴 homeZone，保证最小化单测/旧配置兼容），据此校验伙伴/怪物/遭遇的 `zoneId` 与 `homeZone`。
+- `ConfigDatabase.ZonesUnlockedBy(clearedEncounters)` 依据 `unlockByEncounterId` + 已通关遭遇集合算出当前已解锁生态区。
 
 ---
 
@@ -172,7 +185,7 @@ Charging ───────────────▶ Armor ─────�
 
 | 文件 | 内容 |
 |---|---|
-| `rules.json` | `roster`（编制规则）、`bonding`（结缘阈值与各行为增量） |
+| `rules.json` | `roster`（编制规则）、`bonding`（结缘阈值与各行为增量）、`settlement`（结算数值）、`zones`（权威生态区） |
 | `companions.json` | 伙伴定义：谱系、定位、食谱组、原生生态区、基础属性、默认招式、融合参数 |
 | `skills.json` | 招式：类别、射程、范围、权重、弱点暴露、连携起手、considerations、三段 stages |
 | `diets.json` | 食物（标签、营养）与食谱组（喜好/接受/禁忌标签与奖惩） |

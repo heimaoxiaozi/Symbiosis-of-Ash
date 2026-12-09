@@ -15,6 +15,7 @@ namespace SOA.Core.Data
         readonly Dictionary<string, MonsterDef> _monsters = new Dictionary<string, MonsterDef>();
         readonly Dictionary<string, DropTableDef> _dropTables = new Dictionary<string, DropTableDef>();
         readonly Dictionary<string, EncounterDef> _encounters = new Dictionary<string, EncounterDef>();
+        readonly Dictionary<string, ZoneDef> _zones = new Dictionary<string, ZoneDef>();
 
         public ConfigDatabase(GameConfig config)
         {
@@ -27,6 +28,7 @@ namespace SOA.Core.Data
             Index(config.monsters, m => m.id, _monsters, "monster");
             Index(config.dropTables, t => t.id, _dropTables, "dropTable");
             Index(config.encounters, e => e.encounterId, _encounters, "encounter");
+            Index(config.zones, z => z.zoneId, _zones, "zone");
         }
 
         static void Index<T>(List<T> list, Func<T, string> key, Dictionary<string, T> dict, string kind)
@@ -48,20 +50,48 @@ namespace SOA.Core.Data
         public MonsterDef Monster(string id) => Get(_monsters, id, "monster");
         public DropTableDef DropTable(string id) => Get(_dropTables, id, "dropTable");
         public EncounterDef Encounter(string id) => Get(_encounters, id, "encounter");
+        public ZoneDef Zone(string id) => Get(_zones, id, "zone");
         public bool HasSkill(string id) => id != null && _skills.ContainsKey(id);
         public bool HasFood(string id) => id != null && _foods.ContainsKey(id);
         public bool HasOrgan(string id) => id != null && _organs.ContainsKey(id);
         public bool HasMonster(string id) => id != null && _monsters.ContainsKey(id);
         public bool HasDropTable(string id) => id != null && _dropTables.ContainsKey(id);
         public bool HasEncounter(string id) => id != null && _encounters.ContainsKey(id);
+        public bool HasZone(string id) => id != null && _zones.ContainsKey(id);
 
-        /// <summary>配置里出现过的合法生态区集合（由各伙伴 homeZone 汇总，覆盖五大分区）。</summary>
+        /// <summary>
+        /// 合法生态区集合。优先取权威 <c>zones</c> 配置表；配置未提供 zones 时（如最小化单测/旧配置）
+        /// 回退到由伙伴 homeZone 汇总，保证向后兼容。
+        /// </summary>
         public HashSet<string> KnownZones()
         {
             var zones = new HashSet<string>();
+            if (_zones.Count > 0)
+            {
+                foreach (var z in Raw.zones) if (!string.IsNullOrEmpty(z.zoneId)) zones.Add(z.zoneId);
+                return zones;
+            }
             foreach (var c in Raw.companions)
                 if (!string.IsNullOrEmpty(c.homeZone)) zones.Add(c.homeZone);
             return zones;
+        }
+
+        /// <summary>
+        /// 依据权威 zones 的 <c>unlockByEncounterId</c> 与已通关遭遇集合，算出当前已解锁的生态区。
+        /// 未配 zones 时返回 KnownZones()（全部视为解锁）。
+        /// </summary>
+        public HashSet<string> ZonesUnlockedBy(ICollection<string> clearedEncounters)
+        {
+            var unlocked = new HashSet<string>();
+            if (_zones.Count == 0) return KnownZones();
+            foreach (var z in Raw.zones)
+            {
+                if (string.IsNullOrEmpty(z.zoneId)) continue;
+                if (string.IsNullOrEmpty(z.unlockByEncounterId)
+                    || (clearedEncounters != null && clearedEncounters.Contains(z.unlockByEncounterId)))
+                    unlocked.Add(z.zoneId);
+            }
+            return unlocked;
         }
 
         static T Get<T>(Dictionary<string, T> dict, string id, string kind)
@@ -96,10 +126,26 @@ namespace SOA.Core.Data
             if (rules.activeSlots != 2) errors.Add("roster.activeSlots 按 GDD 应为 2");
             if (rules.activeSlots + rules.baseSlotsMax != 5) errors.Add("总持有上限按 GDD 应为 5");
 
+            ValidateZones(errors);
             ValidateDropTables(errors);
             ValidateMonsters(errors);
             ValidateEncounters(errors);
             return errors;
+        }
+
+        void ValidateZones(List<string> errors)
+        {
+            if (_zones.Count == 0) return; // 未配权威 zones 则跳过（回退 homeZone 模式）
+            var zones = KnownZones();
+            foreach (var z in Raw.zones)
+                if (!string.IsNullOrEmpty(z.unlockByEncounterId) && !_encounters.ContainsKey(z.unlockByEncounterId))
+                    errors.Add($"zone {z.zoneId}: 前置解锁遭遇不存在 {z.unlockByEncounterId}");
+            foreach (var c in Raw.companions)
+                if (!string.IsNullOrEmpty(c.homeZone) && !zones.Contains(c.homeZone))
+                    errors.Add($"{c.id}: homeZone 不在权威生态区内 {c.homeZone}");
+            foreach (var m in Raw.monsters)
+                if (!string.IsNullOrEmpty(m.homeZone) && !zones.Contains(m.homeZone))
+                    errors.Add($"monster {m.id}: homeZone 不在权威生态区内 {m.homeZone}");
         }
 
         void ValidateDropTables(List<string> errors)

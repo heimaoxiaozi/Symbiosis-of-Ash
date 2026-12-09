@@ -126,10 +126,29 @@ namespace SOA.Core.Combat
             if (corruptionDelta != 0) p.corruptionLevel += corruptionDelta;
             p.sanity = Clamp(p.sanity + sanityDelta, 0f, p.SanityMax);
 
+            // 奖励正式入账：非团灭入账 grantedRewards；团灭不入账、整包记入待跑尸行囊（可被下次团灭覆盖）。
+            if (outcome == EncounterOutcome.Wipe)
+                session.PendingCorpseBag.SetFrom(enc.encounterId, rolled);
+            else
+                session.GrantRewards(granted);
+
+            // 胜利推进遭遇进度：记已通关、已击杀首领，并按权威 zones 的前置解锁打开新区。
+            if (outcome == EncounterOutcome.Victory)
+            {
+                session.World.MarkEncounterCleared(enc.encounterId);
+                foreach (var w in enc.waves)
+                    if (w.isBoss)
+                        foreach (var wm in w.monsters)
+                            session.World.MarkBossDefeated(wm.monsterId);
+                foreach (var zid in _db.ZonesUnlockedBy(session.World.clearedEncounters))
+                    session.World.UnlockZone(zid);
+            }
+
             bool safehouseAdvanced = false;
             if (enc.isSafehouseOutpost && outcome == EncounterOutcome.Victory && s.safehouseUnlockOnVictory)
             {
                 safehouseAdvanced = session.Roster.UnlockBaseSlot();
+                session.World.UnlockSafehouse(enc.encounterId);
                 session.Bus.Publish(new SafehouseReached
                 {
                     encounterId = enc.encounterId,

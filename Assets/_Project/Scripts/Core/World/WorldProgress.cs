@@ -15,6 +15,26 @@ namespace SOA.Core.World
         public Dictionary<string, int> flags = new Dictionary<string, int>();
         public double playSeconds;
 
+        // ---- 遭遇/关卡进度（随存档持久化） ----
+        public HashSet<string> clearedEncounters = new HashSet<string>();
+        public HashSet<string> defeatedBosses = new HashSet<string>();
+        public HashSet<string> unlockedSafehouses = new HashSet<string>();
+
+        public void MarkEncounterCleared(string encounterId)
+        {
+            if (!string.IsNullOrEmpty(encounterId)) clearedEncounters.Add(encounterId);
+        }
+        public void MarkBossDefeated(string monsterId)
+        {
+            if (!string.IsNullOrEmpty(monsterId)) defeatedBosses.Add(monsterId);
+        }
+        public void UnlockSafehouse(string encounterId)
+        {
+            if (!string.IsNullOrEmpty(encounterId)) unlockedSafehouses.Add(encounterId);
+        }
+        public bool IsEncounterCleared(string encounterId) => clearedEncounters.Contains(encounterId);
+        public bool IsBossDefeated(string monsterId) => defeatedBosses.Contains(monsterId);
+
         public void EnterZone(string zone)
         {
             currentZone = zone;
