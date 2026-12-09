@@ -64,7 +64,7 @@ namespace SOA.Runtime
         /// <summary>径向渐变：inner~outer（0~1 半径）之间的环带最亮，向两侧平滑衰减。inner=0 时为实心圆。</summary>
         static Sprite Radial(string name, float inner, float outer, float peakAlpha, Color color)
         {
-            const int size = 128;
+            const int size = 256;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,

@@ -132,7 +132,7 @@ namespace SOA.EditorTools
             ground.name = "Ground_RustOverpass";
             ground.transform.SetParent(envRoot.transform, false);
             ground.transform.localScale = new Vector3(7f, 1f, 11f);
-            ApplyLitColor(ground, new Color(0.14f, 0.13f, 0.14f, 1f), false, true);
+            ApplyRuinGroundMaterial(ground);
 
             // 废墟高架立柱（提供纵深与阴影层次）
             Vector3[] pillarPositions =
@@ -152,13 +152,15 @@ namespace SOA.EditorTools
                 ApplyLitColor(p, new Color(0.20f, 0.18f, 0.18f, 1f), true, true);
             }
 
-            // 暗黑雾效
+            // 暗黑雾效（降低密度并抬高雾色，让远处不再塌成纯黑，地面层次可读）
             RenderSettings.fog = true;
-            RenderSettings.fogColor = new Color(0.07f, 0.05f, 0.07f, 1f);
+            RenderSettings.fogColor = new Color(0.12f, 0.11f, 0.14f, 1f);
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.025f;
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.16f, 0.17f, 0.22f, 1f);
+            RenderSettings.fogDensity = 0.014f;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.26f, 0.28f, 0.34f, 1f);     // 冷月天光
+            RenderSettings.ambientEquatorColor = new Color(0.20f, 0.20f, 0.23f, 1f);
+            RenderSettings.ambientGroundColor = new Color(0.14f, 0.13f, 0.13f, 1f);  // 地面反照，保证脚下不黑死
 
             // 主光源：冷月光方向光（Moonlight Cold）
             var moon = Object.FindObjectOfType<Light>();
@@ -171,10 +173,10 @@ namespace SOA.EditorTools
             moon.name = "Light_Moonlight_Cold";
             moon.transform.SetParent(envRoot.transform, false);
             moon.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
-            moon.color = new Color(0.48f, 0.60f, 0.85f, 1f);
-            moon.intensity = 1.15f;
+            moon.color = new Color(0.52f, 0.64f, 0.88f, 1f);
+            moon.intensity = 1.35f;
             moon.shadows = LightShadows.Soft;
-            moon.shadowStrength = 0.82f;
+            moon.shadowStrength = 0.70f; // 阴影清晰但不纯黑，脚底站位空间可读
 
             // 辅光源：安全屋暖篝火点光源（Campfire Warm）
             var campRoot = new GameObject("Safehouse_Campfire");
@@ -306,7 +308,7 @@ namespace SOA.EditorTools
             // 1. UI-01 左上角：主角【烬 / Ash】头像框 + HP + Sanity + 侵蚀段
             var vitalsPanel = GothicUiTheme.CreatePanel("UI01_VitalsSanity", canvasGo.transform,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(28f, -34f), new Vector2(540f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder);
+                new Vector2(28f, -44f), new Vector2(540f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder);
             GothicUiTheme.ApplyEtchedFrame(vitalsPanel);
 
             var portraitFrame = GothicUiTheme.CreatePanel("AshPortraitFrame", vitalsPanel.transform,
@@ -331,7 +333,7 @@ namespace SOA.EditorTools
             hpFill.fillMethod = Image.FillMethod.Horizontal;
             GothicUiTheme.ApplyBarFill(hpFill);
             hpBuffer.rectTransform.SetAsFirstSibling(); // 缓冲残影位于血条下层
-            var hpText = GothicUiTheme.CreateText("HpText", hpBg.transform, "HP: 100% / 1200", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            var hpText = GothicUiTheme.CreateText("HpText", hpBg.transform, "HP: 100% / 1200", 24, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
             // Sanity Bar + Corrosion Penalty Overlay
             var sanBg = GothicUiTheme.CreatePanel("SanityBarBg", vitalsPanel.transform,
@@ -345,7 +347,7 @@ namespace SOA.EditorTools
             GothicUiTheme.ApplyBarFill(sanFill);
             var sanPenalty = GothicUiTheme.CreatePanel("SanityPenaltyOverlay", sanBg.transform,
                 new Vector2(1f, 0f), Vector2.one, new Vector2(1f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.CorrosionPurple);
-            var sanText = GothicUiTheme.CreateText("SanityText", sanBg.transform, "SAN: 100 / 100", 20, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            var sanText = GothicUiTheme.CreateText("SanityText", sanBg.transform, "SAN: 100 / 100", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
             var corrBadge = GothicUiTheme.CreatePanel("CorruptionBadge", vitalsPanel.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
@@ -355,7 +357,7 @@ namespace SOA.EditorTools
             // 2. UI-02 右上角：魂质 / 变异提取物计数器 + 安全屋按钮
             var currPanel = GothicUiTheme.CreatePanel("UI02_CurrencyAndCamp", canvasGo.transform,
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-28f, -34f), new Vector2(360f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder);
+                new Vector2(-28f, -44f), new Vector2(360f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder);
             GothicUiTheme.ApplyEtchedFrame(currPanel);
 
             var soulLabel = GothicUiTheme.CreateText("SoulHeader", currPanel.transform, "SOUL ESSENCES", 18, TextAnchor.UpperRight, GothicUiTheme.MutedText, true);
@@ -450,10 +452,10 @@ namespace SOA.EditorTools
             var stickOuter = GothicUiTheme.CreatePanel("UI05_VirtualJoystick", canvasGo.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                 new Vector2(48f, 64f), new Vector2(248f, 248f), new Color(0.12f, 0.11f, 0.11f, 0.80f), GothicUiTheme.IronBorder);
-            stickOuter.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f); // 深色圆盘底座（预先赋值，摇杆组件便不再覆盖）
+            stickOuter.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0f); // 深色圆盘底座（预先赋值，摇杆组件便不再覆盖）
             var stickDial = GothicUiTheme.CreatePanel("JoystickDial", stickOuter.transform,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.MetalEdge);
-            stickDial.sprite = RuntimeSpriteFactory.GetJoystickDialSprite(128); // 外圈刻度 + 内侧暗纹
+            stickDial.sprite = RuntimeSpriteFactory.GetJoystickDialSprite(256); // 外圈刻度 + 内侧暗纹
             stickDial.raycastTarget = false;
             var stickKnob = GothicUiTheme.CreatePanel("JoystickKnob", stickOuter.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -953,6 +955,79 @@ namespace SOA.EditorTools
             var prop = so.FindProperty(field);
             if (prop != null) prop.objectReferenceValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// 废墟柏油/金属碎屑地面材质：程序化生成带细微龟裂、暗灰褐↔冷灰层次与稀疏金属反光点的反照贴图，
+        /// 低光泽受光，接收阴影；让角色脚底阴影与站位空间清晰可读，告别“纯黑虚空”。
+        /// 与 ApplyLitColor 一致，在编辑器构建时生成材质（场景未入库，每次 Build Combat Sandbox 重建）。
+        /// </summary>
+        static void ApplyRuinGroundMaterial(GameObject go)
+        {
+            var r = go.GetComponent<Renderer>();
+            if (r == null) return;
+            var tex = BuildRuinGroundTexture(512);
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var mat = new Material(shader) { name = "Mat_RustOverpassGround" };
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.14f);
+            if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 0.14f);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.08f);
+            var tiling = new Vector2(6f, 9f);
+            mat.mainTextureScale = tiling;
+            if (mat.HasProperty("_BaseMap")) mat.SetTextureScale("_BaseMap", tiling);
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = true;
+        }
+
+        /// <summary>程序化废墟地面反照贴图：多层 Perlin 噪声叠加碎屑/污渍 + 暗色龟裂纹 + 稀疏亮点，可平铺。</summary>
+        static Texture2D BuildRuinGroundTexture(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            {
+                name = "Tex_RustOverpassGround",
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Trilinear,
+                anisoLevel = 4
+            };
+            var baseWarm = new Color(0.205f, 0.180f, 0.160f); // 暗灰褐柏油
+            var baseCool = new Color(0.185f, 0.195f, 0.215f); // 冷灰金属
+            var crack = new Color(0.055f, 0.050f, 0.050f);    // 龟裂暗缝
+            var fleck = new Color(0.46f, 0.44f, 0.40f);       // 金属碎屑高光
+            var px = new Color[size * size];
+            float inv = 1f / size;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = x * inv, v = y * inv;
+                // 冷暖分布（大尺度）+ 中频污渍 + 高频颗粒
+                float patch = Mathf.PerlinNoise(u * 3f + 11.3f, v * 3f + 4.7f);
+                float grime = Mathf.PerlinNoise(u * 9f + 2.1f, v * 9f + 8.9f);
+                float grain = Mathf.PerlinNoise(u * 48f, v * 48f);
+                Color c = Color.Lerp(baseWarm, baseCool, Mathf.SmoothStep(0.35f, 0.75f, patch));
+                c = Color.Lerp(c, c * 0.72f, grime * 0.6f);            // 污渍压暗
+                c += new Color(1f, 1f, 1f, 0f) * ((grain - 0.5f) * 0.05f); // 颗粒明暗
+
+                // 龟裂纹：两组脊线噪声取窄缝
+                float crackN = Mathf.PerlinNoise(u * 6f + 30f, v * 6f + 60f);
+                float ridge = 1f - Mathf.Abs(crackN - 0.5f) * 2f;      // 0..1，脊线处接近 1
+                float crackMask = Mathf.SmoothStep(0.86f, 0.98f, ridge);
+                c = Color.Lerp(c, crack, crackMask * 0.85f);
+
+                // 稀疏金属碎屑高光点
+                float fleckN = Mathf.PerlinNoise(u * 90f + 5f, v * 90f + 15f);
+                if (fleckN > 0.82f) c = Color.Lerp(c, fleck, (fleckN - 0.82f) / 0.18f * 0.5f);
+
+                c.a = 1f;
+                px[y * size + x] = c;
+            }
+            tex.SetPixels(px);
+            tex.Apply(true, false);
+            return tex;
         }
 
         static void ApplyLitColor(GameObject go, Color c, bool castShadows, bool receiveShadows, bool unlit = false)

@@ -17,7 +17,7 @@ namespace SOA.Runtime
             return GetOrCreate("solid", 4, 4, (x, y, w, h) => Color.white);
         }
 
-        public static Sprite GetCircleSprite(int size = 128, float ringThickness = 0f)
+        public static Sprite GetCircleSprite(int size = 256, float ringThickness = 0f)
         {
             string key = $"circle_{size}_{ringThickness:0.00}";
             return GetOrCreate(key, size, size, (x, y, w, h) =>
@@ -25,43 +25,57 @@ namespace SOA.Runtime
                 float nx = (x + 0.5f) / w * 2f - 1f;
                 float ny = (y + 0.5f) / h * 2f - 1f;
                 float d = Mathf.Sqrt(nx * nx + ny * ny);
-                if (d > 1f) return Color.clear;
-                float outerAlpha = Mathf.Clamp01((1f - d) * (size * 0.12f));
+                float px = 2f / size;                 // 一个像素对应的归一化半径
+                float aa = 1.5f * px;                  // ~1.5px 边缘抗锯齿，分辨率无关
+                float outerAlpha = 1f - Mathf.SmoothStep(1f - aa, 1f, d);
+                if (outerAlpha <= 0f) return Color.clear;
                 if (ringThickness > 0f)
                 {
                     float inner = 1f - ringThickness;
-                    if (d < inner) return Color.clear;
-                    float innerAlpha = Mathf.Clamp01((d - inner) * (size * 0.12f));
+                    float innerAlpha = Mathf.SmoothStep(inner - aa, inner + aa, d);
                     return new Color(1f, 1f, 1f, Mathf.Min(outerAlpha, innerAlpha));
                 }
                 return new Color(1f, 1f, 1f, outerAlpha);
             });
         }
 
-        public static Sprite GetGothicReticleSprite(int size = 128)
+        public static Sprite GetGothicReticleSprite(int size = 256)
         {
-            return GetOrCreate("gothic_reticle", size, size, (x, y, w, h) =>
+            return GetOrCreate("gothic_reticle_" + size, size, size, (x, y, w, h) =>
             {
                 float nx = (x + 0.5f) / w * 2f - 1f;
                 float ny = (y + 0.5f) / h * 2f - 1f;
                 float d = Mathf.Sqrt(nx * nx + ny * ny);
+                float aa = 1.5f * (2f / size);
                 float a = 0f;
 
-                // 外环与内环
-                if (Mathf.Abs(d - 0.82f) < 0.055f) a = 1f;
-                if (Mathf.Abs(d - 0.42f) < 0.045f) a = Mathf.Max(a, 0.9f);
-                // 中心红点
-                if (d < 0.1f) a = 1f;
-                // 十字哥特尖刺
-                if ((Mathf.Abs(nx) < 0.045f && Mathf.Abs(ny) > 0.25f && Mathf.Abs(ny) < 0.98f) ||
-                    (Mathf.Abs(ny) < 0.045f && Mathf.Abs(nx) > 0.25f && Mathf.Abs(nx) < 0.98f))
-                    a = Mathf.Max(a, 0.95f);
+                // 外环与内环（平滑环带）
+                a = Mathf.Max(a, SmoothBand(d, 0.82f, 0.050f, aa));
+                a = Mathf.Max(a, 0.9f * SmoothBand(d, 0.42f, 0.040f, aa));
+                // 中心红点（柔边实心）
+                a = Mathf.Max(a, 1f - Mathf.SmoothStep(0.08f, 0.10f, d));
+                // 十字哥特尖刺（细边抗锯齿）
+                float barV = SmoothBand(nx, 0f, 0.040f, aa) * Window(Mathf.Abs(ny), 0.25f, 0.98f, aa);
+                float barH = SmoothBand(ny, 0f, 0.040f, aa) * Window(Mathf.Abs(nx), 0.25f, 0.98f, aa);
+                a = Mathf.Max(a, 0.95f * Mathf.Max(barV, barH));
                 // 对角菱形尖角
                 float manhattan = Mathf.Abs(nx) + Mathf.Abs(ny);
-                if (Mathf.Abs(manhattan - 1.15f) < 0.06f && d > 0.55f) a = Mathf.Max(a, 0.7f);
+                if (d > 0.55f) a = Mathf.Max(a, 0.7f * SmoothBand(manhattan, 1.15f, 0.055f, aa));
 
                 return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
             });
+        }
+
+        /// <summary>平滑环带：到 center 的距离在 halfWidth 内为 1，向外 feather 范围线性抗锯齿衰减到 0。</summary>
+        static float SmoothBand(float value, float center, float halfWidth, float feather)
+        {
+            return 1f - Mathf.SmoothStep(halfWidth, halfWidth + feather, Mathf.Abs(value - center));
+        }
+
+        /// <summary>区间窗（lo..hi 内为 1，两端 feather 抗锯齿）。</summary>
+        static float Window(float value, float lo, float hi, float feather)
+        {
+            return Mathf.SmoothStep(lo - feather, lo + feather, value) * (1f - Mathf.SmoothStep(hi - feather, hi + feather, value));
         }
 
         /// <summary>
@@ -119,19 +133,23 @@ namespace SOA.Runtime
             });
         }
 
-        /// <summary>摇杆刻度盘：外环 + 每 45° 一道刻度 + 内侧淡环，中心透明。</summary>
-        public static Sprite GetJoystickDialSprite(int size = 128)
+        /// <summary>摇杆刻度盘：外环 + 每 45° 一道刻度 + 内侧淡环，中心透明。边缘抗锯齿。</summary>
+        public static Sprite GetJoystickDialSprite(int size = 256)
         {
             return GetOrCreate("joydial_" + size, size, size, (x, y, w, h) =>
             {
                 float cx = w * 0.5f, cy = h * 0.5f, outer = w * 0.48f;
-                float dx = x + 0.5f - cx, dy = y + 0.5f - cy, r = Mathf.Sqrt(dx * dx + dy * dy);
-                float a = 0f;
-                if (r <= outer && r >= outer * 0.80f) a = 0.9f;
-                else if (r < outer * 0.80f && r >= outer * 0.68f) a = 0.22f;
+                float dx = x + 0.5f - cx, dy = y + 0.5f - cy, r = Mathf.Sqrt(dx * dx + dy * dy) / outer; // 归一化到外环半径
+                float aa = 1.5f * (2f / size);
+                // 外环（平滑环带）
+                float a = 0.9f * SmoothBand(r, 0.90f, 0.10f, aa);
+                // 内侧淡环
+                a = Mathf.Max(a, 0.22f * SmoothBand(r, 0.74f, 0.06f, aa));
+                // 每 45° 一道刻度
                 float ang = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
                 float snap = Mathf.Abs(Mathf.DeltaAngle(ang, Mathf.Round(ang / 45f) * 45f));
-                if (snap < 4f && r >= outer * 0.60f && r <= outer) a = Mathf.Max(a, 0.95f);
+                float tick = (1f - Mathf.SmoothStep(3f, 5f, snap)) * Window(r, 0.60f, 1.0f, aa);
+                a = Mathf.Max(a, 0.95f * tick);
                 return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
             });
         }
