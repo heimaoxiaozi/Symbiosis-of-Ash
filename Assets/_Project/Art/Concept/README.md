@@ -18,6 +18,8 @@
 |---|---|---|---|---|
 | [`Char_Protagonist_Ash.jpeg`](Characters/Char_Protagonist_Ash.jpeg) | 主角·阿什（越肩视角，第 1 区高架废墟，左臂异变） | Protagonist Ash, over-the-shoulder view, mutated left arm | `PlayerActor / PortraitCameraRig` | 镜头构图参考：主角位于画面下三分之一 |
 | [`Char_Comp01_Ironjaw.jpeg`](Characters/Char_Comp01_Ironjaw.jpeg) | 伙伴 01 铁颚·重铠骨血猎犬 | Companion 01 Ironjaw, the Bone Hellhound (Sector I starter) | `ironjaw` | 标注了锁喉撕咬等招式部位 |
+| [`Char_Comp02_WeepingHalo.jpeg`](Characters/Char_Comp02_WeepingHalo.jpeg) | 伙伴 02 泣环·残缺堕落炽天使 | Companion 02 Weeping Halo, the Fallen Seraph (Sector II) | `weeping_halo` | 六翼千眼、荆棘光环、亵渎紫电；附千眼凝视动作稿 |
+| [`Char_Comp03_WuchangSha.jpeg`](Characters/Char_Comp03_WuchangSha.jpeg) | 伙伴 03 无常煞·勾魂鬼差 | Companion 03 Wuchang Sha, the Abyssal Executioner (Sector III) | `abyssal_executioner` | 无常高帽、勾魂铁索、无常断头矛、百鬼夜行灯；附勾魂铁索动作稿 |
 | [`Char_Comp04_Hellforge.jpeg`](Characters/Char_Comp04_Hellforge.jpeg) | 伙伴 04 熔炉巨灵 / 钢肉修罗 | Companion 04 Hellforge, ironwork and molten slag golem | `hellforge` | 四臂不对称；图上 Tier IV 指异变阶位 |
 | [`Char_Comp05_VoidEclipse.jpeg`](Characters/Char_Comp05_VoidEclipse.jpeg) | 伙伴 05 蚀日残影·古神堕天执政官 | Companion 05 Void Eclipse, eldritch fallen archon | `void_eclipse` | 图上 Tier V 指异变阶位 |
 | [`Fusion_Form01_Exoskeleton.jpeg`](Characters/Fusion_Form01_Exoskeleton.jpeg) | 融合形态 01：铁颚 × 主角 骨铠外骨骼（犬颅、脊骨嵌合） | Fusion form 01, Ironjaw bone exoskeleton grafted onto the protagonist | `ironjaw.fusion` | 铁颚的融合形态 |
