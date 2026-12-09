@@ -65,13 +65,6 @@ namespace SOA.Runtime
             if (!bound) return;
             if (!_data.CanFight) { FollowOwner(); return; }
 
-            // 融合中：本伙伴化作战甲，隐藏本体
-            if (s.Fusion.Partner == _data && (s.Fusion.State == Core.Combat.FusionState.Armor || s.Fusion.State == Core.Combat.FusionState.Overload))
-            {
-                transform.position = _owner.transform.position;
-                return;
-            }
-
             _decisionTimer -= Time.deltaTime;
             if (_pendingSkill == null && _decisionTimer <= 0f)
             {
@@ -193,7 +186,7 @@ namespace SOA.Runtime
 
             if (animator != null) animator.SetTrigger(def.id);
             s.ExecuteCompanionSkill(_data, def.id, _pendingTarget != null ? _pendingTarget.Id : -1);
-            s.Fusion.AddGauge(4f);
+            s.Burst.AddGauge(4f); // 伙伴施放技能为全队 Burst 槽充能
             _pendingSkill = null;
             _pendingTarget = null;
         }

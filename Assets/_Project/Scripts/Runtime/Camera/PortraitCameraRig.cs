@@ -14,7 +14,8 @@ namespace SOA.Runtime
         [SerializeField] float lookAheadDistance = 3.5f;   // 视线落点在主角前方，让主角处于下三分之一
         [SerializeField] float followSmooth = 8f;
         [SerializeField] float lookAheadSmooth = 3f;
-        [SerializeField] float fusionZoomOut = 1.15f;      // 融合态拉远，给大体型战甲和特写留空间
+        [Tooltip("Cover 蹲伏时镜头轻微下压的比例（稳健、不大幅晃动竖屏）")]
+        [SerializeField] float coverDip = 0.06f;
 
         Vector3 _lookAhead;
         float _zoom = 1f;
@@ -71,8 +72,8 @@ namespace SOA.Runtime
         {
             if (target == null) return;
             var session = GameBootstrap.Session;
-            ZoomTarget = session != null && session.Fusion.State != Core.Combat.FusionState.Charging
-                                            && session.Fusion.State != Core.Combat.FusionState.Cooldown ? fusionZoomOut : 1f;
+            // Cover 蹲伏：镜头轻微下压收紧（稳健）；Aiming：常规越肩取景。
+            ZoomTarget = session != null && session.Stance.InCover ? 1f - coverDip : 1f;
             _zoom = Mathf.Lerp(_zoom, ZoomTarget, Time.unscaledDeltaTime * 2f);
 
             var forward = Vector3.forward * lookAheadDistance;

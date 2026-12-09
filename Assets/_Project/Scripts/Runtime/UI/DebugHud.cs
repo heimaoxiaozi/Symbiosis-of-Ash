@@ -59,7 +59,8 @@ namespace SOA.Runtime
 
             _sb.Clear();
             _sb.AppendLine($"<b>HP</b> {s.Player.hp:0}/{s.Player.maxHp:0}   理智上限 {s.Player.SanityMax:0}   侵蚀 {s.Player.corruptionLevel}");
-            _sb.AppendLine($"<b>融合</b> {s.Fusion.State}  能量 {s.Fusion.Gauge:0}  计时 {s.Fusion.StateTimer:0.0}");
+            _sb.AppendLine($"<b>架势</b> {s.Stance.Stance}  掩体 {s.Cover.Durability:0}/{s.Cover.Max:0}{(s.Cover.Shattered ? " 【碎裂】" : "")}");
+            _sb.AppendLine($"<b>Burst</b> {s.Burst.Stage}  能量 {s.Burst.Gauge:0}  {(s.Burst.IsFullBurst ? $"Full {s.Burst.FullBurstRemaining:0.0}s" : $"窗口 {s.Burst.WindowRemaining:0.0}s")}");
             if (player != null) _sb.AppendLine($"<b>哨音</b> {player.Whistle}");
             _sb.AppendLine($"<b>编制</b> {s.Roster.Count}/{s.Roster.Capacity}");
 
@@ -84,13 +85,13 @@ namespace SOA.Runtime
             GUI.Label(new Rect(Screen.width * 0.05f, Screen.height * 0.09f, w, Screen.height * 0.5f), _sb.ToString(), _style);
         }
 
-        /// <summary>沙盒便捷调试：右侧融合/解除、左上信息与 AI 开关、左下波次与状态控制。进 Unity 6.6 可直接点按验证。</summary>
+        /// <summary>沙盒便捷调试：右侧 Burst 连携/一键蹲伏、左上信息与 AI 开关、左下波次与状态控制。进 Unity 6.6 可直接点按验证。</summary>
         void DrawSandboxButtons()
         {
-            // 右侧：融合 / 解除
+            // 右侧：Burst 连携 / 一键蹲伏
             float bw = Screen.width * 0.28f, bh = Screen.height * 0.06f;
-            if (SandboxButton(new Rect(Screen.width - bw - 20, Screen.height - bh * 2.4f, bw, bh), "融合 / 超载") && player != null) player.PressFusion();
-            if (SandboxButton(new Rect(Screen.width - bw - 20, Screen.height - bh * 1.2f, bw, bh), "解除") && player != null) player.PressDisengage();
+            if (SandboxButton(new Rect(Screen.width - bw - 20, Screen.height - bh * 2.4f, bw, bh), "Burst 连携") && player != null) player.PressBurst();
+            if (SandboxButton(new Rect(Screen.width - bw - 20, Screen.height - bh * 1.2f, bw, bh), "蹲伏 / 起身") && player != null) player.ToggleCover();
 
             // 左上：信息 / AI 得分开关
             float tw = Screen.width * 0.2f, th = Screen.height * 0.045f;

@@ -438,21 +438,18 @@ namespace SOA.EditorTools
             reticleLbl.fontSize = 18;
             reticleLbl.rectTransform.anchoredPosition = new Vector2(0f, -96f);
 
-            // 5. UI-04 / UI-05 左下角：哨音指令 + 翻滚 + 虚拟摇杆
+            // 5. UI-04 / UI-05 左下角：哨音指令 + 一键蹲伏（Cover）+ 准星偏转摇杆
             var whistleBtn = GothicUiTheme.CreateButton("UI04_WhistleBtn", canvasGo.transform, "哨音\n(战术指令)", 22,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                 new Vector2(44f, 340f), new Vector2(170f, 84f), GothicUiTheme.CardBg, GothicUiTheme.IronBorder, out var whistleLbl);
 
-            var rollBtn = GothicUiTheme.CreateButton("UI05_RollBtn", canvasGo.transform, "翻滚\nROLL", 22,
+            var coverBtn = GothicUiTheme.CreateButton("UI05_CoverBtn", canvasGo.transform, "蹲伏\nCOVER", 22,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(236f, 340f), new Vector2(118f, 84f), GothicUiTheme.CardBg, GothicUiTheme.GoldTrim, out _);
-            var rollCd = GothicUiTheme.CreatePanel("RollCdOverlay", rollBtn.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0f), Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.65f));
-            rollCd.type = Image.Type.Filled;
-            rollCd.fillMethod = Image.FillMethod.Vertical;
-            rollCd.raycastTarget = false;
-            rollCd.color = new Color(0f, 0f, 0f, 0.5f);
-            rollCd.transform.SetSiblingIndex(0); // 冷却遮罩放在文字下面，冷却中“翻滚 ROLL”仍清晰可读
+                new Vector2(236f, 340f), new Vector2(118f, 84f), GothicUiTheme.CardBg, GothicUiTheme.SanityCyan, out _);
+            var coverOverlay = GothicUiTheme.CreatePanel("CoverStateOverlay", coverBtn.transform,
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0f));
+            coverOverlay.raycastTarget = false;
+            coverOverlay.transform.SetSiblingIndex(0); // 状态高亮覆盖放在文字下面，蹲伏时亮起不遮挡“COVER”
 
             var stickOuter = GothicUiTheme.CreatePanel("UI05_VirtualJoystick", canvasGo.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
@@ -473,38 +470,34 @@ namespace SOA.EditorTools
             SetRef(joyWidget, "outerRing", stickOuter.rectTransform);
             SetRef(joyWidget, "knob", stickKnob.rectTransform);
 
-            // 6. UI-06 / UI-07 右下角：普攻按钮 + 共生融合/超载充能大招键 + 2 个随行伙伴自动招式监视槽（不可点击）
+            // 6. UI-06 / UI-07 右下角：普攻按钮 + Burst 连携大招键（I/II/III → Full Burst）+ 2 个随行伙伴自动招式监视槽（不可点击）
             var fireBtn = GothicUiTheme.CreateButton("Btn_BasicAttack", canvasGo.transform, "射击\nFIRE", 24,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(-46f, 326f), new Vector2(138f, 108f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim, out _);
 
-            var fusionBase = GothicUiTheme.CreatePanel("UI07_FusionButton", canvasGo.transform,
+            var burstBase = GothicUiTheme.CreatePanel("UI07_BurstButton", canvasGo.transform,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(-42f, 64f), new Vector2(226f, 226f), GothicUiTheme.ObsidianBg, GothicUiTheme.FusionAmber);
-            var fusionFill = GothicUiTheme.CreatePanel("FusionChargeFill", fusionBase.transform,
+            var burstFill = GothicUiTheme.CreatePanel("BurstGaugeFill", burstBase.transform,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(-16f, -16f), GothicUiTheme.FusionAmber);
-            ProceduralSpriteBinding.Bind(fusionBase, ProceduralSpriteKind.Circle, 512);
-            ProceduralSpriteBinding.Bind(fusionFill, ProceduralSpriteKind.Circle, 512);
-            fusionFill.type = Image.Type.Filled;
-            fusionFill.fillMethod = Image.FillMethod.Radial360;
-            fusionFill.raycastTarget = false;
-            var fusionRing = GothicUiTheme.CreatePanel("FusionRing", fusionBase.transform,
+            ProceduralSpriteBinding.Bind(burstBase, ProceduralSpriteKind.Circle, 512);
+            ProceduralSpriteBinding.Bind(burstFill, ProceduralSpriteKind.Circle, 512);
+            burstFill.type = Image.Type.Filled;
+            burstFill.fillMethod = Image.FillMethod.Radial360;
+            burstFill.raycastTarget = false;
+            var burstRing = GothicUiTheme.CreatePanel("BurstRing", burstBase.transform,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.GoldTrim);
-            ProceduralSpriteBinding.Bind(fusionRing, ProceduralSpriteKind.Ring, 512, thickness: 0.14f);
-            fusionRing.raycastTarget = false;
-            var fusionBtn = fusionBase.gameObject.AddComponent<Button>();
-            fusionBtn.targetGraphic = fusionBase;
-            var fusionColors = fusionBtn.colors;
-            fusionColors.highlightedColor = new Color(1.12f, 1.08f, 1.0f, 1f);
-            fusionColors.pressedColor = new Color(0.82f, 0.78f, 0.74f, 1f);
-            fusionColors.fadeDuration = 0.08f;
-            fusionBtn.colors = fusionColors;
-            fusionBase.gameObject.AddComponent<UiButtonPress>(); // 融合键也走统一按压反馈
-            var fusionLbl = GothicUiTheme.CreateText("FusionStateLabel", fusionBase.transform, "充能\n0%", 26, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
-
-            var disengageBtn = GothicUiTheme.CreateButton("Btn_DisengageFusion", canvasGo.transform, "解除融合", 20,
-                new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-206f, 342f), new Vector2(132f, 64f), GothicUiTheme.ErrorCrimson, GothicUiTheme.BoneText, out _);
+            ProceduralSpriteBinding.Bind(burstRing, ProceduralSpriteKind.Ring, 512, thickness: 0.14f);
+            burstRing.raycastTarget = false;
+            var burstBtn = burstBase.gameObject.AddComponent<Button>();
+            burstBtn.targetGraphic = burstBase;
+            var burstColors = burstBtn.colors;
+            burstColors.highlightedColor = new Color(1.12f, 1.08f, 1.0f, 1f);
+            burstColors.pressedColor = new Color(0.82f, 0.78f, 0.74f, 1f);
+            burstColors.fadeDuration = 0.08f;
+            burstBtn.colors = burstColors;
+            burstBase.gameObject.AddComponent<UiButtonPress>(); // Burst 键走统一按压反馈
+            var burstLbl = GothicUiTheme.CreateText("BurstStageLabel", burstBase.transform, "充能\n0%", 26, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
             // 2 个随行伙伴自动招式监视槽（EQUIPPED AUTO-SKILLS，纯展示不可点击）
             var autoMonitorRoot = GothicUiTheme.CreateRect("UI06_EquippedAutoSkillsMonitor", canvasGo.transform,
@@ -608,15 +601,14 @@ namespace SOA.EditorTools
 
             hso.FindProperty("whistleBtn").objectReferenceValue = whistleBtn;
             hso.FindProperty("whistleBtnLabel").objectReferenceValue = whistleLbl;
-            hso.FindProperty("rollBtn").objectReferenceValue = rollBtn;
-            hso.FindProperty("rollCooldownOverlay").objectReferenceValue = rollCd;
+            hso.FindProperty("coverBtn").objectReferenceValue = coverBtn;
+            hso.FindProperty("coverStateOverlay").objectReferenceValue = coverOverlay;
 
             hso.FindProperty("basicAttackBtn").objectReferenceValue = fireBtn;
-            hso.FindProperty("fusionBtn").objectReferenceValue = fusionBtn;
-            hso.FindProperty("fusionChargeFill").objectReferenceValue = fusionFill;
-            hso.FindProperty("fusionRingBorder").objectReferenceValue = fusionRing;
-            hso.FindProperty("fusionStateLabel").objectReferenceValue = fusionLbl;
-            hso.FindProperty("disengageBtn").objectReferenceValue = disengageBtn;
+            hso.FindProperty("burstBtn").objectReferenceValue = burstBtn;
+            hso.FindProperty("burstGaugeFill").objectReferenceValue = burstFill;
+            hso.FindProperty("burstRingBorder").objectReferenceValue = burstRing;
+            hso.FindProperty("burstStageLabel").objectReferenceValue = burstLbl;
 
             var slotsProp = hso.FindProperty("companionAutoSkillSlots");
             slotsProp.arraySize = monitorSlots.Length;

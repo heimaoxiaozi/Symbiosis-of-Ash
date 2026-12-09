@@ -48,11 +48,15 @@ namespace SOA.Runtime
         [SerializeField] float swipeMinSpeed = 1.2f;
         [SerializeField] float swipeMaxTime = 0.35f;
 
-        public event Action<Vector2> Tapped;          // 屏幕坐标
+        public event Action<Vector2> Tapped;          // 屏幕坐标：点射向纵深敌怪 / 点弱点
         public event Action<Vector2> Swiped;          // 归一化方向（屏幕空间）
-        public event Action RollRequested;            // 翻滚 / 闪避请求
+        public event Action RollRequested;            // 保留给虚拟摇杆中心点按（当前无订阅）
+        public event Action CoverToggleRequested;     // 一键全队蹲伏 / 起身（Aiming ↔ Cover）
+        public event Action BurstRequested;           // 触发下一段 Burst（I→II→III→Full）
 
         public Vector2 Move { get; private set; }     // -1..1，屏幕空间 x=右 y=上
+        /// <summary>准星拖拽偏移（-1..1），驱动安全扇形内朝向偏转。等同拖拽/摇杆量。</summary>
+        public Vector2 Aim => Move;
         public bool IsDragging { get; private set; }  // 摇杆区手指正在驱动移动
         public Vector2 JoystickOrigin { get; private set; }
         public bool InputBlocked { get; set; }
@@ -107,8 +111,10 @@ namespace SOA.Runtime
             // 编辑器 / PC 键盘辅助（WASD 移动 + 空格 / Shift 翻滚）
             Vector2 kb = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             if (kb.sqrMagnitude > 1f) kb.Normalize();
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftShift))
-                RollRequested?.Invoke();
+            // 键盘辅助：C = 一键蹲伏/起身；Space / B = 触发下一段 Burst。
+            if (Input.GetKeyDown(KeyCode.C)) CoverToggleRequested?.Invoke();
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.B))
+                BurstRequested?.Invoke();
 
             if (Input.touchCount > 0)
             {
@@ -200,7 +206,14 @@ namespace SOA.Runtime
             if (!p.joystick && dt <= swipeMaxTime && dist >= swipeMinDistance * h
                 && dist / Mathf.Max(dt, 0.0001f) >= swipeMinSpeed * h)
             {
-                Swiped?.Invoke(delta / dist);
+                var ndir = delta / dist;
+                Swiped?.Invoke(ndir);
+                // 手势区竖向快划：下划 = 一键蹲伏切 Cover；上划 = 触发 Burst。
+                if (Mathf.Abs(ndir.y) >= Mathf.Abs(ndir.x))
+                {
+                    if (ndir.y < 0f) CoverToggleRequested?.Invoke();
+                    else BurstRequested?.Invoke();
+                }
             }
         }
 
