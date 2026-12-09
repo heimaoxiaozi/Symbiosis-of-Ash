@@ -65,6 +65,90 @@ namespace SOA.Runtime
         }
 
         /// <summary>
+        /// 九宫格蚀日金属描边框：深炭黑半透明内底 + 斜面金属描边（上/左高光、下/右压暗、最外一圈暗线）。
+        /// 配合 <see cref="UnityEngine.UI.Image.Type.Sliced"/> 使用，任意尺寸拉伸都保持描边锐利。
+        /// </summary>
+        public static Sprite GetEtchedFrameSprite(int size = 28, int border = 7)
+        {
+            string key = $"etchframe_{size}_{border}";
+            if (_spriteCache.TryGetValue(key, out var cached) && cached != null) return cached;
+
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "ProcFrame_" + key,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var fill = new Color(0.055f, 0.05f, 0.065f, 0.82f);   // 深炭黑半透明
+            var hi = new Color(0.70f, 0.66f, 0.52f, 1f);          // 暗金高光
+            var sh = new Color(0.14f, 0.12f, 0.12f, 1f);          // 斜面压暗
+            var rim = new Color(0.02f, 0.02f, 0.03f, 1f);         // 最外描边
+            var cols = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    int dl = x, dr = size - 1 - x, db = y, dt = size - 1 - y;
+                    int d = Mathf.Min(Mathf.Min(dl, dr), Mathf.Min(db, dt));
+                    Color col;
+                    if (d == 0) col = rim;
+                    else if (d < border)
+                    {
+                        bool nearTopLeft = Mathf.Min(dl, dt) <= Mathf.Min(dr, db); // 近上/左 → 高光
+                        col = Color.Lerp(nearTopLeft ? hi : sh, fill, (d - 1) / (float)Mathf.Max(1, border - 1) * 0.6f);
+                    }
+                    else col = fill;
+                    cols[y * size + x] = col;
+                }
+            tex.SetPixels(cols);
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+            sp.name = "Sprite_" + key;
+            _spriteCache[key] = sp;
+            return sp;
+        }
+
+        /// <summary>竖向渐变条填充：顶部亮、底部压暗，叠加 Image.color 后得到带高光的质感血条/状态条。</summary>
+        public static Sprite GetBarFillSprite()
+        {
+            return GetOrCreate("barfill", 4, 32, (x, y, w, h) =>
+            {
+                float ny = (y + 0.5f) / h;                    // 0 底 .. 1 顶
+                float v = Mathf.Lerp(0.70f, 1f, ny);
+                return new Color(v, v, v, 1f);
+            });
+        }
+
+        /// <summary>摇杆刻度盘：外环 + 每 45° 一道刻度 + 内侧淡环，中心透明。</summary>
+        public static Sprite GetJoystickDialSprite(int size = 128)
+        {
+            return GetOrCreate("joydial_" + size, size, size, (x, y, w, h) =>
+            {
+                float cx = w * 0.5f, cy = h * 0.5f, outer = w * 0.48f;
+                float dx = x + 0.5f - cx, dy = y + 0.5f - cy, r = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = 0f;
+                if (r <= outer && r >= outer * 0.80f) a = 0.9f;
+                else if (r < outer * 0.80f && r >= outer * 0.68f) a = 0.22f;
+                float ang = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+                float snap = Mathf.Abs(Mathf.DeltaAngle(ang, Mathf.Round(ang / 45f) * 45f));
+                if (snap < 4f && r >= outer * 0.60f && r <= outer) a = Mathf.Max(a, 0.95f);
+                return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
+            });
+        }
+
+        /// <summary>柔边径向光晕（就绪/脉动微光）。</summary>
+        public static Sprite GetSoftGlowSprite(int size = 96)
+        {
+            return GetOrCreate("softglow_" + size, size, size, (x, y, w, h) =>
+            {
+                float nx = (x + 0.5f) / w * 2f - 1f, ny = (y + 0.5f) / h * 2f - 1f;
+                float d = Mathf.Sqrt(nx * nx + ny * ny);
+                float a = Mathf.Clamp01(1f - d);
+                return new Color(1f, 1f, 1f, a * a);
+            });
+        }
+
+        /// <summary>
         /// 生成 2.5D 纸片人剪影贴图（带基础暗黑哥特轮廓与高亮边）以及配套切线空间法线贴图，
         /// 使其在 URP 3D 场景中能对冷月光与暖篝火产生明暗过渡与阴影。
         /// </summary>

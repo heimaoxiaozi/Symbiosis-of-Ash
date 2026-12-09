@@ -9,16 +9,18 @@ namespace SOA.Runtime
     /// </summary>
     public static class GothicUiTheme
     {
-        public static readonly Color ObsidianBg = new Color(0.07f, 0.055f, 0.065f, 0.92f);
-        public static readonly Color PanelBg = new Color(0.11f, 0.09f, 0.10f, 0.94f);
+        // 底板：更深的炭黑玻璃感，次要面板略增透明让层级拉开
+        public static readonly Color ObsidianBg = new Color(0.05f, 0.045f, 0.055f, 0.93f);
+        public static readonly Color PanelBg = new Color(0.09f, 0.075f, 0.085f, 0.90f);
         public static readonly Color CardBg = new Color(0.16f, 0.13f, 0.13f, 0.95f);
         public static readonly Color ParchmentCard = new Color(0.22f, 0.18f, 0.15f, 0.95f);
-        public static readonly Color IronBorder = new Color(0.36f, 0.30f, 0.27f, 1f);
-        public static readonly Color GoldTrim = new Color(0.78f, 0.64f, 0.34f, 1f);
+        public static readonly Color IronBorder = new Color(0.40f, 0.37f, 0.33f, 1f);
+        public static readonly Color GoldTrim = new Color(0.80f, 0.66f, 0.36f, 1f);
         public static readonly Color BoneText = new Color(0.91f, 0.86f, 0.77f, 1f);
-        public static readonly Color MutedText = new Color(0.66f, 0.60f, 0.54f, 1f);
+        public static readonly Color MutedText = new Color(0.60f, 0.55f, 0.50f, 1f);
 
         public static readonly Color HpCrimson = new Color(0.76f, 0.14f, 0.16f, 1f);
+        public static readonly Color HpBuffer = new Color(0.95f, 0.55f, 0.18f, 0.90f);   // 受击延迟缓冲条（赤橙）
         public static readonly Color SanityCyan = new Color(0.20f, 0.72f, 0.75f, 1f);
         public static readonly Color CorrosionPurple = new Color(0.48f, 0.12f, 0.56f, 0.92f);
         public static readonly Color FusionAmber = new Color(0.92f, 0.45f, 0.12f, 1f);
@@ -27,7 +29,32 @@ namespace SOA.Runtime
         public static readonly Color WarningAmber = new Color(0.92f, 0.68f, 0.18f, 1f);
         public static readonly Color ErrorCrimson = new Color(0.88f, 0.20f, 0.22f, 1f);
 
+        // 金属描边：冷钢常态 + 就绪时的暖金高亮
+        public static readonly Color MetalEdge = new Color(0.56f, 0.58f, 0.62f, 1f);
+        public static readonly Color MetalEdgeHot = new Color(0.96f, 0.82f, 0.46f, 1f);
+        // 伤害飘字分级：弱点/暴击暖金，高伤赤橙，普通骨白
+        public static readonly Color DamageWeak = new Color(1f, 0.84f, 0.40f, 1f);
+        public static readonly Color DamageHeavy = new Color(1f, 0.52f, 0.20f, 1f);
+        public static readonly Color DamageNormal = new Color(0.95f, 0.88f, 0.72f, 1f);
+        public static readonly Color DamageOnPlayer = new Color(0.95f, 0.26f, 0.22f, 1f);
+
         static Font _cachedFont;
+
+        /// <summary>给已有 Image 套上程序化九宫格金属描边框（深炭黑半透明内底），保留其布局与 Filled 等类型由调用方控制。</summary>
+        public static void ApplyEtchedFrame(Image img, int size = 28, int border = 7)
+        {
+            if (img == null) return;
+            img.sprite = RuntimeSpriteFactory.GetEtchedFrameSprite(size, border);
+            img.type = Image.Type.Sliced;
+            img.color = Color.white; // 描边框已自带配色，避免再被染色
+        }
+
+        /// <summary>给填充条（Image.Type.Filled）叠加竖向渐变纹理，叠乘当前颜色得到顶部高光质感。不改变其 fillAmount / 类型。</summary>
+        public static void ApplyBarFill(Image img)
+        {
+            if (img == null) return;
+            img.sprite = RuntimeSpriteFactory.GetBarFillSprite();
+        }
 
         public static Font GetDefaultFont()
         {

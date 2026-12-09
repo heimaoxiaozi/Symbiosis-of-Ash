@@ -39,6 +39,7 @@ namespace SOA.Runtime
         [Header("UI-01 主角状态")]
         [SerializeField] Image ashPortraitImage;
         [SerializeField] Image hpFill;
+        [SerializeField] Image hpBufferFill; // 受击后的延迟缓冲残影条（位于血条下层）
         [SerializeField] Text hpText;
         [SerializeField] Image sanityFill;
         [SerializeField] RectTransform sanityPenaltyOverlay;
@@ -96,6 +97,7 @@ namespace SOA.Runtime
 
         GameSession _session;
         EnemyActor _lockedWeakPointEnemy;
+        float _hpBuffer = 1f;
         float _toastTimer;
         float _weakPointPulseTimer;
         AudioSource _alertAudio;
@@ -334,6 +336,13 @@ namespace SOA.Runtime
             var p = _session.Player;
             float hpRatio = Mathf.Clamp01(p.HpRatio);
             if (hpFill != null) hpFill.fillAmount = hpRatio;
+            // 受击延迟缓冲条：回血立即跟上，掉血后缓慢回落，露出一截赤橙残影强调“刚刚掉了多少血”
+            if (hpBufferFill != null)
+            {
+                if (hpRatio >= _hpBuffer) _hpBuffer = hpRatio;
+                else _hpBuffer = Mathf.MoveTowards(_hpBuffer, hpRatio, Time.deltaTime * 0.55f);
+                hpBufferFill.fillAmount = _hpBuffer;
+            }
             if (hpText != null) hpText.text = $"HP: {Mathf.RoundToInt(hpRatio * 100f)}% / {Mathf.RoundToInt(p.maxHp)}";
 
             float baseMax = Mathf.Max(1f, p.baseSanityMax);
@@ -419,9 +428,21 @@ namespace SOA.Runtime
             if (fusionChargeFill != null)
             {
                 fusionChargeFill.fillAmount = ratio;
-                fusionChargeFill.color = f.State == FusionState.Overload ? GothicUiTheme.OverloadViolet : GothicUiTheme.FusionAmber;
+                fusionChargeFill.color =
+                    f.State == FusionState.Overload ? GothicUiTheme.OverloadViolet :
+                    f.State == FusionState.Cooldown ? new Color(0.34f, 0.30f, 0.30f, 0.85f) : // 冷却压暗
+                    GothicUiTheme.FusionAmber;
             }
-            if (fusionRingBorder != null) fusionRingBorder.color = ringColor;
+            if (fusionRingBorder != null)
+            {
+                // 就绪时边框暖金微光脉动，明确区分“可释放”与“充能/冷却”
+                if (f.State == FusionState.Charging && f.GaugeFull)
+                {
+                    float g = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f);
+                    fusionRingBorder.color = Color.Lerp(GothicUiTheme.FusionAmber, GothicUiTheme.MetalEdgeHot, g);
+                }
+                else fusionRingBorder.color = ringColor;
+            }
             if (fusionStateLabel != null) fusionStateLabel.text = label;
             if (disengageBtn != null)
                 disengageBtn.gameObject.SetActive(f.State == FusionState.Armor || f.State == FusionState.Overload);
@@ -479,11 +500,23 @@ namespace SOA.Runtime
                 }
 
                 if (slot.cooldownFill != null)
+                {
                     slot.cooldownFill.fillAmount = cd > 0f ? Mathf.Clamp01(cd / maxCd) : 0f;
+                    // 冷却遮罩：深炭黑压暗；就绪时隐去
+                    slot.cooldownFill.color = new Color(0.03f, 0.03f, 0.05f, 0.70f);
+                }
 
                 if (slot.borderGlow != null)
-                    slot.borderGlow.color = casting ? GothicUiTheme.FusionAmber
-                        : (cd <= 0.05f ? GothicUiTheme.GoldTrim : GothicUiTheme.IronBorder);
+                {
+                    if (casting) slot.borderGlow.color = GothicUiTheme.FusionAmber;
+                    else if (cd <= 0.05f)
+                    {
+                        // 就绪微光：暖金边框脉动
+                        float g = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f);
+                        slot.borderGlow.color = Color.Lerp(GothicUiTheme.GoldTrim, GothicUiTheme.MetalEdgeHot, g);
+                    }
+                    else slot.borderGlow.color = GothicUiTheme.IronBorder;
+                }
             }
         }
 
