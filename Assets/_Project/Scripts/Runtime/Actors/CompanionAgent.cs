@@ -1,3 +1,5 @@
+using SOA.Core;
+using SOA.Core.Combat;
 using SOA.Core.Combat.UtilityAI;
 using SOA.Core.Data;
 using SOA.Core.Roster;
@@ -6,10 +8,12 @@ using UnityEngine;
 namespace SOA.Runtime
 {
     /// <summary>
-    /// 伙伴的场景代理：感知层（填 CombatContext）+ 执行层（移动、出招、动画触发）。
-    /// 决策完全交给 Core 的 UtilityBrain。
+    /// 伙伴的场景代理：感知层（填 CombatContext）+ 执行层（单武器自动攻击、自动招式、动画触发）。
+    /// 决策完全交给 Core 的 UtilityBrain（阶段B 降级为辅助）。
     ///
-    /// 出招流程：Decide → 记住 pendingSkill → 走到招式射程内 → Execute（伤害/效果）→ CommitSkill（冷却/熟练度/连携/弱点）。
+    /// 阶段B（Aim Only / 站桩）：伙伴在主角两侧后方的掩体站位不走位追敌；
+    /// 单武器按 companions.json 的 weapon.attackInterval 向纵深最近的敌人自动攻击（泣环 = 紫电环刃，铁证 = 熔渣战锤重击）；
+    /// 自动招式 Decide → Execute（向前纵深释放，不再走到射程内）→ CommitSkill。Cover 态全员蹲伏，不攻击也不放招。
     /// </summary>
     public class CompanionAgent : MonoBehaviour
     {
@@ -34,6 +38,8 @@ namespace SOA.Runtime
         string _pendingSkill;
         EnemyActor _pendingTarget;
         float _moveSpeed = 5f;
+        float _weaponTimer;
+        WeaponDef _weapon;   // 单武器聚焦（不换枪），绑定随行槽时从配置读取
 
         public CompanionInstance Data => _data;
         public UtilityBrain Brain => _brain;
@@ -60,17 +66,17 @@ namespace SOA.Runtime
         {
             var s = GameBootstrap.Session;
             if (s == null || _owner == null) return;
+            _burstSkill.Bind(s, OnBurstStage);
             bool bound = Bind(s);
             SetVisible(bound); // 随行槽为空时隐藏（不禁用物体，否则之后无法重新绑定）
             if (!bound) return;
-            if (!_data.CanFight) { FollowOwner(); return; }
+            FollowOwner(); // 只负责就位到掩体站位（主角站桩，伙伴到位后即静止）
+            // 全队共用同一 Aiming/Cover 与准星：蹲伏一起下沉缩入掩体线，探身一起随准星偏转
+            (View as ICombatPoseView)?.SetCombatPose(s.Stance.InCover, _owner.AimNormalized.x, _owner.AimNormalized.y);
+            if (!_data.CanFight) return;
+            if (s.Stance.InCover) return; // 全队蹲伏：不攻击、不放招
 
-            // 融合中：本伙伴化作战甲，隐藏本体
-            if (s.Fusion.Partner == _data && (s.Fusion.State == Core.Combat.FusionState.Armor || s.Fusion.State == Core.Combat.FusionState.Overload))
-            {
-                transform.position = _owner.transform.position;
-                return;
-            }
+            UpdateWeapon(s);
 
             _decisionTimer -= Time.deltaTime;
             if (_pendingSkill == null && _decisionTimer <= 0f)
@@ -80,7 +86,62 @@ namespace SOA.Runtime
             }
 
             if (_pendingSkill != null) Pursue(s);
-            else FollowOwner();
+        }
+
+        // ---------------- 单武器自动攻击 ----------------
+
+        void UpdateWeapon(Core.GameSession s)
+        {
+            if (_weapon == null) return;
+            _weaponTimer -= Time.deltaTime;
+            if (_weaponTimer > 0f) return;
+            var presenter = Presenter;
+            if (presenter.Busy) return;                 // 环刃还在空中 / 战锤还没落地：等它
+            var target = _owner.NearestEnemy(s.CombatTuning.fire.autoAimRadius);
+            if (target == null) return;
+
+            float dmg = WeaponRules.BaseShotDamage(s.CombatTuning.fire, _weapon);
+            // 泣环：空手挥掷 → 独立环刃弧线飞出、命中、回旋收回；铁证：蓄力挥砸 → 贴地熔岩冲击波推进到目标后命中。
+            // 伤害在“真正命中”时经 DealDamage 结算（统一 Full Burst 增伤与 Burst 充能）。
+            bool fired = presenter.Attack(target, s.Burst.IsFullBurst, false,
+                hit => { if (hit != null && _owner != null) _owner.DealDamage(hit, dmg); });
+            if (fired) _weaponTimer = _weapon.attackInterval * s.Burst.AttackIntervalScale; // Full Burst 攻速提升
+        }
+
+        readonly BurstStageListener _burstSkill = new BurstStageListener();
+
+        /// <summary>场上启用中的伙伴（CoverLineFitter 等表现层用，免去 FindObjectsByType 全场扫描）。</summary>
+        public static readonly System.Collections.Generic.List<CompanionAgent> Active = new System.Collections.Generic.List<CompanionAgent>();
+
+        void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+
+        void OnDisable() { Active.Remove(this); _burstSkill.Unbind(); }
+
+        /// <summary>伙伴担当的 Burst 段（铁证 I 破盾重击 / 泣环 II 紫电环刃群控爆裂）：数值走 Core BurstSkillRules。</summary>
+        void OnBurstStage(BurstStageAdvanced evt)
+        {
+            var s = GameBootstrap.Session;
+            if (s == null || _owner == null || _data == null || _weapon == null || !_data.CanFight || s.Stance.InCover) return;
+            if (s.BurstStageOf(_data.defId) != evt.to) return;
+            var target = _owner.NearestEnemy(s.CombatTuning.fire.autoAimRadius);
+            if (target == null) return;
+            var plan = BurstSkillRules.Plan(evt.to, s.CombatTuning.burst, WeaponRules.BaseShotDamage(s.CombatTuning.fire, _weapon));
+            Presenter.BurstStrike(plan, target, e => { if (_owner != null) _owner.ApplyBurstHit(e, plan); });
+        }
+
+        WeaponPresenter _presenter;
+        WeaponPresenter Presenter
+        {
+            get
+            {
+                if (_presenter == null)
+                {
+                    _presenter = GetComponent<WeaponPresenter>();
+                    if (_presenter == null) _presenter = gameObject.AddComponent<WeaponPresenter>(); // 兜底
+                }
+                if (_presenter.Weapon != _weapon) _presenter.Bind(_weapon);
+                return _presenter;
+            }
         }
 
         bool Bind(Core.GameSession s)
@@ -92,6 +153,8 @@ namespace SOA.Runtime
                 _data = active[activeSlotIndex];
                 _brain = s.BrainFor(_data);
                 _moveSpeed = s.Db.Companion(_data.defId).moveSpeed;
+                _weapon = s.Db.Companion(_data.defId).weapon;
+                _weaponTimer = _weapon != null ? _weapon.attackInterval * 0.5f : 0f; // 错开主角首发
                 _pendingSkill = null;
                 var view = View;
                 if (view != null)
@@ -155,14 +218,10 @@ namespace SOA.Runtime
 
             if (!selfCast)
             {
+                // 站桩：不再走到射程内，直接向前纵深对目标释放。
                 var to = _pendingTarget.transform.position - transform.position;
                 to.y = 0f;
-                if (to.magnitude > def.range)
-                {
-                    MoveTowards(_pendingTarget.transform.position);
-                    return;
-                }
-                transform.forward = to.normalized;
+                if (to.sqrMagnitude > 0.0001f) transform.forward = to.normalized;
             }
             Execute(s, def);
         }
@@ -193,7 +252,7 @@ namespace SOA.Runtime
 
             if (animator != null) animator.SetTrigger(def.id);
             s.ExecuteCompanionSkill(_data, def.id, _pendingTarget != null ? _pendingTarget.Id : -1);
-            s.Fusion.AddGauge(4f);
+            s.Burst.AddGauge(s.CombatTuning.fire.burstGainOnCompanionSkill); // 伙伴施放技能为全队 Burst 槽充能（combat.fire）
             _pendingSkill = null;
             _pendingTarget = null;
         }

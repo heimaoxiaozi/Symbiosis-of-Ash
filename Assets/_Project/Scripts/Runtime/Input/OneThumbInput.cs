@@ -6,20 +6,18 @@ using UnityEngine.EventSystems;
 namespace SOA.Runtime
 {
     /// <summary>
-    /// 单手（单指）输入解析，按屏幕分区，不再用“按住时长”区分移动和划屏：
+    /// 单手（单指）输入解析（阶段B：Aim Only，战斗中不再自由走位）：
     ///
     ///   ┌────────────────────┐
     ///   │   手势区（上方）     │  点击 → 射击 / 点弱点准星
-    ///   │                    │  快速划屏（按速度判断）→ 上划集火 / 下划护主；融合态下任意方向 = 劈砍
-    ///   │                    │  本区不产生移动
+    ///   │                    │  快速竖划：下划 = 一键全队蹲伏 / 起身；上划 = 交给下一段担当者触发 Burst
     ///   ├────────────────────┤  ← joystickZoneRatio（安全区高度的比例，默认 40%）
-    ///   │   摇杆区（下方）     │  按下即出现浮动摇杆，超过死区立刻移动（零判定延迟）
-    ///   │                    │  短按不移动、抬起时仍算一次点击（方便单手顺手点射）
+    ///   │   准星区（下方）     │  按下即出现浮动准星摇杆，拖拽量 = 准星偏移（-1..1），
+    ///   │                    │  由 Core 的 AimDeflection 换算到安全扇形（±35° / ±20°）并平滑偏转角色；不产生位移
     ///   └────────────────────┘
     ///
     /// 一根手指按下时落在哪个区，整个按住过程都归那个区，不会中途换区。
-    /// 同时支持两根手指：一根在摇杆区移动，另一根在手势区点射 / 划屏。
-    /// 另外：左下 uGUI 虚拟摇杆（VirtualJoystickWidget → SetVirtualMove）、WASD、空格翻滚照常可用；
+    /// 另外：左下 uGUI 虚拟摇杆（VirtualJoystickWidget → SetVirtualAim）、WASD（调准星）、C（蹲伏）、Space/B（Burst）照常可用；
     /// 落在 uGUI 或 DebugHud 按钮上的触点一律忽略。
     /// MVP 仍使用旧版 Input API（Project Settings → Active Input Handling 需为 Input Manager 或 Both）。
     /// </summary>
@@ -31,7 +29,7 @@ namespace SOA.Runtime
         [SerializeField] float joystickZoneRatio = 0.4f;
 
         [Header("摇杆（相对屏幕高度）")]
-        [Tooltip("超过此位移立刻开始移动")]
+        [Tooltip("超过此位移立刻开始拖动准星")]
         [SerializeField] float dragDeadZone = 0.012f;
         [Tooltip("摇杆满幅半径")]
         [SerializeField] float joystickRadius = 0.08f;
@@ -48,12 +46,14 @@ namespace SOA.Runtime
         [SerializeField] float swipeMinSpeed = 1.2f;
         [SerializeField] float swipeMaxTime = 0.35f;
 
-        public event Action<Vector2> Tapped;          // 屏幕坐标
+        public event Action<Vector2> Tapped;          // 屏幕坐标：点射向纵深敌怪 / 点弱点
         public event Action<Vector2> Swiped;          // 归一化方向（屏幕空间）
-        public event Action RollRequested;            // 翻滚 / 闪避请求
+        public event Action CoverToggleRequested;     // 一键全队蹲伏 / 起身（Aiming ↔ Cover）
+        public event Action BurstRequested;           // 触发下一段 Burst（I→II→III→Full）
 
-        public Vector2 Move { get; private set; }     // -1..1，屏幕空间 x=右 y=上
-        public bool IsDragging { get; private set; }  // 摇杆区手指正在驱动移动
+        /// <summary>准星拖拽偏移（-1..1，屏幕空间 x=右 y=上），只驱动安全扇形内的准星偏转，不产生角色位移。</summary>
+        public Vector2 Aim { get; private set; }
+        public bool IsDragging { get; private set; }  // 准星区手指正在拖拽
         public Vector2 JoystickOrigin { get; private set; }
         public bool InputBlocked { get; set; }
 
@@ -79,18 +79,13 @@ namespace SOA.Runtime
         const int MouseId = -1;
         readonly Dictionary<int, Pointer> _pointers = new Dictionary<int, Pointer>();
         readonly List<int> _ended = new List<int>();
-        Vector2 _dragMove;
-        Vector2 _virtualStickMove;
+        Vector2 _dragAim;
+        Vector2 _virtualStickAim;
 
-        public void SetVirtualMove(Vector2 stick)
+        /// <summary>左下 uGUI 虚拟摇杆写入的准星偏移。</summary>
+        public void SetVirtualAim(Vector2 stick)
         {
-            _virtualStickMove = Vector2.ClampMagnitude(stick, 1f);
-        }
-
-        public void RequestRoll()
-        {
-            if (InputBlocked) return;
-            RollRequested?.Invoke();
+            _virtualStickAim = Vector2.ClampMagnitude(stick, 1f);
         }
 
         void Update()
@@ -99,16 +94,18 @@ namespace SOA.Runtime
             {
                 _pointers.Clear();
                 IsDragging = false;
-                _dragMove = Vector2.zero;
-                Move = Vector2.zero;
+                _dragAim = Vector2.zero;
+                Aim = Vector2.zero;
                 return;
             }
 
-            // 编辑器 / PC 键盘辅助（WASD 移动 + 空格 / Shift 翻滚）
+            // 编辑器 / PC 键盘辅助（WASD 调准星）
             Vector2 kb = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             if (kb.sqrMagnitude > 1f) kb.Normalize();
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftShift))
-                RollRequested?.Invoke();
+            // 键盘辅助：C = 一键蹲伏/起身；Space / B = 触发下一段 Burst。
+            if (Input.GetKeyDown(KeyCode.C)) CoverToggleRequested?.Invoke();
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.B))
+                BurstRequested?.Invoke();
 
             if (Input.touchCount > 0)
             {
@@ -127,8 +124,8 @@ namespace SOA.Runtime
                     Handle(MouseId, Input.mousePosition, began, ended);
             }
 
-            // 计算当前移动量：取第一根正在移动的摇杆手指
-            _dragMove = Vector2.zero;
+            // 计算当前准星偏移：取第一根正在拖拽的准星区手指
+            _dragAim = Vector2.zero;
             IsDragging = false;
             foreach (var kv in _pointers)
             {
@@ -136,17 +133,17 @@ namespace SOA.Runtime
                 if (!p.joystick || !p.moving) continue;
                 IsDragging = true;
                 JoystickOrigin = p.origin;
-                _dragMove = _lastStick.TryGetValue(kv.Key, out var v) ? v : Vector2.zero;
+                _dragAim = _lastStick.TryGetValue(kv.Key, out var v) ? v : Vector2.zero;
                 break;
             }
 
             foreach (var id in _ended) { _pointers.Remove(id); _lastStick.Remove(id); }
             _ended.Clear();
 
-            // 合并：uGUI 虚拟摇杆 > 分区浮动摇杆 > 键盘
-            if (_virtualStickMove.sqrMagnitude > 0.001f) Move = _virtualStickMove;
-            else if (_dragMove.sqrMagnitude > 0.001f) Move = _dragMove;
-            else Move = kb;
+            // 合并：uGUI 虚拟摇杆 > 分区浮动准星 > 键盘
+            if (_virtualStickAim.sqrMagnitude > 0.001f) Aim = _virtualStickAim;
+            else if (_dragAim.sqrMagnitude > 0.001f) Aim = _dragAim;
+            else Aim = kb;
         }
 
         readonly Dictionary<int, Vector2> _lastStick = new Dictionary<int, Vector2>();
@@ -172,7 +169,7 @@ namespace SOA.Runtime
             if (p.joystick)
             {
                 var fromStart = pos - p.start;
-                if (!p.moving && fromStart.magnitude > dragDeadZone * h) p.moving = true; // 无时间判定，立即起步
+                if (!p.moving && fromStart.magnitude > dragDeadZone * h) p.moving = true; // 无时间判定，立即开始拖准星
                 if (p.moving)
                 {
                     var v = (pos - p.origin) / (joystickRadius * h);
@@ -200,7 +197,14 @@ namespace SOA.Runtime
             if (!p.joystick && dt <= swipeMaxTime && dist >= swipeMinDistance * h
                 && dist / Mathf.Max(dt, 0.0001f) >= swipeMinSpeed * h)
             {
-                Swiped?.Invoke(delta / dist);
+                var ndir = delta / dist;
+                Swiped?.Invoke(ndir);
+                // 手势区竖向快划：下划 = 一键蹲伏切 Cover；上划 = 交给下一段担当者触发 Burst。
+                if (Mathf.Abs(ndir.y) >= Mathf.Abs(ndir.x))
+                {
+                    if (ndir.y < 0f) CoverToggleRequested?.Invoke();
+                    else BurstRequested?.Invoke();
+                }
             }
         }
 

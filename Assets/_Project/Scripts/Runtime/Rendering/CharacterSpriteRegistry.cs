@@ -37,6 +37,22 @@ namespace SOA.Runtime
             public Part hand = new Part();
             public Part footL = new Part();
             public Part footR = new Part();
+            [Tooltip("可选：独立武器拆件（挂 WeaponPivot）。为空 = 武器画在本体里")]
+            public Texture2D weaponTexture;
+            [Tooltip("可选：飞行物拆件（如泣环的荆棘环刃）")]
+            public Texture2D projectileTexture;
+            [Tooltip("可选：Cover 掩体防御姿态整图（与本体同尺寸同对齐，如 qihuan_cover_hide）")]
+            public Texture2D coverTexture;
+            [Tooltip("可选：出手 / 空手姿态整图（与本体同尺寸同对齐，如 qihuan_throw_release）")]
+            public Texture2D attackTexture;
+            [Tooltip("可选：爆发过载姿态整图（Burst / Full Burst 期间，如 ash_burst_overload）")]
+            public Texture2D burstTexture;
+            [Tooltip("可选：命中爆裂特效贴图（如 vfx_purple_lightning_burst）")]
+            public Texture2D hitVfxTexture;
+            [Tooltip("HoldPoint（UV）：待机图里持握武器的中心，投掷物回旋落点；x < 0 = 用 MuzzlePoint")]
+            public Vector2 holdPoint = new Vector2(-1f, -1f);
+            [Tooltip("MuzzlePoint（UV）：枪口 / 挥击 / 抛掷起点")]
+            public Vector2 muzzle = new Vector2(-1f, -1f); // x < 0 = 未配置，取 hand 部位框远端
         }
 
         public static CharacterSpriteRegistry Current { get; set; }

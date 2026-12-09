@@ -38,9 +38,27 @@
     "maxRewardMul": 3.0
   },
   "combat": {
+    "fire": {
+      "shotDamage": 18.0,
+      "autoAimRadius": 18.0,
+      "burstGainOnDealt": 0.6,
+      "burstGainOnHit": 0.5,
+      "burstGainOnCompanionSkill": 4.0
+    },
+    "hero": {
+      "nameZh": "烬",
+      "weapon": {
+        "type": "AssaultRifle",
+        "nameZh": "战损突击步枪",
+        "attackInterval": 0.5,
+        "damageMul": 1.0,
+        "recoilTier": "BurstFire"
+      },
+      "burstStage": 3
+    },
     "cover": {
       "maxDurability": 300.0,
-      "regenPerSec": 0.0
+      "regenPerSec": 0.0, "occlusionTargetRatio": 0.36, "coverPeekRatio": 0.0
     },
     "aim": {
       "maxYawDeg": 35.0,
@@ -51,7 +69,15 @@
       "gaugeMax": 100.0,
       "stageWindowSeconds": 3.0,
       "fullBurstDuration": 10.0,
-      "fullBurstDamageMul": 1.5
+      "fullBurstDamageMul": 1.5,
+      "fullBurstAttackSpeedMul": 1.5,
+      "stageIDamageMul": 4.0,
+      "stageIExposeSeconds": 4.0,
+      "stageIIDamageMul": 2.5,
+      "stageIIRadius": 3.5,
+      "stageIIIShotDamageMul": 1.2,
+      "stageIIIShots": 8,
+      "stageIIIShotInterval": 0.06
     },
     "recoil": {
       "burstFire": {

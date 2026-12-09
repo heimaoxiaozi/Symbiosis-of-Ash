@@ -27,6 +27,63 @@ namespace SOA.Runtime
         void SetFacing(float dirX);
     }
 
+    /// <summary>
+    /// 可选的越肩战斗姿态接口（阶段B，NIKKE-like）：Actor 每帧推送 Aiming/Cover 与准星偏移，
+    /// 表现层据此做“蹲伏下沉缩入掩体线 + 压暗缩放”与“准星跟随的水平位移 / 微倾”。
+    /// 不放进 IActorView，以免旧实现（Billboard25D）被迫跟改；调用方 (view as ICombatPoseView)?.SetCombatPose(...)。
+    /// 将来有独立蹲伏立绘 / Spine 时，换实现即可，Actor 不用改。
+    /// </summary>
+    public interface ICombatPoseView
+    {
+        /// <param name="inCover">true = Cover（全队蹲伏），false = Aiming（探身）</param>
+        /// <param name="aimX">准星水平偏移 -1..1（= 当前 yaw / maxYaw，已由 Core 平滑）</param>
+        /// <param name="aimY">准星垂直偏移 -1..1（= 当前 pitch / maxPitch）</param>
+        void SetCombatPose(bool inCover, float aimX, float aimY);
+    }
+
+    /// <summary>
+    /// 可选的武器挂点接口（阶段B，角色本体与武器 / 飞行物解耦）：
+    ///   Root → BodySprite（本体）+ WeaponPivot（武器 / 发射轴心，随准星偏转、独立后坐）→ HandPivot → MuzzlePoint（枪口 / 挥击 / 抛掷起点）
+    /// WeaponPresenter / RecoilShaker / ChakramProjectile 只通过它取挂点，换成 Spine 时另写实现即可。
+    /// </summary>
+    public interface IWeaponMountView
+    {
+        Transform WeaponPivot { get; }
+        Transform MuzzlePoint { get; }
+        /// <summary>飞行物拆件贴图（如荆棘环刃），未配置时为 null，由调用方程序化回退。</summary>
+        Texture2D ProjectileTexture { get; }
+        /// <summary>立绘世界高度（米），用于按体型缩放特效 / 飞行物。</summary>
+        float WorldHeight { get; }
+        /// <summary>TriggerAttack 后到“挥击命中 / 出手”瞬间的延迟（蓄力 + 挥击，秒）。</summary>
+        float AttackImpactDelay { get; }
+        /// <summary>武器后坐位移（米，弹簧阻尼的当前值），沿枪管反向挫动 WeaponPivot 并略微上挑。</summary>
+        void SetWeaponRecoil(float kick);
+        /// <summary>命中爆裂特效贴图（如 vfx_purple_lightning_burst），未配置时为 null。</summary>
+        Texture2D HitVfxTexture { get; }
+        /// <summary>
+        /// 投掷类：武器已离手（飞行物在空中）。true → 本体切到空手出手姿态（attackSprite）；false → 恢复持械待机（sprite）。
+        /// Cover 姿态优先级更高；没有对应姿态图时只记录状态、不换图。
+        /// </summary>
+        void SetHandEmpty(bool empty);
+        /// <summary>短时姿态脉冲：Attack = 开火 / 挥击姿态（如 ash_fire），Burst = 爆发过载姿态（如 ash_burst_overload）。缺图自动降级。</summary>
+        void PulsePose(ActorPose pose, float seconds);
+        /// <summary>待机图里持握武器的位置（投掷物回旋落点，回到这里后切回持械待机图，位置与大小无缝衔接）。</summary>
+        Transform HoldPoint { get; }
+    }
+
+    /// <summary>前景掩体遮挡：CoverLineFitter 每帧告诉角色“墙顶挡到你身高的多少”，角色据此决定 Cover 下沉深度。</summary>
+    public interface ICoverOcclusionView
+    {
+        void SetCoverOcclusion(float occlusionRatio, float peekRatio);
+    }
+
+    /// <summary>可由武器表现临时请求的姿态整图。</summary>
+    public enum ActorPose
+    {
+        Attack = 1,
+        Burst = 2,
+    }
+
     /// <summary>角色动画语义状态（供 Spine 2D 等骨骼实现选择动画片段 / 状态机）。</summary>
     public enum ActorAnimState { Idle, Move, Attack, Hit, Hover }
 

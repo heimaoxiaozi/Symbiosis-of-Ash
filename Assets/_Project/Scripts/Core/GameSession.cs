@@ -20,8 +20,7 @@ namespace SOA.Core
         public readonly EventBus Bus = new EventBus();
         public readonly CompanionRoster Roster;
         public readonly PlayerVitals Player;
-        public readonly FusionStateMachine Fusion;
-        // NIKKE-like 越肩掩体射击战斗层（阶段A）：架势 / 掩体 / 爆裂连携。
+        // NIKKE-like 越肩掩体射击战斗层：架势 / 掩体 / 爆裂连携（共生融合已退役，由 Burst 取代）。
         public readonly CombatStanceMachine Stance;
         public readonly CoverState Cover;
         public readonly BurstController Burst;
@@ -47,10 +46,12 @@ namespace SOA.Core
             Db = db;
             Roster = new CompanionRoster(db.Raw.roster, Bus);
             Player = new PlayerVitals(playerMaxHp);
-            Fusion = new FusionStateMachine(Player, Bus);
             Stance = new CombatStanceMachine(Bus);
             Cover = new CoverState(db.Combat.cover, Bus);
             Burst = new BurstController(db.Combat.burst, Bus);
+            // 每场遭遇开打时重置战斗层：起身回 Aiming、掩体修满、Burst 能量与连携清零。
+            // 否则上一场碎掉的掩体 / 残留的 Full Burst 会带进下一场（撤退、团灭重开同理）。
+            Bus.Subscribe<EncounterStarted>(_ => ResetCombatState());
             WeakPoints = new WeakPointTracker(Bus);
             Death = new DeathRules(Bus);
             Bonding = new BondingService(db);
@@ -73,7 +74,7 @@ namespace SOA.Core
 
         public string NewInstanceId() => "cmp_" + (_nextInstance++).ToString("D4");
 
-        /// <summary>剧情/调试直接入队（序章【铁颚】走这里）。</summary>
+        /// <summary>剧情/调试直接入队（序章【铁证】走这里）。</summary>
         public CompanionInstance GrantCompanion(string defId)
         {
             var c = CompanionInstance.Create(Db.Companion(defId), NewInstanceId());
@@ -85,8 +86,6 @@ namespace SOA.Core
             if (!_brains.TryGetValue(c.instanceId, out var b)) _brains[c.instanceId] = b = new UtilityBrain(Db, c);
             return b;
         }
-
-        public void SelectFusionPartner(CompanionInstance c) => Fusion.SetPartner(c, Db.Companion(c.defId).fusion);
 
         /// <summary>伙伴放招：统一入口，处理冷却、熟练度、连携、弱点暴露。</summary>
         public void ExecuteCompanionSkill(CompanionInstance c, string skillId, int targetId)
@@ -181,12 +180,66 @@ namespace SOA.Core
             return true;
         }
 
+        // ---------------- 小队分阶 Burst（每人固定担当 1 / 2 / 3 阶位） ----------------
+
+        /// <summary>主角在 Burst 担当中的 id（伙伴用各自的 defId）。</summary>
+        public const string HeroBurstOwnerId = "hero";
+
+        /// <summary>某角色担当的 Burst 阶位；hero = combat.hero.burstStage，伙伴读 companions.json 的 burstStage。</summary>
+        public BurstStage BurstStageOf(string ownerId)
+        {
+            int st = 0;
+            if (ownerId == HeroBurstOwnerId) st = CombatTuning.hero != null ? CombatTuning.hero.burstStage : 0;
+            else if (!string.IsNullOrEmpty(ownerId) && Db.HasCompanion(ownerId)) st = Db.Companion(ownerId).burstStage;
+            return st >= 1 && st <= 3 ? (BurstStage)st : BurstStage.None;
+        }
+
+        /// <summary>当前小队里担当该阶位的角色（主角优先，其次随行伙伴）；没人担当返回 null。</summary>
+        public string BurstOwnerOf(BurstStage stage)
+        {
+            if (stage < BurstStage.I || stage > BurstStage.III) return null;
+            if (BurstStageOf(HeroBurstOwnerId) == stage) return HeroBurstOwnerId;
+            foreach (var c in Roster.Active)
+                if (c != null && c.CanFight && BurstStageOf(c.defId) == stage) return c.defId;
+            return null;
+        }
+
+        /// <summary>该角色此刻能否接力触发自己担当的那一段（HUD 点亮分阶按钮用）。</summary>
+        public bool CanBurstBy(string ownerId)
+        {
+            var stage = BurstStageOf(ownerId);
+            return stage != BurstStage.None && BurstOwnerOf(stage) == ownerId && Burst.CanAdvance(stage);
+        }
+
+        /// <summary>由指定角色触发其担当的 Burst 段；必须在小队里、能战斗，且轮到这一段。</summary>
+        public bool TryBurstBy(string ownerId)
+        {
+            var stage = BurstStageOf(ownerId);
+            if (stage == BurstStage.None || BurstOwnerOf(stage) != ownerId) return false;
+            return Burst.TryAdvance(stage);
+        }
+
+        /// <summary>快捷键 / 上划：交给“下一段”的担当者触发。</summary>
+        public bool TryBurstNext()
+        {
+            var owner = BurstOwnerOf(Burst.NextStage);
+            return owner != null && TryBurstBy(owner);
+        }
+
+        /// <summary>战斗层回到开场状态：Aiming、掩体满耐久、Burst 清零。遭遇开始时自动调用。</summary>
+        public void ResetCombatState()
+        {
+            Stance.EnterAiming();
+            Cover.Reset();
+            Burst.Reset();
+        }
+
         /// <summary>战斗手感调参入口（Aiming/Cover/Burst/后坐力）。</summary>
         public CombatTuningDef CombatTuning => Db.Combat;
 
         /// <summary>
         /// 伤害进入主角：Cover 架势下先由掩体承伤，掩体未碎则完全吸收、碎裂后溢出部分转主角；
-        /// 转主角的部分再过融合减伤，走替死/倒地判定。Aiming 架势行为与改造前一致。
+        /// 转主角的部分走替死/倒地判定。Aiming 架势直接由主角承受。
         /// </summary>
         public LethalOutcome DamagePlayer(float rawDamage, out CompanionInstance sacrificed)
         {
@@ -196,14 +249,13 @@ namespace SOA.Core
                 rawDamage -= absorbed;
                 if (rawDamage <= 0f) { sacrificed = null; return LethalOutcome.NotLethal; }
             }
-            return Death.ApplyDamageToPlayer(Player, rawDamage * Fusion.IncomingDamageMultiplier, Roster.Active, out sacrificed);
+            return Death.ApplyDamageToPlayer(Player, rawDamage, Roster.Active, out sacrificed);
         }
 
         public void Tick(float dt)
         {
             foreach (var c in Roster.Active) BrainFor(c).Tick(dt);
             Party.Tick(dt);
-            Fusion.Tick(dt);
             Cover.Tick(dt, Stance.InCover);
             Burst.Tick(dt);
             WeakPoints.Tick(dt);

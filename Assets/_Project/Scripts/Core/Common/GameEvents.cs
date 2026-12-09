@@ -35,7 +35,6 @@ namespace SOA.Core
     public struct SkillEvolved { public string instanceId; public string skillId; public Data.SkillStage newStage; }
     public struct OrganDevoured { public string instanceId; public string organId; public string visualPartId; }
     public struct FeedingRejected { public string instanceId; public string foodId; }
-    public struct FusionStateChanged { public Combat.FusionState from; public Combat.FusionState to; public string companionInstanceId; }
     public struct WeakPointExposed { public int targetId; public float duration; }
 
     // ---- NIKKE-like 越肩掩体射击战斗事件（阶段A 新增；供镜头/HUD/音效/演出订阅） ----

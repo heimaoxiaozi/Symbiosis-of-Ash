@@ -110,7 +110,9 @@ namespace SOA.Core.Data
         public float baseAttack = 10f;
         public float moveSpeed = 4f;
         public List<string> defaultSkills = new List<string>(); // 2~4 个
-        public FusionDef fusion = new FusionDef();
+        public FusionDef fusion = new FusionDef();               // 阶段B 起战斗不再使用（Fusion 退役），保留只为养成/存档兼容
+        public WeaponDef weapon;                                 // 单武器聚焦（不换枪）；为空 = 不参与自动开火
+        public int burstStage;                                   // 担当的 Burst 阶位：1 / 2 / 3；0 = 不担当
     }
 
     public class FoodDef
@@ -171,6 +173,8 @@ namespace SOA.Core.Data
     {
         public float maxDurability = 300f;   // 掩体满耐久
         public float regenPerSec = 0f;       // 脱离掩体时每秒恢复（0=不恢复；碎裂后需 Reset）
+        public float occlusionTargetRatio = 0.36f; // 前景掩体顶缘在角色身上的遮挡高度（占身高，膝盖 0.28 ～ 大腿中段 0.45）
+        public float coverPeekRatio = 0.0f;        // Cover 下沉后允许头顶露出的比例（0 = 完全藏到墙后）
     }
 
     /// <summary>准星偏转调参：拖拽准星在安全扇形内偏转角色朝向（非横向翻转）。</summary>
@@ -188,6 +192,16 @@ namespace SOA.Core.Data
         public float stageWindowSeconds = 3f;    // 每段连携的衔接窗口（秒）
         public float fullBurstDuration = 10f;    // Full Burst 持续时间（秒）
         public float fullBurstDamageMul = 1.5f;  // Full Burst 期间全队增伤
+        public float fullBurstAttackSpeedMul = 1.5f; // Full Burst 期间全队攻速（攻击间隔 ÷ 该值）
+
+        // 分段技能（BurstSkillRules）：倍率均乘担当者武器基础伤害
+        public float stageIDamageMul = 4f;         // I 铁证 破盾重击倍率
+        public float stageIExposeSeconds = 4f;     // I 破盾后暴露弱点时长（秒）
+        public float stageIIDamageMul = 2.5f;      // II 泣环 紫电环刃群控爆裂：范围内每个敌人的倍率
+        public float stageIIRadius = 3.5f;         // II 爆裂半径（米）
+        public float stageIIIShotDamageMul = 1.2f; // III 烬 全速爆发：每发倍率
+        public int stageIIIShots = 8;              // III 连射发数
+        public float stageIIIShotInterval = 0.06f; // III 连射间隔（秒）
     }
 
     /// <summary>单档后坐力/弹簧阻尼参数，供 Runtime 每部位每轴复用。</summary>
@@ -206,9 +220,54 @@ namespace SOA.Core.Data
         public RecoilStageDef heavy = new RecoilStageDef { kickAmplitude = 0.14f, stiffness = 60f, delay = 0.03f, damping = 9f };
     }
 
+    /// <summary>主角自动点射与 Burst 充能（阶段B 从 PlayerActor 写死的序列化字段迁入）。</summary>
+    public class FireTuningDef
+    {
+        public float shotDamage = 18f;         // 单发基础伤害；实际 = shotDamage × 武器 damageMul（弱点/暴击再乘）
+        public float autoAimRadius = 18f;      // 自动索敌半径（世界单位）
+        public float burstGainOnDealt = 0.6f;  // 造成伤害 → Burst 能量的系数
+        public float burstGainOnHit = 0.5f;    // 承受伤害 → Burst 能量的系数
+        public float burstGainOnCompanionSkill = 4f; // 伙伴自动招式施放 → Burst 能量（原 CompanionAgent 写死）
+    }
+
+    /// <summary>武器类型：每名角色聚焦一把，不换枪。</summary>
+    public enum WeaponType
+    {
+        AssaultRifle,  // 战损突击步枪（烬）
+        ThornChakram,  // 紫电荆棘环刃（泣环）
+        PowerHammer    // 熔渣动力战锤（铁证）
+    }
+
+    /// <summary>后坐力档位，对应 combat.recoil 的 burstFire / heavy。Full Burst 期间一律走 Heavy。</summary>
+    public enum RecoilTier
+    {
+        BurstFire,
+        Heavy
+    }
+
+    /// <summary>单武器手感与数值（companions.json 的 weapon、rules.json 的 combat.hero.weapon）。</summary>
+    public class WeaponDef
+    {
+        public WeaponType type = WeaponType.AssaultRifle;
+        public string nameZh;
+        public float attackInterval = 0.5f;   // 自动攻击间隔（秒）
+        public float damageMul = 1f;          // 相对 combat.fire.shotDamage 的单发倍率
+        public RecoilTier recoilTier = RecoilTier.BurstFire;
+    }
+
+    /// <summary>主角【烬】的战斗配置（主角不在 companions.json 里）。</summary>
+    public class HeroCombatDef
+    {
+        public string nameZh = "烬";
+        public WeaponDef weapon = new WeaponDef { type = WeaponType.AssaultRifle, nameZh = "战损突击步枪" };
+        public int burstStage = 3;            // 终结主 C：Burst III 后直接进入 Full Burst
+    }
+
     /// <summary>战斗手感总调参，JSON 中的 "combat" 段。缺省也有安全默认值。</summary>
     public class CombatTuningDef
     {
+        public FireTuningDef fire = new FireTuningDef();
+        public HeroCombatDef hero = new HeroCombatDef();
         public CoverTuningDef cover = new CoverTuningDef();
         public AimTuningDef aim = new AimTuningDef();
         public BurstTuningDef burst = new BurstTuningDef();

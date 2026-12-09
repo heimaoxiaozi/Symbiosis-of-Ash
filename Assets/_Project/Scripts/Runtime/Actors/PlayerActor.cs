@@ -1,3 +1,4 @@
+using SOA.Core;
 using SOA.Core.Combat;
 using SOA.Core.Data;
 using UnityEngine;
@@ -5,47 +6,50 @@ using UnityEngine;
 namespace SOA.Runtime
 {
     /// <summary>
-    /// 主角【烬 / Ash】：单指移动与翻滚、自动瞄准/弱点点射、上下划哨音、融合激活与融合态劈砍。
-    /// 规则全部委托给 GameSession，这里只做表现与空间查询。
+    /// 主角【烬 / Ash】：NIKKE-like 越肩掩体射击的玩家端表现与空间查询。
+    /// 规则全部委托 GameSession：自动点射向纵深敌群（Aiming 态），一键全队蹲伏切 Cover，
+    /// 小队分阶接力触发 Burst（铁证 I → 泣环 II → 烬 III → Full Burst）。
+    /// Aim Only：战斗中站桩不走位，拖拽只控制准星在安全扇形内偏转朝向（不做横向翻转）。
+    /// 共生融合（Fusion）已退役，由 Burst 取代。
+    /// TODO(Antigravity): 小队下半屏越肩站位与掩体实体、敌人上半屏纵深平面布阵与推进、
+    /// 蹲伏/探身的镜头与立绘动作细化，均在场景/表现层打磨。
     /// </summary>
-    [RequireComponent(typeof(CharacterController))]
     public class PlayerActor : MonoBehaviour
     {
         [SerializeField] OneThumbInput input;
         [SerializeField] Camera cam;
-        [SerializeField] float moveSpeed = 5.5f;
-        [SerializeField] float rollSpeed = 13f;
-        [SerializeField] float rollDuration = 0.24f;
-        [SerializeField] float rollCooldown = 0.85f;
-        [SerializeField] float shotDamage = 18f;
-        [SerializeField] float autoAimRadius = 14f;
-        [SerializeField] float autoFireInterval = 0.65f;
         [SerializeField] bool enableAutoFire = true;
-        [SerializeField] float whistleDuration = 4f;
-        [SerializeField] float slashDamage = 42f;
-        [SerializeField] float slashRange = 3.5f;
-        [SerializeField] float slashArcDegrees = 120f;
         [SerializeField] LayerMask tapMask = ~0;
 
-        CharacterController _cc;
         IActorView _view;
-        float _whistleTimer;
-        float _rollTimer;
-        float _rollCdTimer;
-        Vector3 _rollDir = Vector3.forward;
+        WeaponPresenter _weapon;
+
+        // 开火 / 索敌 / Burst 充能数值一律读 rules.json 的 combat.fire（红线：Runtime 不写死规则数值）。
+        static FireTuningDef Fire =>
+            GameBootstrap.Session?.CombatTuning?.fire ?? s_defaultFire;
+        static readonly FireTuningDef s_defaultFire = new FireTuningDef();
+        // 主角单武器（战损突击步枪）：攻击间隔 / 伤害倍率 / 后坐力档位读 rules.json 的 combat.hero.weapon。
+        static WeaponDef HeroWeapon =>
+            GameBootstrap.Session?.CombatTuning?.hero?.weapon ?? s_defaultWeapon;
+        static readonly WeaponDef s_defaultWeapon = new WeaponDef();
         float _autoFireTimer;
-        string _activeVisualKey = "ash";
+        float _aimYaw;   // 当前水平偏转角（度），安全扇形内
+        float _aimPitch; // 当前垂直偏转角（度）
 
         public WhistleCommand Whistle { get; private set; } = WhistleCommand.None;
         public float LastHitTime { get; private set; } = -99f;
         public bool UnderAttack => Time.time - LastHitTime < 1.5f;
-        public bool IsRolling => _rollTimer > 0f;
-        public float RollCooldownRatio => rollCooldown <= 0f ? 0f : Mathf.Clamp01(_rollCdTimer / rollCooldown);
+        public bool InCover => GameBootstrap.Session != null && GameBootstrap.Session.Stance.InCover;
+        public float AimYaw => _aimYaw;
+        public float AimPitch => _aimPitch;
+        /// <summary>准星偏移（yaw/maxYaw, pitch/maxPitch，-1..1，已平滑）：伙伴立绘共用同一准星跟随。</summary>
+        public Vector2 AimNormalized { get; private set; }
 
         void Awake()
         {
-            _cc = GetComponent<CharacterController>();
             _view = ActorViews.Find(this);
+            _weapon = GetComponent<WeaponPresenter>();
+            if (_weapon == null) _weapon = gameObject.AddComponent<WeaponPresenter>(); // 兜底：场景里漏挂也能出手
             if (cam == null) cam = Camera.main;
         }
 
@@ -53,97 +57,71 @@ namespace SOA.Runtime
         {
             if (input == null) return;
             input.Tapped += OnTap;
-            input.Swiped += OnSwipe;
-            input.RollRequested += TriggerRoll;
+            input.CoverToggleRequested += ToggleCover;
+            input.BurstRequested += PressBurst;
         }
 
         void OnDisable()
         {
+            _burstSkill.Unbind();
             if (input == null) return;
             input.Tapped -= OnTap;
-            input.Swiped -= OnSwipe;
-            input.RollRequested -= TriggerRoll;
+            input.CoverToggleRequested -= ToggleCover;
+            input.BurstRequested -= PressBurst;
         }
 
         void Update()
         {
-            if (GameBootstrap.Session == null) return;
+            var s = GameBootstrap.Session;
+            if (s == null) return;
+            _burstSkill.Bind(s, OnBurstStage);
 
-            if (_rollCdTimer > 0f) _rollCdTimer = Mathf.Max(0f, _rollCdTimer - Time.deltaTime);
+            // 准星拖拽 → 安全扇形内偏转朝向（不做横向翻转）。
+            UpdateAim(s, Time.deltaTime);
 
-            // 竖屏镜头不旋转，屏幕上=世界 +Z，屏幕右=世界 +X
-            var m = input != null ? input.Move : Vector2.zero;
-            var dir = new Vector3(m.x, 0f, m.y);
-
-            if (_rollTimer > 0f)
-            {
-                _rollTimer -= Time.deltaTime;
-                _cc.SimpleMove(_rollDir * rollSpeed);
-                _view?.SetMoveVelocity(_rollDir * rollSpeed);
-            }
-            else
-            {
-                if (dir.sqrMagnitude > 0.01f) transform.forward = dir.normalized;
-                _cc.SimpleMove(dir * moveSpeed);
-                _view?.SetMoveVelocity(dir * moveSpeed);
-            }
-
-            if (_whistleTimer > 0f && (_whistleTimer -= Time.deltaTime) <= 0f)
-                Whistle = WhistleCommand.None;
-
-            SyncFusionVisual();
-
-            // 自动瞄准普攻（非融合态、非输入屏蔽、周围有敌怪时自动节奏点射）
-            if (enableAutoFire && !Fused && (input == null || !input.InputBlocked))
+            // 自动点射：Aiming 态、未屏蔽输入、纵深有敌怪时按节奏向远景开火；Cover 态不开火。
+            if (enableAutoFire && !s.Stance.InCover && (input == null || !input.InputBlocked))
             {
                 _autoFireTimer -= Time.deltaTime;
                 if (_autoFireTimer <= 0f)
                 {
-                    var target = NearestEnemy(autoAimRadius);
+                    var target = FindWeakPointTarget(Fire.autoAimRadius) ?? NearestEnemy(Fire.autoAimRadius);
                     if (target != null)
                     {
-                        _autoFireTimer = autoFireInterval;
-                        FireAt(target, false);
+                        _autoFireTimer = HeroWeapon.attackInterval * s.Burst.AttackIntervalScale; // Full Burst 攻速提升
+                        FireAt(target, s.WeakPoints.IsExposed(target.Id));
                     }
                 }
             }
         }
 
-        bool Fused
+        void UpdateAim(SOA.Core.GameSession s, float dt)
         {
-            get
-            {
-                var s = GameBootstrap.Session;
-                return s != null && (s.Fusion.State == FusionState.Armor || s.Fusion.State == FusionState.Overload);
-            }
+            var aim = s.CombatTuning.aim;
+            // Cover：背靠掩体收枪，准星回中、武器不偏转（与 Aiming 职责互斥）；Aiming：安全扇形 ±maxYaw / ±maxPitch 内偏转
+            Vector2 off = input != null && !s.Stance.InCover ? input.Aim : Vector2.zero;
+            var target = AimDeflection.Resolve(off.x, off.y, aim);
+            _aimYaw = AimDeflection.ApproachAngle(_aimYaw, target.yawDeg, aim.followSmooth, dt);
+            _aimPitch = AimDeflection.ApproachAngle(_aimPitch, target.pitchDeg, aim.followSmooth, dt);
+            // 基础朝向为屏幕纵深上方（世界 +Z），在安全扇形内绕竖轴偏转；pitch 作为抬枪角由表现层读取。
+            transform.rotation = Quaternion.Euler(0f, _aimYaw, 0f);
+            _view?.SetMoveVelocity(Vector3.zero);
+            AimNormalized = new Vector2(
+                aim.maxYawDeg > 0f ? _aimYaw / aim.maxYawDeg : 0f,
+                aim.maxPitchDeg > 0f ? _aimPitch / aim.maxPitchDeg : 0f);
+            // 越肩姿态：Cover 下沉压暗 / Aiming 探身，立绘随准星水平位移与微倾（表现层可选接口）
+            (_view as ICombatPoseView)?.SetCombatPose(s.Stance.InCover, AimNormalized.x, AimNormalized.y);
         }
 
         // ---------------- 输入与 UI 按钮接口 ----------------
 
-        public void TriggerRoll()
-        {
-            if (_rollTimer > 0f || _rollCdTimer > 0f) return;
-            var m = input != null ? input.Move : Vector2.zero;
-            _rollDir = m.sqrMagnitude > 0.04f ? new Vector3(m.x, 0f, m.y).normalized : transform.forward;
-            if (_rollDir.sqrMagnitude < 0.01f) _rollDir = Vector3.forward;
-            transform.forward = _rollDir;
-            _rollTimer = rollDuration;
-            _rollCdTimer = rollCooldown;
-        }
-
         public void TriggerBasicShot()
         {
             var s = GameBootstrap.Session;
-            if (s == null) return;
-            if (Fused)
-            {
-                Slash(transform.forward);
-                return;
-            }
-            var target = FindWeakPointTarget(autoAimRadius) ?? NearestEnemy(autoAimRadius);
+            if (s == null || s.Stance.InCover) return;
+            var target = FindWeakPointTarget(Fire.autoAimRadius) ?? NearestEnemy(Fire.autoAimRadius);
             if (target == null) return;
-            bool hasWeakPoint = s.WeakPoints.IsExposed(target.Id);
-            FireAt(target, hasWeakPoint);
+            FireAt(target, s.WeakPoints.IsExposed(target.Id));
         }
 
         public void TriggerWeakPointShot(EnemyActor target)
@@ -153,28 +131,47 @@ namespace SOA.Runtime
             FireAt(target, true);
         }
 
+        /// <summary>一键全队蹲伏 / 起身：Aiming ↔ Cover。</summary>
+        public void ToggleCover()
+        {
+            var s = GameBootstrap.Session;
+            if (s == null) return;
+            var next = s.Stance.Toggle();
+            Debug.Log($"[SOA] 架势: {next}");
+        }
+
+        /// <summary>快捷键 / 上划：交给“下一段”的担当者触发（铁证 I → 泣环 II → 烬 III → Full Burst）。</summary>
+        public void PressBurst()
+        {
+            var s = GameBootstrap.Session;
+            if (s == null) return;
+            var want = s.Burst.NextStage;
+            bool ok = s.TryBurstNext();
+            Debug.Log($"[SOA] Burst {want}（{s.BurstOwnerOf(want) ?? "无人担当"}）: {(ok ? "成功" : "失败")}，当前阶位 {s.Burst.Stage}");
+        }
+
+        /// <summary>HUD 分阶按钮：由指定角色（"hero" 或伙伴 defId）接力触发自己担当的那一段。</summary>
+        public bool PressBurstBy(string ownerId)
+        {
+            var s = GameBootstrap.Session;
+            if (s == null) return false;
+            bool ok = s.TryBurstBy(ownerId);
+            Debug.Log($"[SOA] {ownerId} 触发 Burst {s.BurstStageOf(ownerId)}: {(ok ? "成功" : "失败")}，当前阶位 {s.Burst.Stage}");
+            return ok;
+        }
+
         public void ToggleWhistle()
         {
             var next = Whistle == WhistleCommand.Focus ? WhistleCommand.Recall : WhistleCommand.Focus;
             TriggerWhistle(next);
         }
 
-        public void TriggerWhistle(WhistleCommand cmd)
-        {
-            Whistle = cmd;
-            _whistleTimer = cmd == WhistleCommand.None ? 0f : whistleDuration;
-        }
+        public void TriggerWhistle(WhistleCommand cmd) => Whistle = cmd;
 
         void OnTap(Vector2 screenPos)
         {
             var s = GameBootstrap.Session;
-            if (s == null) return;
-
-            if (Fused)
-            {
-                Slash(transform.forward);
-                return;
-            }
+            if (s == null || s.Stance.InCover) return;
 
             EnemyActor target = null;
             bool tappedWeakPoint = false;
@@ -184,7 +181,7 @@ namespace SOA.Runtime
                 if (marker != null && marker.Visible) { target = marker.Owner; tappedWeakPoint = true; }
                 else target = hit.collider.GetComponentInParent<EnemyActor>();
             }
-            if (target == null) target = NearestEnemy(autoAimRadius);
+            if (target == null) target = NearestEnemy(Fire.autoAimRadius);
             if (target == null) return;
 
             FireAt(target, tappedWeakPoint);
@@ -195,14 +192,11 @@ namespace SOA.Runtime
             var s = GameBootstrap.Session;
             if (s == null || target == null || !target.IsAlive) return;
 
-            _view?.TriggerAttack(target.transform.position);
-            var to = target.transform.position - transform.position;
-            to.y = 0f;
-            if (to.sqrMagnitude > 0.01f) transform.forward = to.normalized;
-
-            float dmg = s.WeakPoints.ResolvePlayerShot(target.Id, shotDamage, tappedWeakPoint, out bool crit);
-            DealDamage(target, dmg, crit);
-            CombatFeedbackBus.RaiseShotTracer(transform.position + Vector3.up * 1.1f, target.transform.position + Vector3.up * 1.0f, crit);
+            float dmg = s.WeakPoints.ResolvePlayerShot(target.Id, WeaponRules.BaseShotDamage(Fire, HeroWeapon), tappedWeakPoint, out bool crit);
+            // 战损突击步枪：WeaponPivot 已随准星偏转；枪口焰 / 抛壳 / 弹道从 MuzzlePoint 飞出，
+            // RecoilShaker 让 WeaponPivot 沿枪管挫动（连射档，Full Burst 走 heavy），本体只微幅传导。
+            if (_weapon.Weapon == null) _weapon.Bind(HeroWeapon);
+            _weapon.Attack(target, s.Burst.IsFullBurst, crit, hit => { if (hit != null) DealDamage(hit, dmg, crit); });
             if (crit)
             {
                 CombatFeedbackBus.RaiseCameraShake(0.32f, 0.22f);
@@ -211,75 +205,49 @@ namespace SOA.Runtime
             }
         }
 
-        void SyncFusionVisual()
-        {
-            if (_view == null) return;
-            var s = GameBootstrap.Session;
-            string desired = "ash";
-            if (s != null && Fused && s.Fusion.Partner != null)
-                desired = "fusion_" + s.Fusion.Partner.defId;
-            if (desired != _activeVisualKey)
-            {
-                _activeVisualKey = desired;
-                _view.Initialize(desired);
-            }
-        }
+        readonly BurstStageListener _burstSkill = new BurstStageListener();
 
-        void OnSwipe(Vector2 dir)
-        {
-            if (Fused) { Slash(new Vector3(dir.x, 0f, dir.y)); return; }
-            if (Mathf.Abs(dir.y) < Mathf.Abs(dir.x)) return;
-            TriggerWhistle(dir.y > 0f ? WhistleCommand.Focus : WhistleCommand.Recall);
-        }
-
-        /// <summary>UI 融合按钮调用：首次=外骨骼装甲化，装甲中再按=极限超载。</summary>
-        public void PressFusion()
+        /// <summary>烬担当的 Burst 段（默认 III 全速爆发）：按 Core 计划连射，伤害经 DealDamage 统一结算。</summary>
+        void OnBurstStage(BurstStageAdvanced evt)
         {
             var s = GameBootstrap.Session;
-            if (s == null) return;
-            var r = s.Fusion.Activate();
-            Debug.Log($"[SOA] 融合: {r}");
+            if (s == null || s.Stance.InCover || s.BurstStageOf(Core.GameSession.HeroBurstOwnerId) != evt.to) return;
+            var target = NearestEnemy(Fire.autoAimRadius);
+            if (target == null) return;
+            if (_weapon.Weapon == null) _weapon.Bind(HeroWeapon);
+            var plan = BurstSkillRules.Plan(evt.to, s.CombatTuning.burst, WeaponRules.BaseShotDamage(Fire, HeroWeapon));
+            _weapon.BurstStrike(plan, target, e => ApplyBurstHit(e, plan));
         }
 
-        public void PressDisengage() => GameBootstrap.Session?.Fusion.Disengage();
-
-        // ---------------- 战斗 ----------------
-
-        void Slash(Vector3 dir)
+        /// <summary>Burst 分段技能命中结算（三名担当者共用）：伤害 + 破盾暴露弱点。</summary>
+        public void ApplyBurstHit(EnemyActor e, BurstStrikePlan plan)
         {
-            if (dir.sqrMagnitude < 0.01f) return;
-            transform.forward = dir.normalized;
-            _view?.TriggerAttack(transform.position + dir.normalized * 2f);
-            float half = slashArcDegrees * 0.5f;
-            foreach (var e in EnemyActor.All.ToArray())
-            {
-                if (!e.IsAlive) continue;
-                var to = e.transform.position - transform.position;
-                to.y = 0f;
-                if (to.magnitude <= slashRange && Vector3.Angle(dir, to) <= half) DealDamage(e, slashDamage, false);
-            }
+            var s = GameBootstrap.Session;
+            if (e == null || !e.IsAlive || s == null) return;
+            if (plan.exposeSeconds > 0f) s.WeakPoints.Expose(e.Id, plan.exposeSeconds);
+            DealDamage(e, plan.damagePerHit, plan.stage == BurstStage.I);
         }
 
         public void DealDamage(EnemyActor e, float baseDamage, bool isCritical = false)
         {
             var s = GameBootstrap.Session;
-            float dmg = baseDamage * s.Fusion.OutgoingDamageMultiplier;
+            float dmg = baseDamage * s.Burst.OutgoingDamageMultiplier; // Full Burst 期间全队增伤
             e.TakeDamage(dmg, isCritical);
-            s.Fusion.OnDamageDealt(dmg); // 充能 / 超载吸血
+            s.Burst.AddGauge(dmg * Fire.burstGainOnDealt); // 开火为 Burst 槽充能
         }
 
         public void ReceiveHit(float damage)
         {
             var s = GameBootstrap.Session;
-            if (s == null || IsRolling) return; // 翻滚短暂无敌帧
+            if (s == null) return;
             LastHitTime = Time.time;
             _view?.TriggerHit();
-            // 主角受击镜头微震：幅度收敛，只给“挨了一下”的顿挫，不晃动竖屏视觉锁定
-            CombatFeedbackBus.RaiseCameraShake(0.18f, 0.16f);
+            // 受击镜头微震：幅度收敛，不晃动 9:16 竖屏视觉锁定（Cover 下尤其克制）。
+            CombatFeedbackBus.RaiseCameraShake(s.Stance.InCover ? 0.10f : 0.18f, 0.16f);
             CombatFeedbackBus.RaiseHitStop(0.03f);
-            s.Fusion.AddGauge(damage * 0.5f);
+            s.Burst.AddGauge(damage * Fire.burstGainOnHit);
             CombatFeedbackBus.RaiseDamagePopup(transform.position + Vector3.up * 1.8f, damage, false, true);
-            var outcome = s.DamagePlayer(damage, out var sacrificed);
+            var outcome = s.DamagePlayer(damage, out var sacrificed); // Cover 态由掩体血条承伤
             if (outcome == LethalOutcome.SacrificeTriggered)
                 Debug.Log($"[SOA] {sacrificed.defId} 舍命替死");
             else if (outcome == LethalOutcome.PlayerDown)
@@ -289,7 +257,6 @@ namespace SOA.Runtime
         void OnPlayerDown()
         {
             var s = GameBootstrap.Session;
-            s.Fusion.Disengage();
             var runner = FindAnyObjectByType<EncounterRunner>();
             if (runner != null && runner.IsEncounterActive)
             {

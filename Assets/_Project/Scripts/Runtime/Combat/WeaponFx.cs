@@ -1,0 +1,217 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SOA.Runtime
+{
+    /// <summary>
+    /// 武器特效（纯表现）：枪口焰、抛壳、贴地熔岩冲击波、命中爆闪、贴图爆裂。
+    /// 全部用 SpriteRenderer + RuntimeSpriteFactory 程序化 Sprite（默认 Sprite 材质），不新建 Shader / 不用 Shader.Find。
+    /// 通过一个场景内的隐藏 Runner 跑协程；特效对象用完即销毁（沙盒量级足够，正式包可换对象池）。
+    /// </summary>
+    public static class WeaponFx
+    {
+        static WeaponFxRunner s_runner;
+
+        static WeaponFxRunner Runner
+        {
+            get
+            {
+                if (s_runner == null)
+                {
+                    var go = new GameObject("_WeaponFxRunner");
+                    s_runner = go.AddComponent<WeaponFxRunner>();
+                }
+                return s_runner;
+            }
+        }
+
+        static Camera Cam => Camera.main;
+
+        static SpriteRenderer NewSprite(string name, Sprite sprite, Color c, int order)
+        {
+            var go = new GameObject(name);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.color = c;
+            sr.sortingOrder = order;
+            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            sr.receiveShadows = false;
+            return sr;
+        }
+
+        static void FaceCamera(Transform t)
+        {
+            var cam = Cam;
+            if (cam != null) t.rotation = cam.transform.rotation;
+        }
+
+        /// <summary>枪口焰：两层柔光叠加，0.06s 内放大后熄灭。</summary>
+        public static void MuzzleFlash(Vector3 pos, float size, bool fullBurst)
+        {
+            Runner.StartCoroutine(MuzzleRoutine(pos, size * (fullBurst ? 1.4f : 1f), fullBurst));
+        }
+
+        static IEnumerator MuzzleRoutine(Vector3 pos, float size, bool fullBurst)
+        {
+            var core = NewSprite("MuzzleFlash", RuntimeSpriteFactory.GetSoftGlowSprite(96), new Color(1f, 0.92f, 0.62f, 1f), 30);
+            var halo = NewSprite("MuzzleHalo", RuntimeSpriteFactory.GetSoftGlowSprite(96),
+                fullBurst ? new Color(0.85f, 0.45f, 1f, 0.8f) : new Color(1f, 0.55f, 0.18f, 0.75f), 29);
+            core.transform.position = halo.transform.position = pos;
+            float dur = 0.06f, t = 0f;
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / dur);
+                FaceCamera(core.transform); FaceCamera(halo.transform);
+                core.transform.localScale = Vector3.one * size * Mathf.Lerp(0.6f, 1f, k);
+                halo.transform.localScale = Vector3.one * size * Mathf.Lerp(1f, 1.8f, k);
+                var a = 1f - k;
+                core.color = new Color(core.color.r, core.color.g, core.color.b, a);
+                halo.color = new Color(halo.color.r, halo.color.g, halo.color.b, a * 0.75f);
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(core.gameObject);
+            UnityEngine.Object.Destroy(halo.gameObject);
+        }
+
+        /// <summary>抛壳：小铜色弹壳向枪身侧上方抛出，受重力下落并淡出。</summary>
+        public static void ShellEject(Vector3 pos, Vector3 side)
+        {
+            Runner.StartCoroutine(ShellRoutine(pos, side));
+        }
+
+        static IEnumerator ShellRoutine(Vector3 pos, Vector3 side)
+        {
+            var sr = NewSprite("Shell", RuntimeSpriteFactory.GetSolidSprite(), new Color(0.92f, 0.70f, 0.32f, 1f), 28);
+            sr.transform.position = pos;
+            sr.transform.localScale = new Vector3(0.035f, 0.075f, 1f) * 4f; // 4x4 实心精灵 → 约 3.5cm × 7.5cm
+            var v = side.normalized * UnityEngine.Random.Range(1.6f, 2.4f) + Vector3.up * UnityEngine.Random.Range(1.8f, 2.6f)
+                    - Vector3.forward * 0.4f;
+            float spin = UnityEngine.Random.Range(-900f, 900f), ang = 0f, t = 0f, life = 0.55f;
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                v += Physics.gravity * Time.deltaTime;
+                sr.transform.position += v * Time.deltaTime;
+                ang += spin * Time.deltaTime;
+                FaceCamera(sr.transform);
+                sr.transform.Rotate(0f, 0f, ang, Space.Self);
+                sr.color = new Color(sr.color.r, sr.color.g, sr.color.b, 1f - Mathf.Clamp01((t - life * 0.6f) / (life * 0.4f)));
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(sr.gameObject);
+        }
+
+        /// <summary>
+        /// 贴地熔岩裂地冲击波：从 from（投影到地面）沿地面推进到 to，环圈扩张 + 沿途火星，到达时回调 onArrive。
+        /// </summary>
+        public static void GroundShockwave(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive)
+        {
+            Runner.StartCoroutine(ShockwaveRoutine(from, to, speed, width, fullBurst, onArrive));
+        }
+
+        static IEnumerator ShockwaveRoutine(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive)
+        {
+            from.y = 0.03f; to.y = 0.03f;
+            float dist = Vector3.Distance(from, to);
+            float dur = Mathf.Clamp(dist / Mathf.Max(1f, speed), 0.12f, 1.2f);
+            var lava = fullBurst ? new Color(0.95f, 0.45f, 1f, 0.95f) : new Color(1f, 0.42f, 0.10f, 0.95f);
+            var ring = NewSprite("Shockwave", RuntimeSpriteFactory.GetCircleSprite(256, 0.22f), lava, 26);
+            var core = NewSprite("ShockwaveCore", RuntimeSpriteFactory.GetSoftGlowSprite(96), new Color(1f, 0.8f, 0.4f, 0.8f), 27);
+            ring.transform.rotation = core.transform.rotation = Quaternion.Euler(90f, 0f, 0f); // 平铺地面
+            float t = 0f, sparkTimer = 0f;
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / dur);
+                var p = Vector3.Lerp(from, to, k);
+                ring.transform.position = p; core.transform.position = p + Vector3.up * 0.02f;
+                float s = width * Mathf.Lerp(0.6f, 1.25f, k);
+                ring.transform.localScale = new Vector3(s, s, 1f);
+                core.transform.localScale = new Vector3(s * 0.7f, s * 0.7f, 1f);
+                sparkTimer -= Time.deltaTime;
+                if (sparkTimer <= 0f)
+                {
+                    sparkTimer = 0.035f;
+                    HitBurst(p + new Vector3(UnityEngine.Random.Range(-0.3f, 0.3f), 0.1f, 0f), lava, width * 0.35f, 0.25f);
+                }
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(ring.gameObject);
+            UnityEngine.Object.Destroy(core.gameObject);
+            HitBurst(to + Vector3.up * 0.4f, lava, width * 1.2f, 0.22f);
+            onArrive?.Invoke();
+        }
+
+        /// <summary>命中爆闪 / 火星：一团面向镜头的柔光，放大后淡出。</summary>
+        public static void HitBurst(Vector3 pos, Color c, float size, float life = 0.18f)
+        {
+            Runner.StartCoroutine(BurstRoutine(pos, c, size, life));
+        }
+
+        static IEnumerator BurstRoutine(Vector3 pos, Color c, float size, float life)
+        {
+            var sr = NewSprite("HitBurst", RuntimeSpriteFactory.GetSoftGlowSprite(96), c, 31);
+            sr.transform.position = pos;
+            float t = 0f;
+            var rise = Vector3.up * UnityEngine.Random.Range(0.3f, 0.9f);
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / life);
+                FaceCamera(sr.transform);
+                sr.transform.position += rise * Time.deltaTime;
+                sr.transform.localScale = Vector3.one * size * Mathf.Lerp(0.5f, 1.3f, k);
+                sr.color = new Color(c.r, c.g, c.b, c.a * (1f - k));
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(sr.gameObject);
+        }
+
+        static readonly Dictionary<Texture2D, Sprite> s_texSprites = new Dictionary<Texture2D, Sprite>();
+
+        /// <summary>贴图 → 1 单位边长的居中 Sprite（按贴图缓存，不重复创建）。</summary>
+        static Sprite UnitSprite(Texture2D tex)
+        {
+            if (s_texSprites.TryGetValue(tex, out var sp) && sp != null) return sp;
+            sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f),
+                Mathf.Max(tex.width, tex.height), 0, SpriteMeshType.FullRect);
+            sp.name = "Fx_" + tex.name;
+            RuntimeSpriteFactory.Protect(sp);
+            s_texSprites[tex] = sp;
+            return sp;
+        }
+
+        /// <summary>
+        /// 贴图爆裂特效（如泣环命中的 vfx_purple_lightning_burst）：面向镜头，快速炸开 → 随机旋转 → 淡出。
+        /// tex 为空时回退到程序化柔光爆闪 HitBurst。
+        /// </summary>
+        public static void SpriteBurst(Vector3 pos, Texture2D tex, Color fallback, float size, float life = 0.32f)
+        {
+            if (tex == null) { HitBurst(pos, fallback, size, life * 0.7f); return; }
+            Runner.StartCoroutine(SpriteBurstRoutine(pos, UnitSprite(tex), size, life));
+        }
+
+        static IEnumerator SpriteBurstRoutine(Vector3 pos, Sprite sprite, float size, float life)
+        {
+            var sr = NewSprite("SpriteBurst", sprite, Color.white, 32);
+            sr.transform.position = pos;
+            float roll = UnityEngine.Random.Range(0f, 360f), spin = UnityEngine.Random.Range(-90f, 90f);
+            float t = 0f;
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / life);
+                float pop = 1f - (1f - Mathf.Min(1f, k * 3f)) * (1f - Mathf.Min(1f, k * 3f)); // 前 1/3 迅速炸开
+                FaceCamera(sr.transform);
+                sr.transform.rotation *= Quaternion.Euler(0f, 0f, roll + spin * t);
+                sr.transform.localScale = Vector3.one * size * Mathf.Lerp(0.35f, 1.1f, pop);
+                sr.color = new Color(1f, 1f, 1f, k < 0.45f ? 1f : 1f - (k - 0.45f) / 0.55f);
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(sr.gameObject);
+        }
+    }
+}

@@ -20,6 +20,47 @@ namespace SOA.Tests
             Assert.That(c.burst.fullBurstDamageMul, Is.EqualTo(1.5f).Within(1e-4));
             Assert.That(c.recoil.burstFire.kickAmplitude, Is.EqualTo(0.04f).Within(1e-4));
             Assert.That(c.recoil.heavy.kickAmplitude, Is.EqualTo(0.14f).Within(1e-4));
+            Assert.That(c.fire.shotDamage, Is.EqualTo(18f).Within(1e-4));
+            Assert.That(c.fire.autoAimRadius, Is.EqualTo(18f).Within(1e-4));
+            Assert.That(c.fire.burstGainOnDealt, Is.EqualTo(0.6f).Within(1e-4));
+            Assert.That(c.fire.burstGainOnHit, Is.EqualTo(0.5f).Within(1e-4));
+        }
+
+        [Test]
+        public void Validate_FlagsBadFireValues()
+        {
+            var cfg = new GameConfig();
+            cfg.combat.fire.shotDamage = 0f;
+            cfg.combat.fire.autoAimRadius = -0.1f;
+            cfg.combat.fire.burstGainOnHit = -1f;
+            var errors = new ConfigDatabase(cfg).Validate();
+            Assert.That(errors, Has.Some.Contains("combat.fire.shotDamage"));
+            Assert.That(errors, Has.Some.Contains("combat.fire.autoAimRadius"));
+            Assert.That(errors, Has.Some.Contains("combat.fire.burstGainOnHit"));
+        }
+
+        [Test]
+        public void EncounterStart_ResetsStanceCoverAndBurst()
+        {
+            var db = TestConfig.Load();
+            var s = new GameSession(db, 200f);
+            // 上一场残留：蹲伏中、掩体打碎、Burst 打进 Full。
+            s.Stance.EnterCover();
+            s.Cover.Absorb(s.Cover.Max + 10f);
+            s.Burst.AddGauge(db.Combat.burst.gaugeMax);
+            Assert.That(s.Burst.TryAdvance(BurstStage.I), Is.True);
+            Assert.That(s.Burst.TryAdvance(BurstStage.II), Is.True);
+            Assert.That(s.Burst.TryAdvance(BurstStage.III), Is.True);
+            Assume.That(s.Cover.Shattered && s.Burst.IsFullBurst && s.Stance.InCover);
+
+            var anyEncounter = db.Raw.encounters[0].encounterId;
+            s.StartEncounter(anyEncounter);
+
+            Assert.That(s.Stance.IsAiming, Is.True, "新遭遇应起身回 Aiming");
+            Assert.That(s.Cover.Shattered, Is.False, "新遭遇掩体应修满");
+            Assert.That(s.Cover.Ratio, Is.EqualTo(1f).Within(1e-4));
+            Assert.That(s.Burst.Idle, Is.True, "新遭遇 Burst 连携应清零");
+            Assert.That(s.Burst.Gauge, Is.EqualTo(0f));
         }
 
         [Test]

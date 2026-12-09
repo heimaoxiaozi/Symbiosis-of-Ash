@@ -45,5 +45,21 @@ namespace SOA.Core.Combat
             if (heavy) return recoil.heavy ?? new Data.RecoilStageDef();
             return recoil.burstFire ?? new Data.RecoilStageDef();
         }
+
+        /// <summary>按武器档位决定是否走重击档；Full Burst 期间所有武器一律走 heavy。</summary>
+        public static bool IsHeavy(Data.RecoilTier tier, bool fullBurst) =>
+            fullBurst || tier == Data.RecoilTier.Heavy;
+    }
+
+    /// <summary>单武器数值规则（纯 C#）。</summary>
+    public static class WeaponRules
+    {
+        /// <summary>单发基础伤害 = combat.fire.shotDamage × 武器 damageMul（Full Burst / 弱点倍率另乘）。</summary>
+        public static float BaseShotDamage(Data.FireTuningDef fire, Data.WeaponDef weapon)
+        {
+            float baseDmg = fire != null ? fire.shotDamage : new Data.FireTuningDef().shotDamage;
+            float mul = weapon != null ? weapon.damageMul : 1f;
+            return baseDmg * mul;
+        }
     }
 }

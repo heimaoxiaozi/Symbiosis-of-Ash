@@ -14,8 +14,8 @@ namespace SOA.Runtime
     /// - UI-02 右上角：魂质（Soul Essences）与变异提取物（Mutagenic Extracts）计数器 + 安全屋面板开关；
     /// - 顶部中央：序章五阶段状态横幅（订阅 ProloguePhaseChanged / PrologueCompleted，兼容读档 RestoreAndNotify）；
     /// - UI-03 中央：目标弱点锁定准星（TARGET_CRITICAL）；
-    /// - UI-04 / UI-05 左下角：哨音召回/集火按钮、翻滚按钮、虚拟摇杆；
-    /// - UI-06 / UI-07 右下角：普攻射击键、共生融合/超载充能大招键（含解除键）、2 个随行伙伴自动招式（EQUIPPED AUTO-SKILLS）冷却监视槽（纯展示不可点击）。
+    /// - UI-04 / UI-05 左下角：哨音召回/集火按钮、一键蹲伏（Cover）按钮、准星偏转摇杆；
+    /// - UI-06 / UI-07 右下角：普攻射击键、Burst 连携大招键（I/II/III → Full Burst）、2 个随行伙伴自动招式（EQUIPPED AUTO-SKILLS）冷却监视槽（纯展示不可点击）。
     /// </summary>
     public class CombatHudController : MonoBehaviour
     {
@@ -74,20 +74,40 @@ namespace SOA.Runtime
         [SerializeField] Text weakPointCritLabel;
         [SerializeField] Button weakPointTapBtn;
 
-        [Header("UI-04/05 哨音与翻滚")]
+        [Header("UI-04/05 哨音与一键蹲伏")]
         [SerializeField] Button whistleBtn;
         [SerializeField] Text whistleBtnLabel;
-        [SerializeField] Button rollBtn;
-        [SerializeField] Image rollCooldownOverlay;
+        [SerializeField] Button coverBtn;              // 一键全队蹲伏 / 起身（原翻滚键位复用）
+        [SerializeField] Image coverStateOverlay;      // 蹲伏时的状态高亮覆盖
 
-        [Header("UI-06/07 融合大招 / 普攻 / 伙伴自动招式监视槽")]
+        [Header("UI-06/07 Burst 连携 / 普攻 / 伙伴自动招式监视槽")]
         [SerializeField] Button basicAttackBtn;
-        [SerializeField] Button fusionBtn;
-        [SerializeField] Image fusionChargeFill;
-        [SerializeField] Image fusionRingBorder;
-        [SerializeField] Text fusionStateLabel;
-        [SerializeField] Button disengageBtn;
+        [SerializeField] Button burstBtn;
+        [SerializeField] Image burstGaugeFill;
+        [SerializeField] Image burstRingBorder;
+        [SerializeField] Text burstStageLabel;
+        [SerializeField] Image[] burstStagePips;       // I / II / III 分阶指示灯（点亮=已触发该段）
+        [Header("小队分阶 Burst（每人固定担当 I / II / III，按顺序接力）")]
+        [SerializeField] Button[] burstOwnerButtons;   // [0]=I [1]=II [2]=III，担当者由 Core 的 BurstOwnerOf 决定
+        [SerializeField] Text[] burstOwnerLabels;
+        [SerializeField] Image[] burstOwnerFrames;
+        [Header("三角色头像状态槽（与分阶 Burst 按钮同一张卡，下标同为 I / II / III 阶位）")]
+        [SerializeField] Image[] burstOwnerPortraits;  // 头像：从正式立绘按 rig.head 截取
+        [SerializeField] Image[] burstOwnerRings;      // Burst 充能环（Filled Radial）：轮到的那张卡显示共享能量
+        [SerializeField] Image[] burstOwnerHpFills;    // 角色 HP 条
+        [SerializeField] GameObject fullBurstBanner;    // Full Burst 增伤状态横幅
+        [SerializeField] Text fullBurstBannerText;
         [SerializeField] AutoSkillMonitorSlot[] companionAutoSkillSlots;
+
+        [Header("全队共享掩体血条（CoverState）")]
+        [SerializeField] GameObject coverBarRoot;
+        [SerializeField] Image coverBarFill;
+        [SerializeField] Text coverBarLabel;
+
+        [Header("首领 / 精英敌人血条（上半屏纵深）")]
+        [SerializeField] GameObject bossBarRoot;
+        [SerializeField] Image bossBarFill;
+        [SerializeField] Text bossBarNameText;
 
         [Header("事件提示条与预警脉冲")]
         [SerializeField] GameObject toastRoot;
@@ -141,16 +161,16 @@ namespace SOA.Runtime
         {
             if (weakPointReticleRing != null && !RuntimeSpriteFactory.IsUsable(weakPointReticleRing.sprite))
                 weakPointReticleRing.sprite = RuntimeSpriteFactory.GetGothicReticleSprite(512);
-            if (fusionBtn != null)
+            if (burstBtn != null)
             {
-                var baseImg = fusionBtn.GetComponent<Image>();
+                var baseImg = burstBtn.GetComponent<Image>();
                 if (baseImg != null && !RuntimeSpriteFactory.IsUsable(baseImg.sprite))
                     baseImg.sprite = RuntimeSpriteFactory.GetCircleSprite(512, 0f);
             }
-            if (fusionChargeFill != null && !RuntimeSpriteFactory.IsUsable(fusionChargeFill.sprite))
-                fusionChargeFill.sprite = RuntimeSpriteFactory.GetCircleSprite(512, 0f);
-            if (fusionRingBorder != null && !RuntimeSpriteFactory.IsUsable(fusionRingBorder.sprite))
-                fusionRingBorder.sprite = RuntimeSpriteFactory.GetCircleSprite(512, 0.14f);
+            if (burstGaugeFill != null && !RuntimeSpriteFactory.IsUsable(burstGaugeFill.sprite))
+                burstGaugeFill.sprite = RuntimeSpriteFactory.GetCircleSprite(512, 0f);
+            if (burstRingBorder != null && !RuntimeSpriteFactory.IsUsable(burstRingBorder.sprite))
+                burstRingBorder.sprite = RuntimeSpriteFactory.GetCircleSprite(512, 0.14f);
         }
 
         void OnEnable()
@@ -173,14 +193,26 @@ namespace SOA.Runtime
                 safehouseToggleBtn.onClick.AddListener(() => { if (safehousePanel != null) safehousePanel.TogglePanel(); });
             if (whistleBtn != null)
                 whistleBtn.onClick.AddListener(() => { if (player != null) player.ToggleWhistle(); });
-            if (rollBtn != null)
-                rollBtn.onClick.AddListener(() => { if (player != null) player.TriggerRoll(); });
+            if (coverBtn != null)
+                coverBtn.onClick.AddListener(() => { if (player != null) player.ToggleCover(); });
             if (basicAttackBtn != null)
                 basicAttackBtn.onClick.AddListener(() => { if (player != null) player.TriggerBasicShot(); });
-            if (fusionBtn != null)
-                fusionBtn.onClick.AddListener(() => { if (player != null) player.PressFusion(); });
-            if (disengageBtn != null)
-                disengageBtn.onClick.AddListener(() => { if (player != null) player.PressDisengage(); });
+            if (burstBtn != null)
+                burstBtn.onClick.AddListener(() => { if (player != null) player.PressBurst(); }); // 大圆键 = 交给下一段担当者
+            if (burstOwnerButtons != null)
+            {
+                for (int i = 0; i < burstOwnerButtons.Length; i++)
+                {
+                    if (burstOwnerButtons[i] == null) continue;
+                    var stage = (BurstStage)(i + 1);
+                    burstOwnerButtons[i].onClick.AddListener(() =>
+                    {
+                        if (player == null || _session == null) return;
+                        var owner = _session.BurstOwnerOf(stage); // 点击时再解析：随行编队可能已变化
+                        if (owner != null) player.PressBurstBy(owner);
+                    });
+                }
+            }
             if (weakPointTapBtn != null)
                 weakPointTapBtn.onClick.AddListener(() =>
                 {
@@ -217,7 +249,10 @@ namespace SOA.Runtime
 
             _session.Bus.Subscribe<ProloguePhaseChanged>(OnProloguePhaseChanged);
             _session.Bus.Subscribe<PrologueCompleted>(OnPrologueCompleted);
-            _session.Bus.Subscribe<FusionStateChanged>(OnFusionStateChanged);
+            _session.Bus.Subscribe<StanceChanged>(OnStanceChanged);
+            _session.Bus.Subscribe<CoverShattered>(OnCoverShattered);
+            _session.Bus.Subscribe<BurstStageAdvanced>(OnBurstStageAdvanced);
+            _session.Bus.Subscribe<FullBurstTriggered>(OnFullBurstTriggered);
             _session.Bus.Subscribe<WeakPointExposed>(OnWeakPointExposed);
             _session.Bus.Subscribe<SkillEvolved>(OnSkillEvolved);
             _session.Bus.Subscribe<CompanionSacrificed>(OnCompanionSacrificed);
@@ -237,7 +272,10 @@ namespace SOA.Runtime
             if (_session == null) return;
             _session.Bus.Unsubscribe<ProloguePhaseChanged>(OnProloguePhaseChanged);
             _session.Bus.Unsubscribe<PrologueCompleted>(OnPrologueCompleted);
-            _session.Bus.Unsubscribe<FusionStateChanged>(OnFusionStateChanged);
+            _session.Bus.Unsubscribe<StanceChanged>(OnStanceChanged);
+            _session.Bus.Unsubscribe<CoverShattered>(OnCoverShattered);
+            _session.Bus.Unsubscribe<BurstStageAdvanced>(OnBurstStageAdvanced);
+            _session.Bus.Unsubscribe<FullBurstTriggered>(OnFullBurstTriggered);
             _session.Bus.Unsubscribe<WeakPointExposed>(OnWeakPointExposed);
             _session.Bus.Unsubscribe<SkillEvolved>(OnSkillEvolved);
             _session.Bus.Unsubscribe<CompanionSacrificed>(OnCompanionSacrificed);
@@ -256,8 +294,10 @@ namespace SOA.Runtime
             UpdateVitals();
             UpdateEncounterProgress();
             UpdateCorpseBagBanner();
-            UpdateWhistleAndRoll();
-            UpdateFusion();
+            UpdateWhistleAndCover();
+            UpdateBurst();
+            UpdateCoverBar();
+            UpdateBossBar();
             UpdateCompanionAutoSkillMonitors();
             UpdateWeakPointReticle();
 
@@ -279,9 +319,6 @@ namespace SOA.Runtime
         {
             if (ashPortraitImage == null || _session == null) return;
             string desired = "ash";
-            if ((_session.Fusion.State == FusionState.Armor || _session.Fusion.State == FusionState.Overload)
-                && _session.Fusion.Partner != null)
-                desired = "fusion_" + _session.Fusion.Partner.defId;
             if (desired == _currentPortraitKey) return;
             _currentPortraitKey = desired;
             var sp = ConceptArtRegistry.Current != null ? ConceptArtRegistry.Current.GetPortraitSprite(desired) : null;
@@ -367,7 +404,7 @@ namespace SOA.Runtime
                 corruptionBadgeText.text = $"侵蚀 Lv.{p.corruptionLevel}";
         }
 
-        void UpdateWhistleAndRoll()
+        void UpdateWhistleAndCover()
         {
             if (player == null) return;
             if (whistleBtnLabel != null)
@@ -388,64 +425,227 @@ namespace SOA.Runtime
                         break;
                 }
             }
-            if (rollCooldownOverlay != null)
-                rollCooldownOverlay.fillAmount = player.RollCooldownRatio;
+            // 蹲伏状态高亮：Cover 时亮起青蓝覆盖，提示“全队已蹲伏”。
+            if (coverStateOverlay != null)
+            {
+                bool inCover = _session.Stance.InCover;
+                var c = inCover ? GothicUiTheme.SanityCyan : GothicUiTheme.IronBorder;
+                c.a = inCover ? 0.55f : 0f;
+                coverStateOverlay.color = c;
+            }
         }
 
-        void UpdateFusion()
+        void UpdateBurst()
         {
-            var f = _session.Fusion;
-            float gaugeMax = f.Def != null ? Mathf.Max(1f, f.Def.gaugeMax) : 100f;
-            float ratio = 0f;
-            Color ringColor = GothicUiTheme.IronBorder;
-            string label = "FUSION";
+            var b = _session.Burst;
+            float ratio;
+            Color ringColor;
+            string label;
 
-            switch (f.State)
+            switch (b.Stage)
             {
-                case FusionState.Charging:
-                    ratio = Mathf.Clamp01(f.Gauge / gaugeMax);
-                    bool ready = f.GaugeFull;
+                case BurstStage.None:
+                    ratio = Mathf.Clamp01(b.GaugeRatio);
+                    bool ready = b.GaugeFull;
                     ringColor = ready ? GothicUiTheme.FusionAmber : GothicUiTheme.IronBorder;
-                    label = ready ? "READY\n共生融合" : $"充能\n{Mathf.RoundToInt(ratio * 100f)}%";
+                    label = ready ? "READY\nBurst I" : $"充能\n{Mathf.RoundToInt(ratio * 100f)}%";
                     break;
-                case FusionState.Armor:
-                    ratio = f.Def != null && f.Def.armorDuration > 0f ? Mathf.Clamp01(f.StateTimer / f.Def.armorDuration) : 1f;
-                    ringColor = GothicUiTheme.FusionAmber;
-                    label = $"外骨骼\n{f.StateTimer:0.0}s\n(再按超载)";
-                    break;
-                case FusionState.Overload:
+                case BurstStage.Full:
                     ratio = 1f;
                     ringColor = GothicUiTheme.OverloadViolet;
-                    label = $"极限超载\n{f.StateTimer:0.0}s";
+                    label = $"FULL BURST\n{b.FullBurstRemaining:0.0}s";
                     break;
-                case FusionState.Cooldown:
-                    ratio = f.Def != null && f.Def.disengageCooldown > 0f ? 1f - Mathf.Clamp01(f.StateTimer / f.Def.disengageCooldown) : 0f;
-                    ringColor = GothicUiTheme.MutedText;
-                    label = $"冷却中\n{f.StateTimer:0.0}s";
+                default: // I / II / III 连携窗口中
+                    ratio = 1f;
+                    ringColor = GothicUiTheme.FusionAmber;
+                    label = $"Burst {b.Stage}\n窗口 {b.WindowRemaining:0.0}s\n(按下一段)";
                     break;
             }
 
-            if (fusionChargeFill != null)
+            if (burstGaugeFill != null)
             {
-                fusionChargeFill.fillAmount = ratio;
-                fusionChargeFill.color =
-                    f.State == FusionState.Overload ? GothicUiTheme.OverloadViolet :
-                    f.State == FusionState.Cooldown ? new Color(0.34f, 0.30f, 0.30f, 0.85f) : // 冷却压暗
-                    GothicUiTheme.FusionAmber;
+                burstGaugeFill.fillAmount = ratio;
+                burstGaugeFill.color =
+                    b.Stage == BurstStage.Full ? GothicUiTheme.OverloadViolet : GothicUiTheme.FusionAmber;
             }
-            if (fusionRingBorder != null)
+            if (burstRingBorder != null)
             {
-                // 就绪时边框暖金微光脉动，明确区分“可释放”与“充能/冷却”
-                if (f.State == FusionState.Charging && f.GaugeFull)
+                if (b.Stage == BurstStage.None && b.GaugeFull)
                 {
                     float g = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f);
-                    fusionRingBorder.color = Color.Lerp(GothicUiTheme.FusionAmber, GothicUiTheme.MetalEdgeHot, g);
+                    burstRingBorder.color = Color.Lerp(GothicUiTheme.FusionAmber, GothicUiTheme.MetalEdgeHot, g);
                 }
-                else fusionRingBorder.color = ringColor;
+                else burstRingBorder.color = ringColor;
             }
-            if (fusionStateLabel != null) fusionStateLabel.text = label;
-            if (disengageBtn != null)
-                disengageBtn.gameObject.SetActive(f.State == FusionState.Armor || f.State == FusionState.Overload);
+            if (burstStageLabel != null) burstStageLabel.text = label;
+
+            // I/II/III 分阶指示灯：已达到的阶位点亮（Full 时三段全亮）。
+            if (burstStagePips != null)
+            {
+                int reached = b.Stage == BurstStage.Full ? 3 : (int)b.Stage; // None=0, I=1, II=2, III=3
+                for (int i = 0; i < burstStagePips.Length; i++)
+                {
+                    if (burstStagePips[i] == null) continue;
+                    bool lit = i < reached;
+                    burstStagePips[i].color = lit
+                        ? (b.Stage == BurstStage.Full ? GothicUiTheme.OverloadViolet : GothicUiTheme.FusionAmber)
+                        : GothicUiTheme.IronBorder;
+                }
+            }
+
+            UpdateBurstOwnerButtons(b);
+
+            if (fullBurstBanner != null && fullBurstBanner.activeSelf != b.IsFullBurst)
+                fullBurstBanner.SetActive(b.IsFullBurst);
+            if (b.IsFullBurst && fullBurstBannerText != null)
+                fullBurstBannerText.text = $"FULL BURST · 全队增伤 ×{_session.CombatTuning.burst.fullBurstDamageMul:0.0} · {b.FullBurstRemaining:0.0}s";
+        }
+
+        /// <summary>
+        /// 三人分阶 Burst 按钮：标签 = 阶位 + 担当者名；轮到该段（能量满起手 / 窗口内衔接）时金色脉动可点，
+        /// 已触发的段点亮（Full 时紫色），未轮到或担当者不在小队时置灰不可点。
+        /// </summary>
+        void UpdateBurstOwnerButtons(BurstController b)
+        {
+            if (burstOwnerButtons == null) return;
+            int reached = b.Stage == BurstStage.Full ? 3 : (int)b.Stage;
+            for (int i = 0; i < burstOwnerButtons.Length; i++)
+            {
+                var stage = (BurstStage)(i + 1);
+                string owner = _session.BurstOwnerOf(stage);
+                bool canFire = owner != null && _session.CanBurstBy(owner);
+                bool done = i < reached;
+                var btn = burstOwnerButtons[i];
+                if (btn != null && btn.interactable != canFire) btn.interactable = canFire;
+
+                if (burstOwnerLabels != null && i < burstOwnerLabels.Length && burstOwnerLabels[i] != null)
+                {
+                    string roman = i == 0 ? "I" : i == 1 ? "II" : "III";
+                    burstOwnerLabels[i].text = $"{BurstOwnerName(owner)} · BURST {roman}";
+                    burstOwnerLabels[i].color = owner == null ? GothicUiTheme.MutedText
+                        : (canFire || done ? GothicUiTheme.BoneText : GothicUiTheme.MutedText);
+                }
+                UpdateOwnerCard(i, stage, owner, b, canFire, done);
+
+                if (burstOwnerFrames != null && i < burstOwnerFrames.Length && burstOwnerFrames[i] != null)
+                {
+                    Color c;
+                    if (done) c = b.IsFullBurst ? GothicUiTheme.OverloadViolet : GothicUiTheme.FusionAmber;
+                    else if (canFire)
+                    {
+                        float g = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7f);
+                        c = Color.Lerp(GothicUiTheme.FusionAmber, GothicUiTheme.MetalEdgeHot, g);
+                    }
+                    else c = GothicUiTheme.IronBorder;
+                    burstOwnerFrames[i].color = c;
+                }
+            }
+        }
+
+        readonly string[] _cardPortraitKeys = new string[3];
+
+        /// <summary>头像 / 充能环 / HP 条。充能环：起手前在 Burst I 卡上显示共享能量，轮到某段时满环脉动，已触发段常亮。</summary>
+        void UpdateOwnerCard(int i, BurstStage stage, string owner, BurstController b, bool canFire, bool done)
+        {
+            if (burstOwnerPortraits != null && i < burstOwnerPortraits.Length && burstOwnerPortraits[i] != null)
+            {
+                string key = owner == SOA.Core.GameSession.HeroBurstOwnerId ? "ash" : owner;
+                if (key != _cardPortraitKeys[i])
+                {
+                    _cardPortraitKeys[i] = key;
+                    var sp = PortraitSprites.Get(key);
+                    burstOwnerPortraits[i].sprite = sp;
+                    burstOwnerPortraits[i].color = sp != null ? Color.white : GothicUiTheme.PanelBg;
+                }
+                // 担当者不在小队：头像压暗
+                var pc = burstOwnerPortraits[i].color;
+                float tint = owner == null ? 0.35f : 1f;
+                if (burstOwnerPortraits[i].sprite != null) burstOwnerPortraits[i].color = new Color(tint, tint, tint, pc.a);
+            }
+
+            if (burstOwnerRings != null && i < burstOwnerRings.Length && burstOwnerRings[i] != null)
+            {
+                var ring = burstOwnerRings[i];
+                float fill; Color c;
+                if (done) { fill = 1f; c = b.IsFullBurst ? GothicUiTheme.OverloadViolet : GothicUiTheme.FusionAmber; }
+                else if (canFire)
+                {
+                    fill = 1f;
+                    float g = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7f);
+                    c = Color.Lerp(GothicUiTheme.FusionAmber, GothicUiTheme.MetalEdgeHot, g);
+                }
+                else if (b.Idle && stage == BurstStage.I) { fill = Mathf.Clamp01(b.GaugeRatio); c = GothicUiTheme.FusionAmber; }
+                else { fill = 0f; c = GothicUiTheme.IronBorder; }
+                ring.fillAmount = fill;
+                ring.color = c;
+            }
+
+            if (burstOwnerHpFills != null && i < burstOwnerHpFills.Length && burstOwnerHpFills[i] != null)
+            {
+                float hp = 0f;
+                if (owner == SOA.Core.GameSession.HeroBurstOwnerId) hp = _session.Player.HpRatio;
+                else if (owner != null)
+                    foreach (var c in _session.Roster.Active)
+                        if (c != null && c.defId == owner) { hp = c.maxHp > 0f ? c.hp / c.maxHp : 0f; break; }
+                burstOwnerHpFills[i].fillAmount = Mathf.Clamp01(hp);
+                burstOwnerHpFills[i].color = hp < 0.3f ? GothicUiTheme.ErrorCrimson : GothicUiTheme.HpCrimson;
+            }
+        }
+
+        string BurstOwnerName(string owner)
+        {
+            if (owner == null) return "（无人担当）";
+            if (owner == SOA.Core.GameSession.HeroBurstOwnerId)
+                return _session.CombatTuning.hero != null ? _session.CombatTuning.hero.nameZh : "烬";
+            return _session.Db.HasCompanion(owner) ? _session.Db.Companion(owner).nameZh : owner;
+        }
+
+        void UpdateCoverBar()
+        {
+            if (coverBarRoot == null) return;
+            var cover = _session.Cover;
+            // NIKKE 式：底部横贯掩体耐久条常驻（Aiming / Cover 都显示）
+            bool show = true;
+            if (coverBarRoot.activeSelf != show) coverBarRoot.SetActive(show);
+            if (!show) return;
+
+            if (coverBarFill != null)
+            {
+                coverBarFill.fillAmount = cover.Ratio;
+                coverBarFill.color = cover.Shattered ? GothicUiTheme.ErrorCrimson
+                    : Color.Lerp(GothicUiTheme.ErrorCrimson, GothicUiTheme.SanityCyan, cover.Ratio);
+            }
+            if (coverBarLabel != null)
+                coverBarLabel.text = cover.Shattered
+                    ? "掩体碎裂 · 保护失效"
+                    : $"掩体耐久 COVER: {cover.Durability:0} / {cover.Max:0}";
+        }
+
+        void UpdateBossBar()
+        {
+            if (bossBarRoot == null) return;
+            // 优先首领，其次精英，取血量最高者作为纵深威胁目标。
+            EnemyActor target = null;
+            foreach (var e in EnemyActor.All)
+            {
+                if (e == null || !e.IsAlive || !(e.IsBoss || e.IsElite)) continue;
+                if (target == null || (e.IsBoss && !target.IsBoss) || e.Hp > target.Hp) target = e;
+            }
+            bool show = target != null;
+            if (bossBarRoot.activeSelf != show) bossBarRoot.SetActive(show);
+            if (!show) return;
+
+            if (bossBarFill != null)
+            {
+                bossBarFill.fillAmount = target.HpRatio;
+                bossBarFill.color = target.IsBoss ? GothicUiTheme.ErrorCrimson : GothicUiTheme.FusionAmber;
+            }
+            if (bossBarNameText != null)
+            {
+                string name = (!string.IsNullOrEmpty(target.MonsterId) && _session.Db.HasMonster(target.MonsterId))
+                    ? _session.Db.Monster(target.MonsterId).nameZh : (target.IsBoss ? "首领" : "精英");
+                bossBarNameText.text = $"{(target.IsBoss ? "◆ 首领 " : "◇ 精英 ")}{name}";
+            }
         }
 
         void UpdateCompanionAutoSkillMonitors()
@@ -591,18 +791,30 @@ namespace SOA.Runtime
             ShowToast("加油站安全屋篝火已点燃 · 开放世界正式解锁", GothicUiTheme.ReadyGreen);
         }
 
-        void OnFusionStateChanged(FusionStateChanged evt)
+        void OnStanceChanged(StanceChanged evt)
         {
-            if (evt.to == FusionState.Armor)
-            {
-                CombatFeedbackBus.RaiseCameraShake(0.28f, 0.25f);
-                ShowToast("共生融合：外骨骼装甲启动（划屏劈砍）", GothicUiTheme.FusionAmber);
-            }
-            else if (evt.to == FusionState.Overload)
-            {
-                CombatFeedbackBus.RaiseCameraShake(0.42f, 0.35f);
-                ShowToast("警告：极限超载启动（持续扣血 · 杀戮吸血）", GothicUiTheme.OverloadViolet);
-            }
+            if (evt.to == CombatStance.Cover)
+                ShowToast("全队蹲伏 · 掩体承伤中（起身恢复射击）", GothicUiTheme.SanityCyan, 1.6f);
+            else
+                ShowToast("全队起身 · 探身向纵深压制火力", GothicUiTheme.GoldTrim, 1.4f);
+        }
+
+        void OnCoverShattered(CoverShattered evt)
+        {
+            CombatFeedbackBus.RaiseCameraShake(0.30f, 0.26f);
+            ShowToast("掩体碎裂！保护失效，尽快起身或转移", GothicUiTheme.ErrorCrimson);
+        }
+
+        void OnBurstStageAdvanced(BurstStageAdvanced evt)
+        {
+            if (evt.to == BurstStage.I || evt.to == BurstStage.II || evt.to == BurstStage.III)
+                ShowToast($"Burst {evt.to} 命中 · 衔接下一段连携！", GothicUiTheme.FusionAmber, 1.4f);
+        }
+
+        void OnFullBurstTriggered(FullBurstTriggered evt)
+        {
+            CombatFeedbackBus.RaiseCameraShake(0.42f, 0.35f);
+            ShowToast($"FULL BURST！全队爆发增伤 {evt.duration:0}s", GothicUiTheme.OverloadViolet);
         }
 
         void OnWeakPointExposed(WeakPointExposed evt)
@@ -610,7 +822,7 @@ namespace SOA.Runtime
             _weakPointPulseTimer = 0.45f;
             if (_alertAudio != null && _weakPointClip != null) _alertAudio.PlayOneShot(_weakPointClip);
             // 紧凑战术提示，短促收起不长期遮挡战场
-            ShowToast("弱点暴露 · 点击准星处决", GothicUiTheme.ErrorCrimson, 1.6f);
+            ShowToast("弱点暴露 · 锁定射击 / AUTO AIM", GothicUiTheme.ErrorCrimson, 1.6f);
         }
         void OnSkillEvolved(SkillEvolved evt) => ShowToast($"招式质变：{evt.skillId} → {evt.newStage}", GothicUiTheme.GoldTrim);
         void OnCompanionSacrificed(CompanionSacrificed evt) => ShowToast("伙伴舍命替死！已陷入重伤，请送入安全屋疗养岗", GothicUiTheme.ErrorCrimson);
@@ -641,9 +853,9 @@ namespace SOA.Runtime
             switch (phase)
             {
                 case ProloguePhase.Phase1_Escape: return "序章 I · 绝望逃亡";
-                case ProloguePhase.Phase2_IronjawAmbush: return "序章 II · 铁颚伏击";
+                case ProloguePhase.Phase2_IronjawAmbush: return "序章 II · 铁证伏击";
                 case ProloguePhase.Phase3_FieldRescue: return "序章 III · 荒野救援";
-                case ProloguePhase.Phase4_FirstFusion: return "序章 IV · 初次共生融合";
+                case ProloguePhase.Phase4_FirstFusion: return "序章 IV · 初次爆裂连携";
                 case ProloguePhase.Phase5_GasStationCamp: return "序章 V · 加油站安全屋营地";
                 default: return "序章待命";
             }
@@ -653,10 +865,10 @@ namespace SOA.Runtime
         {
             switch (phase)
             {
-                case ProloguePhase.Phase1_Escape: return "逃亡 → 铁颚伏击 → 荒野救援 → 共生融合 → 加油站营地";
-                case ProloguePhase.Phase2_IronjawAmbush: return "铁颚挣断锁链压制领主 · 抓住红色弱点准星暴击";
-                case ProloguePhase.Phase3_FieldRescue: return "拔除钢筋止血结缘 · 与铁颚建立血肉共鸣";
-                case ProloguePhase.Phase4_FirstFusion: return "尸潮合围 · 激活右下角共生融合突围";
+                case ProloguePhase.Phase1_Escape: return "逃亡 → 铁证伏击 → 荒野救援 → 爆裂连携 → 加油站营地";
+                case ProloguePhase.Phase2_IronjawAmbush: return "铁证挣断锁链压制领主 · 抓住红色弱点准星暴击";
+                case ProloguePhase.Phase3_FieldRescue: return "拔除钢筋止血结缘 · 与铁证建立血肉共鸣";
+                case ProloguePhase.Phase4_FirstFusion: return "尸潮合围 · 蹲伏吃伤蓄能，底部 铁证 I → 泣环 II → 烬 III 接力 Full Burst 突围";
                 case ProloguePhase.Phase5_GasStationCamp: return "篝火已点燃 · 开放世界与安全屋编制已解锁";
                 default: return "";
             }

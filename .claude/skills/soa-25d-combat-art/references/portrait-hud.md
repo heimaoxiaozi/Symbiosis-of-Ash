@@ -1,7 +1,8 @@
 # 竖屏 9:16 战斗 HUD 规范（越肩掩体射击）
 
 > 对标 NIKKE。旧的摇杆移动 / 哨音 / 共生融合键 HUD 已退役。
-> 实现文件：`Runtime/UI/CombatHudController.cs`、`GothicUiTheme.cs`、`DamageNumberSpawner.cs`、`FloatingDamageText.cs`、`Runtime/Combat/WeakPointMarker.cs`、`Runtime/Input/OneThumbInput.cs`（阶段B 重写为准星拖拽 + 蹲伏 + Burst）。
+> 实现文件：`Runtime/UI/CombatHudController.cs`、`GothicUiTheme.cs`、`DamageNumberSpawner.cs`、`FloatingDamageText.cs`、`Runtime/Combat/WeakPointMarker.cs`、`Runtime/Combat/RecoilShaker.cs`、`Runtime/Input/OneThumbInput.cs`（阶段B 重写为准星拖拽 + 蹲伏 + Burst）。
+> HUD 控件由 `Editor/SandboxSceneBuilder.cs`（SOA → Build Combat Sandbox）生成并经 `SerializedObject.FindProperty` 布线，字段名须与 `CombatHudController` 保持一致。
 
 状态：✅ 已实现｜🔶 部分｜⬜ 待实现。
 
@@ -27,7 +28,7 @@
 | UI-06 | 下方居中 | **Burst 连携槽**：I → II → III → Full Burst，窗口内依次点亮可点触发 |
 | UI-07 | 左下 | 快捷战术道具（诱饵 / 肾上腺素 / 燃烧瓶等） |
 
-> 不再有虚拟摇杆（角色固定掩体位 / 自动走位）、哨音键、融合 / 超载键、翻滚键、伙伴自动招式监视槽。
+> 左下虚拟摇杆保留但只控制准星（Aim Only，阶段B 起不走位、不翻滚）。不再有融合 / 超载键、翻滚键。
 
 ## 2. 血条 / 理智条（沿用现有 vitals）
 
@@ -36,10 +37,11 @@
 - ⬜ **掉血延迟缓冲条**：HP 下加一层 `hpDelayFill`，受伤时 HP 立即跳、缓冲层停 0.35~0.5s 后 ~0.4s 追上；回血反向。Sanity 同构。
 - 数字小号 `BoneText`，不盖主体。
 
-## 3. 掩体血条（CoverDurability，新）
+## 3. 掩体血条（CoverDurability，🔶 已接数据）
 
+- 字段：`coverBarRoot/coverBarFill/coverBarLabel`，由 `UpdateCoverBar()` 每帧读 `GameSession.Cover.Ratio`。
 - 独立于主角 HP。Cover 态下承伤，填充层随 `Durability / MaxDurability` 退行。
-- 临界（如 < 25%）边缘红脉冲预警；收到 `CoverShattered` 播一次碎裂特效 + 屏幕边缘红脉冲，并把血条置灰/收起，提示「失去掩体保护」。
+- 临界（如 < 25%）边缘红脉冲预警；收到 `CoverShattered`（`OnCoverShattered` 处理）播一次碎裂特效 + 屏幕边缘红脉冲，并把血条置灰/收起，提示「失去掩体保护」。⬜ 碎裂特效 / 边缘脉冲表现待补。
 
 ## 4. 准星与瞄准偏转
 
@@ -47,15 +49,17 @@
 - 准星拖动驱动安全扇形偏转（Core `AimDeflection`）；到达扇形边界时准星加一层夹取提示（轻微描边 / 变色）。
 - `WeakPointExposed` 时准星切 `TARGET_CRITICAL` 高亮 + 短提示音 + 边缘红脉冲；点中调用弱点暴击入口。
 
-## 5. Burst 连携槽（I/II/III → Full Burst，新）
+## 5. Burst 连携槽（I/II/III → Full Burst，🔶 已接数据）
+
+- 字段：`burstOwnerButtons/burstOwnerLabels/burstOwnerFrames`（各 3 个：I 铁证 / II 泣环 / III 烬，点击 → `PlayerActor.PressBurstBy(owner)`，担当者由 `GameSession.BurstOwnerOf` 解析）、`burstBtn`（大圆键，→`PlayerActor.PressBurst()` = 交给下一段担当者）、`burstGaugeFill`、`burstRingBorder`、`burstStageLabel`、`burstStagePips`（3 颗，按已达阶位点亮，`Stage==Full?3:(int)Stage`）、`fullBurstBanner/fullBurstBannerText`。由 `UpdateBurst()` 每帧更新；`OnBurstStageAdvanced` / `OnFullBurstTriggered` 响应事件。
 
 | 状态 | 表现 |
 |---|---|
 | 蓄能中 | 能量环按 `Gauge` 填充，阶位键置灰 |
 | 可触发 I/II/III | 对应阶位键亮 `ReadyGreen`，连携窗口内可点；窗口剩余用细环倒计时 |
-| 已衔接 | 已点阶位打勾 / 高亮，等待下一阶位 |
-| Full Burst | 集满进入 Full Burst：全队强化横幅 + BGM + 短慢动作；`fullBurstLabel` 显示剩余时长 |
-| 窗口错过 | 连携中断、能量回落，阶位键复位（给一次轻微失败反馈） |
+| 已衔接 | 已点阶位 pip 点亮，等待下一阶位 |
+| Full Burst | 集满进入 Full Burst（10s、全队 1.5×）：`fullBurstBanner` 横幅 + `fullBurstBannerText` 剩余时长；⬜ BGM + 短慢动作待补 |
+| 窗口错过 | 连携中断、能量回落，阶位键 / pips 复位（给一次轻微失败反馈） |
 
 - 冷却 / 就绪 / 可触发不能只靠颜色：就绪有外扩光环，蓄能有环填充，色弱也能分。
 
@@ -67,6 +71,13 @@
 4. **提示层**：Toast / 横幅，最高但最克制（Boss > 波次 > 一般）。
 
 规则：飘字不挡准星（同目标飘字往外侧偏移）；同帧多飘字错开；字号按伤害取对数放大设上限。
+
+## 6.5 后坐力挫动（弹簧阻尼，🔶 已接 Core 参数）
+
+- `PlayerActor.FireAt` 开火时发 `CombatFeedbackBus.RaiseRecoil(IsFullBurst)`（Full Burst 走 `heavy` 档）。
+- `RecoilShaker`（挂在 player）订阅 `CombatFeedbackBus.RecoilRequested(heavy)`，用 Core 的 `SpringDamper.Step/Kick` + `RecoilProfile.Pick(CombatTuning, heavy)` 逐帧求解，沿 `kickAxisLocal` 挫动挂点，`delay` 计时后施力。
+- 参数（幅度 / 刚度 / 延迟 / 阻尼）来自 `rules.json` 的 `combat.recoil`（`burstFire` / `heavy` 两档），Core `ValidateRecoilStage` 校验范围；UI 不写死。
+- ⬜ 多部位（头 / 手 / 武器分件）弹簧阻尼待接 Spine / 拆件后扩展。
 
 ## 7. 验收清单
 

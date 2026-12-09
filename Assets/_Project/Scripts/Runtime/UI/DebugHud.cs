@@ -17,6 +17,8 @@ namespace SOA.Runtime
         [SerializeField] CompanionAgent[] companions;
         [SerializeField] EncounterRunner encounter;
         [SerializeField] bool showAiScores = true;
+        [Tooltip("沙盒调试按钮与信息面板。默认隐藏，保持战斗画面干净；Play 时按 F1 切换")]
+        [SerializeField] bool showSandboxTools = false;
 
         readonly StringBuilder _sb = new StringBuilder();
         GUIStyle _style;
@@ -43,6 +45,16 @@ namespace SOA.Runtime
             // 正式包不绘制（编辑器与 Development Build 中 Debug.isDebugBuild 为 true）。
             // 不再用已弃用的 DEVELOPMENT_BUILD 宏（Unity 6 警告 UAC0009）
             if (!Debug.isDebugBuild) return;
+            if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.F1)
+            {
+                showSandboxTools = !showSandboxTools;
+                Event.current.Use();
+            }
+            if (!showSandboxTools)
+            {
+                if (Event.current.type == EventType.Layout) s_blockingRects.Clear(); // 隐藏时不拦截触点
+                return;
+            }
             if (Event.current.type == EventType.Layout) s_blockingRects.Clear();
             var s = GameBootstrap.Session;
             if (s == null) return;
@@ -59,7 +71,8 @@ namespace SOA.Runtime
 
             _sb.Clear();
             _sb.AppendLine($"<b>HP</b> {s.Player.hp:0}/{s.Player.maxHp:0}   理智上限 {s.Player.SanityMax:0}   侵蚀 {s.Player.corruptionLevel}");
-            _sb.AppendLine($"<b>融合</b> {s.Fusion.State}  能量 {s.Fusion.Gauge:0}  计时 {s.Fusion.StateTimer:0.0}");
+            _sb.AppendLine($"<b>架势</b> {s.Stance.Stance}  掩体 {s.Cover.Durability:0}/{s.Cover.Max:0}{(s.Cover.Shattered ? " 【碎裂】" : "")}");
+            _sb.AppendLine($"<b>Burst</b> {s.Burst.Stage}  能量 {s.Burst.Gauge:0}  {(s.Burst.IsFullBurst ? $"Full {s.Burst.FullBurstRemaining:0.0}s" : $"窗口 {s.Burst.WindowRemaining:0.0}s")}");
             if (player != null) _sb.AppendLine($"<b>哨音</b> {player.Whistle}");
             _sb.AppendLine($"<b>编制</b> {s.Roster.Count}/{s.Roster.Capacity}");
 
@@ -84,13 +97,13 @@ namespace SOA.Runtime
             GUI.Label(new Rect(Screen.width * 0.05f, Screen.height * 0.09f, w, Screen.height * 0.5f), _sb.ToString(), _style);
         }
 
-        /// <summary>沙盒便捷调试：右侧融合/解除、左上信息与 AI 开关、左下波次与状态控制。进 Unity 6.6 可直接点按验证。</summary>
+        /// <summary>沙盒便捷调试：右侧 Burst 连携/一键蹲伏、左上信息与 AI 开关、左下波次与状态控制。进 Unity 6.6 可直接点按验证。</summary>
         void DrawSandboxButtons()
         {
-            // 右侧：融合 / 解除
+            // 右侧：Burst 连携 / 一键蹲伏
             float bw = Screen.width * 0.28f, bh = Screen.height * 0.06f;
-            if (SandboxButton(new Rect(Screen.width - bw - 20, Screen.height - bh * 2.4f, bw, bh), "融合 / 超载") && player != null) player.PressFusion();
-            if (SandboxButton(new Rect(Screen.width - bw - 20, Screen.height - bh * 1.2f, bw, bh), "解除") && player != null) player.PressDisengage();
+            if (SandboxButton(new Rect(Screen.width - bw - 20, Screen.height - bh * 2.4f, bw, bh), "Burst 连携") && player != null) player.PressBurst();
+            if (SandboxButton(new Rect(Screen.width - bw - 20, Screen.height - bh * 1.2f, bw, bh), "蹲伏 / 起身") && player != null) player.ToggleCover();
 
             // 左上：信息 / AI 得分开关
             float tw = Screen.width * 0.2f, th = Screen.height * 0.045f;

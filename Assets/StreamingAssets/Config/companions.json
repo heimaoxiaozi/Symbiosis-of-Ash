@@ -2,8 +2,8 @@
   "companions": [
     {
       "id": "ironjaw",
-      "nameZh": "铁颚",
-      "nameEn": "Ironjaw",
+      "nameZh": "铁证",
+      "nameEn": "Iron Verdict",
       "lineage": "AbyssBeast",
       "role": "Tank",
       "dietGroup": "abyss_beast",
@@ -29,7 +29,15 @@
         "overloadLifesteal": 0.3,
         "overloadTriggerOwnerHp": 0.2,
         "disengageCooldown": 20
-      }
+      },
+      "weapon": {
+        "type": "PowerHammer",
+        "nameZh": "熔渣动力战锤",
+        "attackInterval": 1.8,
+        "damageMul": 2.8,
+        "recoilTier": "Heavy"
+      },
+      "burstStage": 1
     },
     {
       "id": "weeping_halo",
@@ -60,7 +68,15 @@
         "overloadLifesteal": 0.2,
         "overloadTriggerOwnerHp": 0.2,
         "disengageCooldown": 22
-      }
+      },
+      "weapon": {
+        "type": "ThornChakram",
+        "nameZh": "紫电荆棘环刃",
+        "attackInterval": 1.1,
+        "damageMul": 1.6,
+        "recoilTier": "BurstFire"
+      },
+      "burstStage": 2
     },
     {
       "id": "abyssal_executioner",

@@ -208,11 +208,10 @@ namespace SOA.Runtime
                 int slotIdx = i;
                 var c = i < r.Active.Count ? r.Active[i] : null;
                 bool isSel = c != null && c == selected;
-                bool isFusionPartner = c != null && _session.Fusion.Partner == c;
 
                 string label = c == null
                     ? $"[出战槽 {i + 1}] 空位"
-                    : $"{_session.Db.Companion(c.defId).nameZh} · 阶位 {c.tier}\nHP {c.hp:0}/{c.maxHp:0} | 稳定 {c.geneStability:0}%{(isFusionPartner ? " ★融合对象" : "")}";
+                    : $"{_session.Db.Companion(c.defId).nameZh} · 阶位 {c.tier}\nHP {c.hp:0}/{c.maxHp:0} | 稳定 {c.geneStability:0}%";
 
                 var btn = GothicUiTheme.CreateButton(
                     $"ActiveSlot_{i}", activeSlotsContainer, label, 22,
@@ -226,7 +225,6 @@ namespace SOA.Runtime
                     if (c == null) return;
                     var all = GetAllCompanions();
                     _selectedCompanionIndex = all.IndexOf(c);
-                    _session.SelectFusionPartner(c);
                     RefreshAll();
                 });
             }

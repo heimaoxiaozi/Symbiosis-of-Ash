@@ -5,7 +5,7 @@ namespace SOA.Runtime
 {
     /// <summary>
     /// 左下角暗黑哥特虚拟摇杆（UI-05）：
-    /// 拖拽控制主角移动，双击摇杆盘面可触发翻滚闪避。
+    /// 拖拽 = 准星偏移（Aim Only，阶段B 起战斗中不再移动 / 翻滚）。
     /// </summary>
     public class VirtualJoystickWidget : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
@@ -13,9 +13,6 @@ namespace SOA.Runtime
         [SerializeField] RectTransform outerRing;
         [SerializeField] RectTransform knob;
         [SerializeField] float maxRadius = 72f;
-        [SerializeField] float doubleTapRollWindow = 0.28f;
-
-        float _lastTapTime = -10f;
         bool _active;
 
         UnityEngine.UI.Image _knobImg;
@@ -66,11 +63,6 @@ namespace SOA.Runtime
         public void OnPointerDown(PointerEventData eventData)
         {
             _active = true;
-            if (Time.unscaledTime - _lastTapTime <= doubleTapRollWindow)
-            {
-                if (inputTarget != null) inputTarget.RequestRoll();
-            }
-            _lastTapTime = Time.unscaledTime;
             UpdateStick(eventData);
         }
 
@@ -84,7 +76,7 @@ namespace SOA.Runtime
         {
             _active = false;
             if (knob != null) knob.anchoredPosition = Vector2.zero;
-            if (inputTarget != null) inputTarget.SetVirtualMove(Vector2.zero);
+            if (inputTarget != null) inputTarget.SetVirtualAim(Vector2.zero);
         }
 
         void UpdateStick(PointerEventData eventData)
@@ -99,7 +91,7 @@ namespace SOA.Runtime
             if (inputTarget != null)
             {
                 Vector2 norm = maxRadius > 0.01f ? clamped / maxRadius : Vector2.zero;
-                inputTarget.SetVirtualMove(norm);
+                inputTarget.SetVirtualAim(norm);
             }
         }
     }

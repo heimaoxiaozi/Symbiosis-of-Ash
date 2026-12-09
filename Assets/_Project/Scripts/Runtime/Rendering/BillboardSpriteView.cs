@@ -65,18 +65,19 @@ namespace SOA.Runtime
     ///   └─ RigRoot（localScale.x 负责左右翻转）
     ///      ├─ BodyRoot（躯干：颠簸 / 前倾 / 呼吸）
     ///      │   ├─ HeadPivot（头部）
-    ///      │   ├─ HandPivot（手 / 武器 / 前爪）
+    ///      │   ├─ WeaponPivot（武器 / 发射轴心：随准星偏转、独立后坐）
+    ///      │   │   └─ HandPivot（手 / 武器 / 前爪）→ MuzzlePoint（枪口 / 挥击 / 抛掷起点）、WeaponSprite（可选独立武器拆件）
     ///      │   └─ MutationModules（器官变异部件）
     ///      ├─ FootPivot
     ///      │   ├─ FootL
     ///      │   └─ FootR
-    ///      └─ SpriteMesh（SkinnedMeshRenderer：一张立绘铺在网格上，
+    ///      └─ BodySprite（SkinnedMeshRenderer：一张立绘铺在网格上，
     ///                     按部位框给顶点分配骨骼权重，部位之间平滑过渡，没有接缝）
     ///
     /// 以后换成拆件 Sprite 或 Spine 时，可以沿用这些挂点名，或者另写一个 IActorView 实现。
     /// </summary>
     [DisallowMultipleComponent]
-    public class BillboardSpriteView : MonoBehaviour, IActorView, IActorAnimationIntents
+    public class BillboardSpriteView : MonoBehaviour, IActorView, IActorAnimationIntents, ICombatPoseView, IWeaponMountView, ICoverOcclusionView
     {
         [Header("身份")]
         [SerializeField] string artKey = "ash";
@@ -94,13 +95,37 @@ namespace SOA.Runtime
 
         [Header("2.5D 朝向")]
         [Tooltip("根节点后仰角度，适配俯视镜头，避免立绘被压扁")]
-        [Range(0f, 30f)] [SerializeField] float backTiltDegrees = 15f;
+        [Range(0f, 30f)] [SerializeField] float backTiltDegrees = 4f; // 超低机位越肩：镜头近乎平视，只留轻微后仰
         [Tooltip("左右翻转所用时间（秒）")]
         [SerializeField] float flipTime = 0.12f;
 
+        [Header("越肩战斗姿态（Cover 下沉 / 准星跟随）")]
+        [Tooltip("Cover 时整张立绘下沉的高度（相对立绘高度），缩到前排掩体线后方")]
+        [Range(0f, 0.95f)] [SerializeField] float coverSinkRatio = 0.56f; // 运行时由 CoverLineFitter 按透视算出（CoverOcclusion.CoverSinkRatio），保证蹲伏后整个人藏到墙后
+        [Tooltip("Cover 时的整体缩放")]
+        [Range(0.7f, 1f)] [SerializeField] float coverScale = 0.92f;
+        [Tooltip("Cover 时的亮度（1 = 不压暗）")]
+        [Range(0.3f, 1f)] [SerializeField] float coverBrightness = 0.72f;
+        [Tooltip("Aiming ↔ Cover 过渡时间（秒），指数平滑")]
+        [SerializeField] float coverBlendTime = 0.16f;
+        [Tooltip("准星满偏时立绘水平位移（相对立绘高度）")]
+        [Range(0f, 0.3f)] [SerializeField] float aimShiftRatio = 0.08f;
+        [Tooltip("准星满偏时立绘微倾角（度）")]
+        [Range(0f, 15f)] [SerializeField] float aimTiltDegrees = 5f;
+        [Tooltip("准星上抬时立绘上提（相对立绘高度），探身瞄高处")]
+        [Range(0f, 0.15f)] [SerializeField] float aimLiftRatio = 0.03f;
+        [Header("武器挂点（WeaponPivot）")]
+        [Tooltip("准星垂直满偏时武器抬 / 压角（度）")]
+        [Range(0f, 30f)] [SerializeField] float weaponPitchDegrees = 12f;
+        [Tooltip("准星水平满偏时武器摆角（度）")]
+        [Range(0f, 30f)] [SerializeField] float weaponYawDegrees = 7f;
+        [Tooltip("后坐时武器上挑（度 / 米后坐量）")]
+        [SerializeField] float recoilMuzzleClimb = 90f;
+
         [Header("地面")]
         [SerializeField] bool blobShadow = true;
-        [SerializeField] bool factionRing = true;
+        [Tooltip("脚底阵营光圈。NIKKE 式战斗画面默认关闭，只保留软投影")]
+        [SerializeField] bool factionRing = false;
         [Tooltip("投影 / 底圈相对角色宽度的比例")]
         [SerializeField] float groundScale = 0.6f;
 
@@ -122,6 +147,12 @@ namespace SOA.Runtime
         SkinnedMeshRenderer _smr;
         Mesh _mesh;
         Material _mat;
+        Texture2D _texIdle, _shownTex;   // 姿态整图：待机（sprite）/ 当前显示
+        bool _handEmpty;
+        float _attackPoseUntil = -1f, _burstPoseUntil = -1f;
+        // 当前显示的姿态图是否与本体同构图（rig 部位框对得上）：待机 / 出手图 = 1；掩体 / 爆发图（构图不同）= 0。
+        // 为 0 时不再按部位框扭动武器 / 手 / 头（只保留整体下沉、呼吸与 RecoilShaker 的整体微幅传导），避免错位撕扯与双重乱晃。
+        float _poseRig = 1f;
         Camera _cam;
         CharacterSpriteRegistry.Entry _rig;
         float _height, _width, _hover;
@@ -131,6 +162,16 @@ namespace SOA.Runtime
         Vector3 _targetVel, _vel;
         float _velStamp = -1f;
         float _moveBlend, _phase, _facing = 1f, _flip = 1f;
+        bool _facingExplicit; // 只有显式 SetFacing 过才按 baseFacing 翻转；否则保持原图朝向
+        bool _inCover;
+        Transform _weaponPivot, _muzzle, _holdPoint;
+        Vector3 _weaponRest, _barrelDir = Vector3.right;
+        float _weaponKick;
+        GameObject _weaponSprite;
+        Material _weaponMat;
+        float _coverBlend;            // 0 = Aiming，1 = Cover（平滑后）
+        float _aimX, _aimY;           // 准星偏移 -1..1（Actor 推送，已由 Core 平滑）
+        float _appliedBrightness = 1f;
         float _attackT = -1f, _flashT, _flashDur, _jitter;
         Color _flashColor = Color.white;
         Vector4 _jitterSigns;
@@ -198,6 +239,16 @@ namespace SOA.Runtime
             Build();
         }
 
+        /// <summary>整体明暗（Cover 压暗）：改材质主色，只在变化时写，避免每帧 SetColor。</summary>
+        void ApplyBrightness(float b)
+        {
+            if (_mat == null || Mathf.Abs(b - _appliedBrightness) < 0.004f) return;
+            _appliedBrightness = b;
+            var c = new Color(b, b, b, 1f);
+            if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", c);
+            if (_mat.HasProperty("_Color")) _mat.SetColor("_Color", c);
+        }
+
         public void SetMoveVelocity(Vector3 velocity)
         {
             velocity.y = 0f;
@@ -208,15 +259,22 @@ namespace SOA.Runtime
         public void TriggerAttack(Vector3 targetPos)
         {
             _attackT = 0f;
-            float dx = Vector3.Dot(targetPos - transform.position, CameraRight());
-            if (Mathf.Abs(dx) > 0.05f) SetFacing(dx);
+            // 越肩纵深交火：出招不再按目标左右翻转立绘（CLAUDE.md 红线 3 “不做横向翻转”），
+            // 朝向只由准星安全扇形偏转（PlayerActor.UpdateAim）驱动。需要显式朝向时仍可调用 SetFacing。
         }
 
         public void TriggerHit() => Flash(hitFlashColor, hitFlashDuration);
 
         public void SetFacing(float dirX)
         {
-            if (Mathf.Abs(dirX) > 0.0001f) _facing = Mathf.Sign(dirX);
+            if (Mathf.Abs(dirX) > 0.0001f) { _facing = Mathf.Sign(dirX); _facingExplicit = true; }
+        }
+
+        public void SetCombatPose(bool inCover, float aimX, float aimY)
+        {
+            _inCover = inCover;
+            _aimX = Mathf.Clamp(aimX, -1f, 1f);
+            _aimY = Mathf.Clamp(aimY, -1f, 1f);
         }
 
         // ======================= IActorAnimationIntents（接 Spine 2D 的只读预留） =======================
@@ -323,7 +381,17 @@ namespace SOA.Runtime
             _rigRoot.SetParent(transform, false);
             _body = NewPivot("BodyRoot", _rigRoot, ToLocal(_rig.bodyPivot));
             _head = NewPivot("HeadPivot", _body, ToLocal(_rig.head.pivot) - _body.localPosition);
-            _hand = NewPivot("HandPivot", _body, ToLocal(_rig.hand.pivot) - _body.localPosition);
+            // 武器 / 发射轴心：HandPivot（蒙皮骨骼，挂点名不变）挂在 WeaponPivot 下，准星偏转与后坐只动 WeaponPivot
+            _weaponPivot = NewPivot("WeaponPivot", _body, ToLocal(_rig.hand.pivot) - _body.localPosition);
+            _hand = NewPivot("HandPivot", _weaponPivot, Vector3.zero);
+            Vector2 muzzleUv = MuzzleUv();
+            _muzzle = NewPivot("MuzzlePoint", _hand, ToLocal(muzzleUv) - ToLocal(_rig.hand.pivot) + new Vector3(0f, 0f, -0.05f));
+            _holdPoint = _rig.holdPoint.x >= 0f
+                ? NewPivot("HoldPoint", _hand, ToLocal(_rig.holdPoint) - ToLocal(_rig.hand.pivot) + new Vector3(0f, 0f, -0.05f))
+                : _muzzle;
+            var barrel = ToLocal(muzzleUv) - ToLocal(_rig.hand.pivot);
+            _barrelDir = barrel.sqrMagnitude > 1e-6f ? barrel.normalized : Vector3.right;
+            _weaponRest = _weaponPivot.localPosition;
             _footPivot = NewPivot("FootPivot", _rigRoot, Vector3.zero);
             _footL = NewPivot("FootL", _footPivot, ToLocal(_rig.footL.pivot));
             _footR = NewPivot("FootR", _footPivot, ToLocal(_rig.footR.pivot));
@@ -332,7 +400,7 @@ namespace SOA.Runtime
             _footLRest = _footL.localPosition; _footRRest = _footR.localPosition;
 
             // 4. 蒙皮网格
-            var meshGo = new GameObject("SpriteMesh");
+            var meshGo = new GameObject("BodySprite");
             meshGo.transform.SetParent(_rigRoot, false);
             _smr = meshGo.AddComponent<SkinnedMeshRenderer>();
             var bones = new[] { _body, _head, _hand, _footL, _footR };
@@ -344,8 +412,13 @@ namespace SOA.Runtime
             _smr.localBounds = new Bounds(new Vector3(0f, _height * 0.5f + _hover, 0f), new Vector3(_width * 1.6f, _height * 1.6f, _width));
             _smr.shadowCastingMode = ShadowCastingMode.On;
             _smr.receiveShadows = true;
+            _smr.sortingOrder = 0; // 角色层：Alpha Clip（AlphaTest 队列，写深度），前景掩体为不透明几何、离镜头更近 → 深度测试保证掩体盖住下半身
             _mat = ActorMaterialFactory.CreateCutout(tex, "MatSprite_" + artKey);
+            _texIdle = _shownTex = tex;
+            _appliedBrightness = 1f; // 新材质主色为白，压暗状态需重新应用
             _smr.sharedMaterial = _mat;
+
+            BuildWeaponSprite();
 
             _built = true;
             ApplyVisualParts(null);
@@ -358,11 +431,108 @@ namespace SOA.Runtime
             if (_rigRoot != null) Destroy(_rigRoot.gameObject);
             if (_mesh != null) Destroy(_mesh);
             if (_mat != null) Destroy(_mat);
+            if (_weaponMat != null) Destroy(_weaponMat);
+            _weaponSprite = null; _weaponPivot = null; _muzzle = null; _holdPoint = null;
             _mutationOverlays.Clear();
             _built = false;
         }
 
         Vector3 ToLocal(Vector2 uv) => new Vector3((uv.x - 0.5f) * _width, uv.y * _height + _hover, 0f);
+
+        /// <summary>MuzzlePoint：art.json rig.muzzle；未配置时取 hand 部位框远端（按原图朝向）。</summary>
+        Vector2 MuzzleUv()
+        {
+            if (_rig.muzzle.x >= 0f) return _rig.muzzle;
+            var r = _rig.hand != null ? _rig.hand.rect : new Rect(0.5f, 0.5f, 0.2f, 0.2f);
+            return new Vector2(_rig.baseFacing >= 0 ? r.xMax : r.xMin, r.yMax);
+        }
+
+        /// <summary>
+        /// 可选独立武器拆件：挂在 HandPivot 下（随挥击摆动、随 WeaponPivot 偏转 / 后坐）。
+        /// 握把在贴图左中（朝右的武器），长度 = 握点到 MuzzlePoint 的距离。缺图时什么都不建（武器在本体立绘里）。
+        /// </summary>
+        void BuildWeaponSprite()
+        {
+            if (_rig.weaponTexture == null || _hand == null) return;
+            var tex = _rig.weaponTexture;
+            float len = Mathf.Max(0.2f, (_muzzle.localPosition).magnitude);
+            float h = len * tex.height / Mathf.Max(1f, tex.width);
+            _weaponSprite = new GameObject("WeaponSprite");
+            _weaponSprite.transform.SetParent(_hand, false);
+            _weaponSprite.transform.localPosition = new Vector3(0f, 0f, -0.04f); // 略靠镜头，压在本体前
+            _weaponSprite.transform.localRotation = Quaternion.FromToRotation(Vector3.right, new Vector3(_barrelDir.x, _barrelDir.y, 0f));
+            var mf = _weaponSprite.AddComponent<MeshFilter>();
+            var mr = _weaponSprite.AddComponent<MeshRenderer>();
+            var m = new Mesh { name = "WeaponQuad_" + artKey };
+            m.vertices = new[] { new Vector3(0f, -h * 0.5f, 0f), new Vector3(len, -h * 0.5f, 0f), new Vector3(0f, h * 0.5f, 0f), new Vector3(len, h * 0.5f, 0f) };
+            m.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) };
+            m.triangles = new[] { 0, 2, 1, 2, 3, 1 };
+            m.RecalculateBounds();
+            mf.sharedMesh = m;
+            _weaponMat = ActorMaterialFactory.CreateCutout(tex, "MatWeapon_" + artKey);
+            mr.sharedMaterial = _weaponMat;
+            mr.shadowCastingMode = ShadowCastingMode.On;
+        }
+
+        // ======================= IWeaponMountView =======================
+
+        public Transform WeaponPivot => _weaponPivot;
+        public Transform MuzzlePoint => _muzzle;
+        public Texture2D ProjectileTexture => _rig != null ? _rig.projectileTexture : null;
+        public float WorldHeight => _height;
+        public float AttackImpactDelay => anim.attackWindup + anim.attackStrike;
+        public void SetWeaponRecoil(float kick) => _weaponKick = kick;
+        public Texture2D HitVfxTexture => _rig != null ? _rig.hitVfxTexture : null;
+        /// <summary>同一帧立即换图：出手帧切空手图、接刃帧切回持刃图，绝不与飞行环刃同时出现两把。</summary>
+        public void SetHandEmpty(bool empty)
+        {
+            if (_handEmpty == empty) return;
+            _handEmpty = empty;
+            UpdatePoseTexture();
+        }
+
+        public Transform HoldPoint => _holdPoint != null ? _holdPoint : _muzzle;
+
+        public void SetCoverOcclusion(float occlusionRatio, float peekRatio)
+        {
+            coverSinkRatio = SOA.Core.Combat.CoverOcclusion.CoverSinkRatio(occlusionRatio, coverScale, peekRatio);
+        }
+
+        public void PulsePose(ActorPose pose, float seconds)
+        {
+            float until = Time.time + Mathf.Max(0.02f, seconds);
+            if (pose == ActorPose.Burst) _burstPoseUntil = Mathf.Max(_burstPoseUntil, until);
+            else _attackPoseUntil = Mathf.Max(_attackPoseUntil, until);
+        }
+
+        static readonly int s_baseMap = Shader.PropertyToID("_BaseMap");
+        static readonly int s_mainTex = Shader.PropertyToID("_MainTex");
+
+        /// <summary>
+        /// 姿态整图切换（同尺寸同对齐，共用蒙皮网格与 rig，只换材质贴图）：
+        ///   Cover（蹲伏过半）→ coverTexture；爆发脉冲 → burstTexture；武器离手 / 开火脉冲 → attackTexture；否则 → 待机 sprite。
+        ///   缺图逐级降级，最终保持待机图。
+        /// </summary>
+        void UpdatePoseTexture()
+        {
+            if (_mat == null || _rig == null || _texIdle == null) return;
+            Texture2D want = _texIdle;
+            float now = Time.time;
+            bool burst = now < _burstPoseUntil, attack = _handEmpty || now < _attackPoseUntil;
+            _poseRig = 1f;
+            // 投掷物在空中时不用掩体图（掩体图里手持环刃 → 会与飞行环刃同时出现两把），保持空手图随整体下沉
+            bool weaponAway = _handEmpty && _rig.attackTexture != null;
+            if (_coverBlend > 0.45f && _rig.coverTexture != null && !weaponAway) { want = _rig.coverTexture; _poseRig = 0f; }
+            else if (burst && _rig.burstTexture != null) { want = _rig.burstTexture; _poseRig = 0f; }
+            else if ((attack || burst) && _rig.attackTexture != null) want = _rig.attackTexture; // 无爆发图时降级为出手图
+            if (want == _shownTex) return;
+            _shownTex = want;
+            if (_mat.HasProperty(s_baseMap)) _mat.SetTexture(s_baseMap, want);
+            if (_mat.HasProperty(s_mainTex)) _mat.SetTexture(s_mainTex, want);
+        }
+
+        /// <summary>有整图出手姿态时，手部骨骼挥击角收小（动作主要由换图表达，避免撕扯）。</summary>
+        float HandSwingScale => _rig != null && _rig.attackTexture != null ? 0.35f : 1f;
 
         static Transform NewPivot(string name, Transform parent, Vector3 localPos)
         {
@@ -533,14 +703,23 @@ namespace SOA.Runtime
             _vel = Vector3.Lerp(_vel, _targetVel, 1f - Mathf.Exp(-12f * dt));
             float speed01 = Mathf.Clamp01(_vel.magnitude / Mathf.Max(0.01f, anim.runSpeedReference));
             _moveBlend = Mathf.MoveTowards(_moveBlend, speed01 > 0.05f ? speed01 : 0f, dt * 4f);
-            float dx = Vector3.Dot(_vel, CameraRight());
-            if (Mathf.Abs(dx) > 0.15f && _attackT < 0f) _facing = Mathf.Sign(dx);
-
-            // 左右翻转：缩放 X 平滑过渡（看起来像转身）
-            float targetFlip = _facing * _rig.baseFacing;
+            // 越肩纵深：不再按移动速度左右翻转（红线 3）。默认按原图朝向绘制；
+            // 只有外部显式 SetFacing 时才翻转（保留给将来需要侧身的单位），平滑过渡看起来像转身。
+            float targetFlip = _facingExplicit ? _facing * _rig.baseFacing : 1f;
             _flip = Mathf.MoveTowards(_flip, targetFlip, dt * 2f / Mathf.Max(0.01f, flipTime));
             float fx = Mathf.Abs(_flip) < 0.06f ? 0.06f * Mathf.Sign(targetFlip) : _flip;
-            _rigRoot.localScale = new Vector3(fx, 1f, 1f);
+            // ---- 越肩战斗姿态：Cover 平滑下沉 + 缩放 + 压暗；Aiming 探身复位，并随准星水平位移 / 微倾 ----
+            float coverK = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, coverBlendTime));
+            _coverBlend = Mathf.Lerp(_coverBlend, _inCover ? 1f : 0f, coverK);
+            float poseScale = Mathf.Lerp(1f, coverScale, _coverBlend);
+            float aimFree = 1f - _coverBlend; // 蹲伏时准星跟随减弱（人缩在掩体后）
+            _rigRoot.localScale = new Vector3(fx * poseScale, poseScale, poseScale);
+            _rigRoot.localPosition = new Vector3(
+                _aimX * aimShiftRatio * _height * aimFree,
+                -coverSinkRatio * _height * _coverBlend + _aimY * aimLiftRatio * _height * aimFree,
+                0f);
+            ApplyBrightness(Mathf.Lerp(1f, coverBrightness, _coverBlend));
+            UpdatePoseTexture();
 
             float fwd = _rig.baseFacing;          // 立绘空间里的“向前”
             float blend = _moveBlend;
@@ -549,9 +728,9 @@ namespace SOA.Runtime
             _phase += dt * anim.stepFrequency * Mathf.PI * 2f * Mathf.Max(blend, 0f);
             float s = Mathf.Sin(_phase);
 
-            // 移动步伐整体侧倾摇摆（随 flip 自然镜像）
+            // 移动步伐整体侧倾摇摆（随 flip 自然镜像）+ 准星偏转微倾（向准星方向倾身）
             float sway = s * anim.moveSideSway * blend;
-            _rigRoot.localRotation = Quaternion.Euler(0f, 0f, -sway);
+            _rigRoot.localRotation = Quaternion.Euler(0f, 0f, -sway - _aimX * aimTiltDegrees * aimFree);
 
             // ---- 攻击曲线 ----
             float atkHand = 0f, atkHead = 0f, atkBody = 0f, atkReach = 0f;
@@ -581,6 +760,7 @@ namespace SOA.Runtime
                     atkReach = Mathf.Lerp(anim.attackReach, 0f, e);
                 }
                 else _attackT = -1f;
+                atkHand *= HandSwingScale;
             }
 
             // ---- 受击：泛白 + 错位回弹 ----
@@ -623,6 +803,7 @@ namespace SOA.Runtime
                               - anim.lookTiltAngle * blend * fwd
                               + atkHead * fwd
                               + jA * _jitterSigns.w;
+            headAngle *= Mathf.Lerp(0.25f, 1f, _poseRig);
             _head.localRotation = Quaternion.Euler(0f, 0f, headAngle);
             _head.localPosition = _headRest + new Vector3(
                 _rig.locomotion == Locomotion.Quadruped ? atkReach * H * fwd : 0f,  // 四足扑咬：头部前探
@@ -640,8 +821,19 @@ namespace SOA.Runtime
                 handAngle = anim.armSwing * Mathf.Sin(_phase + Mathf.PI) * blend
                             + Mathf.Sin(t * 0.9f + _noiseSeed) * 1.5f * idle;              // 持械微晃
             }
-            _hand.localRotation = Quaternion.Euler(0f, 0f, handAngle + atkHand * fwd - jA * _jitterSigns.y);
-            _hand.localPosition = _handRest + new Vector3(atkReach * H * fwd, handLift, 0f);
+            _hand.localRotation = Quaternion.Euler(0f, 0f, (handAngle + atkHand * fwd - jA * _jitterSigns.y) * _poseRig);
+            _hand.localPosition = _handRest + new Vector3(atkReach * H * fwd, handLift, 0f) * _poseRig;
+
+            // ---- WeaponPivot：随准星在安全扇形内偏转（抬 / 压、左右摆），后坐沿枪管反向挫动并上挑；蹲伏时收枪 ----
+            if (_weaponPivot != null)
+            {
+                // 职责划分：WeaponPivot 只负责“准星偏转 + 枪管挫动”；整体蹲起 / 微倾在 RigRoot；RecoilShaker 只给 Actor 根节点极小的整体传导。
+                // 姿态图与本体不同构图（掩体 / 爆发）时 _poseRig = 0，武器层不再单独扭动，防止整图与武器层双重乱晃。
+                float aimRot = (_aimY * weaponPitchDegrees * fwd - _aimX * weaponYawDegrees) * aimFree * _poseRig;
+                float climb = _weaponKick * recoilMuzzleClimb * fwd * _poseRig;
+                _weaponPivot.localRotation = Quaternion.Euler(0f, 0f, aimRot + climb);
+                _weaponPivot.localPosition = _weaponRest - _barrelDir * (_weaponKick * _poseRig);
+            }
 
             // ---- 脚 / 四肢 / 翅膀 ----
             switch (_rig.locomotion)

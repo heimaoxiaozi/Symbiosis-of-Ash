@@ -1,0 +1,272 @@
+using System;
+using System.Collections;
+using System.Linq;
+using SOA.Core.Combat;
+using SOA.Core.Data;
+using UnityEngine;
+
+namespace SOA.Runtime
+{
+    /// <summary>
+    /// 单武器攻击表现（按配置 WeaponDef.type 分派三类，规则 / 伤害数值仍由 Core + Actor 决定）：
+    ///   AssaultRifle（烬）  ：WeaponPivot 已随准星偏转；开火 = 枪口焰 + 抛壳 + 弹道从 MuzzlePoint 飞向目标，
+    ///                        RecoilShaker 让 WeaponPivot 沿枪管高频挫动、本体微幅传导；命中立即结算。
+    ///   PowerHammer（铁证） ：战锤不离手，TriggerAttack 蓄力挥砸；挥击瞬间在 MuzzlePoint 正下方生成贴地熔岩冲击波，
+    ///                        沿地面推进到目标后才结算命中（重击后坐 + 镜头冲击）。
+    ///   ThornChakram（泣环）：持刃待机（idle_ready）→ 挥臂蓄力 → 出手瞬间切空手挥掷姿态（throw_release），从右手 MuzzlePoint
+    ///                        激活独立 ChakramProjectile，弧线飞向目标、命中爆裂（vfx_purple_lightning_burst）结算后回旋飞回手部隐藏，
+    ///                        本体恢复持刃待机。环刃在空中时不能再次出手（Busy）。
+    /// 挂点缺失（无 IWeaponMountView）时一律从角色胸口位置出手，不报错。
+    /// </summary>
+    [DisallowMultipleComponent]
+    public class WeaponPresenter : MonoBehaviour
+    {
+        [Tooltip("冲击波推进速度（米/秒）")]
+        [SerializeField] float shockwaveSpeed = 12f;
+        [Tooltip("冲击波宽度（米）")]
+        [SerializeField] float shockwaveWidth = 1.6f;
+        [Tooltip("环刃直径（米）")]
+        [SerializeField] float chakramSize = 0.55f;   // 与待机图里手持环刃等大：出手 / 接刃时无缝；远飞时由透视按深度自然缩小
+
+        WeaponDef _weapon;
+        IActorView _view;
+        IWeaponMountView _mount;
+        ChakramProjectile _chakram;
+        bool _swingPending;
+
+        public WeaponDef Weapon => _weapon;
+
+        /// <summary>武器表现是否占用中（环刃在空中 / 战锤挥砸未落地）——占用时调用方不应再次出手。</summary>
+        public bool Busy => (_chakram != null && _chakram.InFlight) || _swingPending;
+
+        public void Bind(WeaponDef weapon)
+        {
+            _weapon = weapon;
+            _view = ActorViews.Find(this);
+            _mount = GetComponentInChildren<IWeaponMountView>(true);
+        }
+
+        Vector3 MuzzlePos()
+        {
+            if (_mount == null) _mount = GetComponentInChildren<IWeaponMountView>(true);
+            if (_mount != null && _mount.MuzzlePoint != null) return _mount.MuzzlePoint.position;
+            return transform.position + Vector3.up * 1.1f;   // 兜底：胸口
+        }
+
+        Vector3 HoldPos()
+        {
+            if (_mount != null && _mount.HoldPoint != null) return _mount.HoldPoint.position;
+            return MuzzlePos();
+        }
+
+        /// <summary>Cover 架势下武器整体收起：不开火、不出手、不放分段技能（职责互斥）。</summary>
+        static bool InCover => GameBootstrap.Session != null && GameBootstrap.Session.Stance.InCover;
+
+        float Height => _mount != null && _mount.WorldHeight > 0f ? _mount.WorldHeight : 1.8f;
+
+        /// <summary>
+        /// 发起一次攻击。onHit 在“真正命中”时回调（步枪立即；战锤冲击波抵达；环刃飞到目标），参数为仍存活的目标或 null。
+        /// 返回 false 表示武器占用中，本次未出手（调用方别消耗攻击间隔）。
+        /// </summary>
+        public bool Attack(EnemyActor target, bool fullBurst, bool critTracer, Action<EnemyActor> onHit)
+        {
+            if (target == null || Busy || InCover) return false;
+            var type = _weapon != null ? _weapon.type : WeaponType.AssaultRifle;
+            bool heavy = RecoilProfile.IsHeavy(_weapon != null ? _weapon.recoilTier : RecoilTier.BurstFire, fullBurst);
+            switch (type)
+            {
+                case WeaponType.PowerHammer: return SwingHammer(target, fullBurst, heavy, onHit);
+                case WeaponType.ThornChakram: return ThrowChakram(target, fullBurst, heavy, onHit);
+                default: return FireRifle(target, fullBurst, heavy, critTracer, onHit);
+            }
+        }
+
+        // ---------------- 枪械射击类 ----------------
+
+        bool FireRifle(EnemyActor target, bool fullBurst, bool heavy, bool crit, Action<EnemyActor> onHit)
+        {
+            var muzzle = MuzzlePos();
+            CombatFeedbackBus.RaiseRecoil(transform, heavy);
+            WeaponFx.MuzzleFlash(muzzle, Height * 0.22f, fullBurst);
+            var cam = Camera.main;
+            var side = cam != null ? cam.transform.right : Vector3.right;
+            WeaponFx.ShellEject(muzzle - side * 0.15f, side);
+            var impact = target.transform.position + Vector3.up * 1.0f;
+            CombatFeedbackBus.RaiseShotTracer(muzzle, impact, crit);
+            // 开火姿态脉冲（ash_fire；Full Burst 时用爆发过载图 ash_burst_overload），缺图自动降级
+            _mount?.PulsePose(fullBurst ? ActorPose.Burst : ActorPose.Attack, 0.14f);
+            // 命中火花（hitVfxSprite，如 vfx_rifle_hit_spark；缺图回退程序化爆闪）
+            if (target.IsAlive)
+                WeaponFx.SpriteBurst(impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.3f,
+                    _mount != null ? _mount.HitVfxTexture : null, new Color(1f, 0.7f, 0.3f, 1f), (crit ? 0.95f : 0.6f) * (fullBurst ? 1.3f : 1f), 0.16f);
+            onHit?.Invoke(target.IsAlive ? target : null);
+            return true;
+        }
+
+        // ---------------- 近战挥击波类 ----------------
+
+        bool SwingHammer(EnemyActor target, bool fullBurst, bool heavy, Action<EnemyActor> onHit)
+        {
+            _view?.TriggerAttack(target.transform.position);   // 蓄力 → 挥砸（战锤不离手，随 HandPivot 摆动）
+            _mount?.PulsePose(ActorPose.Attack, (_mount != null ? _mount.AttackImpactDelay : 0.25f) + 0.2f); // 有挥锤姿态图时显示
+            StartCoroutine(HammerImpact(target, fullBurst, heavy, onHit));
+            return true;
+        }
+
+        IEnumerator HammerImpact(EnemyActor target, bool fullBurst, bool heavy, Action<EnemyActor> onHit)
+        {
+            _swingPending = true;
+            float delay = _mount != null ? _mount.AttackImpactDelay : 0.25f;
+            yield return new WaitForSeconds(delay);
+            CombatFeedbackBus.RaiseRecoil(transform, heavy);
+            CombatFeedbackBus.RaiseCameraShake(fullBurst ? 0.22f : 0.14f, 0.16f);
+            var from = MuzzlePos();
+            var to = target != null ? target.transform.position : from + Vector3.forward * 6f;
+            float speed = shockwaveSpeed * (fullBurst ? 1.4f : 1f);
+            float width = shockwaveWidth * (fullBurst ? 1.35f : 1f);
+            _swingPending = false;   // 挥砸已落地，冲击波自行推进
+            WeaponFx.GroundShockwave(from, to, speed, width, fullBurst, () =>
+            {
+                CombatFeedbackBus.RaiseCameraShake(0.08f, 0.1f);
+                onHit?.Invoke(target != null && target.IsAlive ? target : null);
+            });
+        }
+
+        // ---------------- 投掷回旋类 ----------------
+
+        void EnsureChakram()
+        {
+            if (_chakram == null)
+                _chakram = ChakramProjectile.CreateFor(transform, _mount != null ? _mount.ProjectileTexture : null, chakramSize,
+                    _mount != null ? _mount.HitVfxTexture : null);
+        }
+
+        bool ThrowChakram(EnemyActor target, bool fullBurst, bool heavy, Action<EnemyActor> onHit)
+        {
+            EnsureChakram();
+            if (_chakram.InFlight) return false;
+            _view?.TriggerAttack(target.transform.position);   // 持刃蓄力 → 挥臂
+            StartCoroutine(ReleaseChakram(target, fullBurst, heavy, onHit));
+            return true;
+        }
+
+        IEnumerator ReleaseChakram(EnemyActor target, bool fullBurst, bool heavy, Action<EnemyActor> onHit)
+        {
+            _swingPending = true;
+            float delay = (_mount != null ? _mount.AttackImpactDelay : 0.25f) * 0.7f; // 挥臂到最前时出手
+            yield return new WaitForSeconds(delay);
+            _swingPending = false;
+            if (target == null || !target.IsAlive || InCover) yield break;   // 挥臂途中蹲伏：收刃不出手
+            ReleaseNow(target, fullBurst ? 1.35f : 1f, heavy, onHit);
+        }
+
+        bool ReleaseNow(EnemyActor target, float speedScale, bool heavy, Action<EnemyActor> onHit)
+        {
+            if (!_chakram.Throw(MuzzlePos, target, onHit, speedScale, () => _mount?.SetHandEmpty(false), HoldPos)) return false;
+            {
+                _mount?.SetHandEmpty(true);                     // 出手瞬间：本体切空手挥掷姿态，手心只留紫电残光
+                CombatFeedbackBus.RaiseRecoil(transform, heavy); // 挥掷节奏回弹
+                WeaponFx.HitBurst(MuzzlePos(), new Color(0.75f, 0.45f, 1f, 0.9f), chakramSize * 0.55f, 0.16f);
+            }
+            return true;
+        }
+
+        // ---------------- Burst 分段技能（数值来自 Core BurstSkillRules / rules.json，这里只做表现与空间查询） ----------------
+
+        /// <summary>
+        /// 释放 Burst 分段技能：I 铁证破盾重击（加强版挥砸冲击波）；II 泣环紫电环刃群控爆裂（环刃命中点半径内全体）；
+        /// III 烬全速爆发（极短间隔连射）。onHit 对每个被命中的敌人各回调一次（伤害 / 暴露弱点由调用方按 plan 结算）。
+        /// 不受普通攻击的 Busy 限制（环刃在空中时等它飞回再出手）。
+        /// </summary>
+        public void BurstStrike(BurstStrikePlan plan, EnemyActor target, Action<EnemyActor> onHit)
+        {
+            if (!plan.IsValid || target == null || InCover) return;
+            var type = _weapon != null ? _weapon.type : WeaponType.AssaultRifle;
+            switch (type)
+            {
+                case WeaponType.PowerHammer:
+                    _view?.TriggerAttack(target.transform.position);
+                    _mount?.PulsePose(ActorPose.Burst, (_mount != null ? _mount.AttackImpactDelay : 0.25f) + 0.35f);
+                    CombatFeedbackBus.RaiseCameraShake(0.12f, 0.2f);   // 蓄力预兆
+                    StartCoroutine(HammerImpact(target, true, true, e =>
+                    {
+                        if (e != null) WeaponFx.HitBurst(e.transform.position + Vector3.up * 1.1f, new Color(1f, 0.55f, 0.15f, 1f), shockwaveWidth * 1.8f, 0.3f); // 破盾碎裂
+                        CombatFeedbackBus.RaiseHitStop(0.06f);
+                        onHit?.Invoke(e);
+                    }));
+                    break;
+                case WeaponType.ThornChakram:
+                    StartCoroutine(BurstChakram(plan, target, onHit));
+                    break;
+                default:
+                    StartCoroutine(BurstRifle(plan, target, onHit));
+                    break;
+            }
+        }
+
+        IEnumerator BurstChakram(BurstStrikePlan plan, EnemyActor target, Action<EnemyActor> onHit)
+        {
+            EnsureChakram();
+            float wait = 0f;
+            while ((_chakram.InFlight || _swingPending) && wait < 2f) { wait += Time.deltaTime; yield return null; } // 等普通出手 / 飞回
+            if (_chakram.InFlight || _swingPending) yield break;
+            if (target == null || !target.IsAlive) target = NearestTo(transform.position, 40f);
+            if (target == null) yield break;
+            _view?.TriggerAttack(target.transform.position);
+            _swingPending = true;
+            yield return new WaitForSeconds((_mount != null ? _mount.AttackImpactDelay : 0.25f) * 0.7f);
+            _swingPending = false;
+            if (target == null || !target.IsAlive) target = NearestTo(transform.position, 40f);
+            if (target == null || InCover) yield break;
+            var hitTex = _mount != null ? _mount.HitVfxTexture : null;
+            ReleaseNow(target, 1.5f, true, _ =>
+            {
+                // 紫电环刃群控爆裂：以环刃命中点为圆心的范围伤害（空间查询在 Runtime，判定公式在 Core）
+                var c = _chakram.transform.position;
+                WeaponFx.SpriteBurst(c, hitTex, new Color(0.78f, 0.45f, 1f, 1f), plan.radius * 1.7f, 0.5f);
+                CombatFeedbackBus.RaiseCameraShake(0.2f, 0.22f);
+                CombatFeedbackBus.RaiseHitStop(0.05f);
+                foreach (var e in EnemyActor.All.ToArray())
+                {
+                    if (e == null || !e.IsAlive) continue;
+                    var d = e.transform.position - c;
+                    if (BurstSkillRules.InRadius(d.x, d.z, plan.radius)) onHit?.Invoke(e);
+                }
+            });
+        }
+
+        IEnumerator BurstRifle(BurstStrikePlan plan, EnemyActor target, Action<EnemyActor> onHit)
+        {
+            var anchor = target.transform.position;
+            _mount?.PulsePose(ActorPose.Burst, plan.hits * plan.interval + 0.4f);   // 烬：爆发过载姿态贯穿整段连射
+            for (int i = 0; i < plan.hits; i++)
+            {
+                if (InCover) yield break;                      // 连射途中蹲伏：立即收枪停火
+                if (target == null || !target.IsAlive) target = NearestTo(anchor, 40f);
+                if (target == null) yield break;
+                anchor = target.transform.position;
+                FireRifle(target, true, true, i == plan.hits - 1, onHit);
+                CombatFeedbackBus.RaiseCameraShake(0.06f, 0.05f);   // Burst III 过载连射：逐发微震
+                if (plan.interval > 0f) yield return new WaitForSeconds(plan.interval);
+            }
+        }
+
+        static EnemyActor NearestTo(Vector3 pos, float radius)
+        {
+            EnemyActor best = null;
+            float bestD = radius * radius;
+            foreach (var e in EnemyActor.All)
+            {
+                if (e == null || !e.IsAlive) continue;
+                float d = (e.transform.position - pos).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = e; }
+            }
+            return best;
+        }
+
+        void OnDestroy()
+        {
+            if (_chakram != null) Destroy(_chakram.gameObject);
+        }
+    }
+}
