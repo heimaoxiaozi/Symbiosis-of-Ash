@@ -106,9 +106,10 @@ namespace SOA.Runtime
 
         [Header("程序化动效")]
         [SerializeField] ProceduralAnimProfile anim = new ProceduralAnimProfile();
-        [SerializeField] Color hitFlashColor = Color.white;
-        [SerializeField] float hitFlashDuration = 0.08f;
-        [SerializeField] float hitFlashIntensity = 1.6f;
+        [SerializeField] Color hitFlashColor = new Color(1f, 0.93f, 0.86f); // 暖白，避免冷白死白
+        [SerializeField] float hitFlashDuration = 0.07f;
+        [Tooltip("受击提亮强度（自发光 = 立绘 × 颜色 × 强度）。超过 1 细节开始洗白")]
+        [Range(0f, 1f)] [SerializeField] float hitFlashIntensity = 0.45f;
 
         [Header("网格")]
         [Range(4, 32)] [SerializeField] int gridColumns = 12;
@@ -590,7 +591,7 @@ namespace SOA.Runtime
                 {
                     // 受击泛白随计时平滑衰减回弹，而非生硬开关
                     float k = _flashT > 0f && _flashDur > 0.001f ? Mathf.Clamp01(_flashT / _flashDur) : 0f;
-                    _mat.SetColor(ActorMaterialFactory.EmissionColor, k > 0f ? _flashColor * (hitFlashIntensity * k) : Color.black);
+                    _mat.SetColor(ActorMaterialFactory.EmissionColor, k > 0f ? _flashColor * (Mathf.Min(hitFlashIntensity, 1f) * k) : Color.black);
                 }
             }
             _jitter = Mathf.MoveTowards(_jitter * Mathf.Exp(-anim.hitRecover * dt), 0f, dt * 0.5f);

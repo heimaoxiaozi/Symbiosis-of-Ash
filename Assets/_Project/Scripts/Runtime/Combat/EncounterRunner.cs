@@ -266,21 +266,17 @@ namespace SOA.Runtime
             wpCol.isTrigger = true;
             wpCol.radius = 0.65f * scale;
 
-            var vis = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            vis.name = "WeakPointVisual";
-            Destroy(vis.GetComponent<SphereCollider>());
+            // 世界空间弱点标记：细红环（原来是实心红球，会整块挡住怪物与飘字）。
+            // 用 SpriteRenderer + 程序化圆环，与脚底阵营光圈同一路径，不新建运行时 Shader / 材质。
+            var vis = new GameObject("WeakPointVisual");
             vis.transform.SetParent(wp.transform, false);
-            vis.transform.localScale = Vector3.one * (0.42f * scale);
-            var vr = vis.GetComponent<Renderer>();
-            if (vr != null)
-            {
-                var sh = ShaderLibrary.Unlit;
-                var m = new Material(sh);
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1f, 0.14f, 0.14f, 1f));
-                if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(1f, 0.14f, 0.14f, 1f));
-                vr.sharedMaterial = m;
-                vr.shadowCastingMode = ShadowCastingMode.Off;
-            }
+            vis.transform.localScale = Vector3.one * (0.55f * scale);
+            var vsr = vis.AddComponent<SpriteRenderer>();
+            vsr.sprite = ActorMaterialFactory.FactionRing;
+            vsr.color = new Color(1f, 0.24f, 0.18f, 0.9f);
+            vsr.sortingOrder = 5;
+            vsr.shadowCastingMode = ShadowCastingMode.Off;
+            vsr.receiveShadows = false;
 
             var enemy = go.AddComponent<EnemyActor>();
             enemy.ConfigureFromMonster(def, waveElite, waveBoss, OnMonsterKilled);

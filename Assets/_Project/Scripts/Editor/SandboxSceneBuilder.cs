@@ -422,19 +422,21 @@ namespace SOA.EditorTools
             // 4. UI-03 中央区域：弱点锁定准星（TARGET_CRITICAL）
             var reticleRoot = GothicUiTheme.CreateRect("UI03_WeakPointReticle", canvasGo.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(220f, 220f));
+                Vector2.zero, new Vector2(150f, 150f)); // 220 过大会整个盖住怪物与飘字
             var reticleHitImg = reticleRoot.gameObject.AddComponent<Image>();
-            reticleHitImg.color = new Color(1f, 0.22f, 0.18f, 0.01f);
+            reticleHitImg.color = new Color(1f, 1f, 1f, 0f); // 只做点击热区，不可见
             var reticleBtn = reticleRoot.gameObject.AddComponent<Button>();
             reticleBtn.targetGraphic = reticleHitImg;
 
             var reticleRing = GothicUiTheme.CreatePanel("ReticleRing", reticleRoot,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
-                new Color(1f, 0.22f, 0.18f, 0.95f));
+                new Color(1f, 0.24f, 0.20f, 0.85f));
+            ProceduralSpriteBinding.Bind(reticleRing, ProceduralSpriteKind.GothicReticle, 512); // 缺 Sprite 会变成红色实心方块
             reticleRing.raycastTarget = false;
 
             var reticleLbl = GothicUiTheme.CreateText("CritLabel", reticleRoot, "弱点锁定 ×3.0", 22, TextAnchor.LowerCenter, new Color(1f, 0.3f, 0.22f, 1f), true);
-            reticleLbl.rectTransform.anchoredPosition = new Vector2(0f, -130f);
+            reticleLbl.fontSize = 18;
+            reticleLbl.rectTransform.anchoredPosition = new Vector2(0f, -96f);
 
             // 5. UI-04 / UI-05 左下角：哨音指令 + 翻滚 + 虚拟摇杆
             var whistleBtn = GothicUiTheme.CreateButton("UI04_WhistleBtn", canvasGo.transform, "哨音\n(战术指令)", 22,
@@ -449,18 +451,22 @@ namespace SOA.EditorTools
             rollCd.type = Image.Type.Filled;
             rollCd.fillMethod = Image.FillMethod.Vertical;
             rollCd.raycastTarget = false;
+            rollCd.color = new Color(0f, 0f, 0f, 0.5f);
+            rollCd.transform.SetSiblingIndex(0); // 冷却遮罩放在文字下面，冷却中“翻滚 ROLL”仍清晰可读
 
             var stickOuter = GothicUiTheme.CreatePanel("UI05_VirtualJoystick", canvasGo.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                 new Vector2(48f, 64f), new Vector2(248f, 248f), new Color(0.12f, 0.11f, 0.11f, 0.80f), GothicUiTheme.IronBorder);
-            stickOuter.sprite = RuntimeSpriteFactory.GetCircleSprite(512, 0f); // 深色圆盘底座（预先赋值，摇杆组件便不再覆盖）
+            // 深色圆盘底座。程序化 Sprite 不是资源文件，场景保存后引用会丢，必须用 Binding 在运行时补回，否则会退化成灰底方框
+            ProceduralSpriteBinding.Bind(stickOuter, ProceduralSpriteKind.Circle, 512);
             var stickDial = GothicUiTheme.CreatePanel("JoystickDial", stickOuter.transform,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.MetalEdge);
-            stickDial.sprite = RuntimeSpriteFactory.GetJoystickDialSprite(512); // 外圈刻度 + 内侧暗纹
+            ProceduralSpriteBinding.Bind(stickDial, ProceduralSpriteKind.JoystickDial, 512); // 外圈刻度 + 内侧暗纹
             stickDial.raycastTarget = false;
             var stickKnob = GothicUiTheme.CreatePanel("JoystickKnob", stickOuter.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(96f, 96f), GothicUiTheme.GoldTrim);
+            ProceduralSpriteBinding.Bind(stickKnob, ProceduralSpriteKind.Circle, 256); // 摇杆中心圆头
             stickKnob.raycastTarget = false;
             var joyWidget = stickOuter.gameObject.AddComponent<VirtualJoystickWidget>();
             SetRef(joyWidget, "inputTarget", input);
@@ -477,11 +483,14 @@ namespace SOA.EditorTools
                 new Vector2(-42f, 64f), new Vector2(226f, 226f), GothicUiTheme.ObsidianBg, GothicUiTheme.FusionAmber);
             var fusionFill = GothicUiTheme.CreatePanel("FusionChargeFill", fusionBase.transform,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(-16f, -16f), GothicUiTheme.FusionAmber);
+            ProceduralSpriteBinding.Bind(fusionBase, ProceduralSpriteKind.Circle, 512);
+            ProceduralSpriteBinding.Bind(fusionFill, ProceduralSpriteKind.Circle, 512);
             fusionFill.type = Image.Type.Filled;
             fusionFill.fillMethod = Image.FillMethod.Radial360;
             fusionFill.raycastTarget = false;
             var fusionRing = GothicUiTheme.CreatePanel("FusionRing", fusionBase.transform,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.GoldTrim);
+            ProceduralSpriteBinding.Bind(fusionRing, ProceduralSpriteKind.Ring, 512, thickness: 0.14f);
             fusionRing.raycastTarget = false;
             var fusionBtn = fusionBase.gameObject.AddComponent<Button>();
             fusionBtn.targetGraphic = fusionBase;

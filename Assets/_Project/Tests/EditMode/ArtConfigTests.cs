@@ -127,7 +127,7 @@ namespace SOA.Tests
                 Assert.That(a.sprite, Does.EndWith(".png"), "立绘必须是去底后的 PNG: " + a.key);
                 Assert.That(a.rig, Is.Not.Null, "立绘缺少 rig: " + a.key);
             }
-            Assert.That(count, Is.GreaterThanOrEqualTo(6));
+            Assert.That(count, Is.GreaterThanOrEqualTo(7));
         }
 
         [Test]
@@ -144,6 +144,7 @@ namespace SOA.Tests
             Assert.That(db.Art("mob_rust_ghoul").sprite, Is.EqualTo("Characters/enemy_wild_demon.png"));
             Assert.That(db.Art("mob_rust_ghoul").rig.locomotion, Is.EqualTo(Locomotion.Quadruped));
             Assert.That(db.Art("mob_spire_acolyte").sprite, Is.EqualTo("Characters/enemy_cultist.png"));
+            Assert.That(db.Art("mob_rust_brute").sprite, Is.EqualTo("Characters/enemy_rust_brute.png"));
         }
 
         [Test]
@@ -177,6 +178,18 @@ namespace SOA.Tests
             var dir = Path.Combine(FindSpritesRoot(), "Characters");
             foreach (var meta in Directory.GetFiles(dir, "*.png.meta"))
                 StringAssert.DoesNotContain("textureShape: 2", File.ReadAllText(meta), meta);
+        }
+            [Test]
+        public void ModularPartSheets_AreNeverTheInGameFallback()
+        {
+            // 回归：mob_rust_brute 曾只有“多部位拼贴设定板”概念图（Enemy_Modular_*_Parts），
+            // 没有立绘时运行时回退去裁切它，实机画面出现部件拼贴。用部件拆解板当概念参考的条目必须配正式立绘。
+            var db = TestConfig.Load();
+            var bad = new List<string>();
+            foreach (var a in db.Raw.art)
+                if (!string.IsNullOrEmpty(a.concept) && a.concept.Contains("_Parts") && string.IsNullOrEmpty(a.sprite))
+                    bad.Add(a.key + " → " + a.concept);
+            Assert.That(bad, Is.Empty, "这些条目会在实机里显示设定板拼贴：" + string.Join("；", bad));
         }
     }
 }

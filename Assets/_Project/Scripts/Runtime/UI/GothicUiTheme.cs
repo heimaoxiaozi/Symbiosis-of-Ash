@@ -44,7 +44,7 @@ namespace SOA.Runtime
         public static void ApplyEtchedFrame(Image img, int size = 28, int border = 7)
         {
             if (img == null) return;
-            img.sprite = RuntimeSpriteFactory.GetEtchedFrameSprite(size, border);
+            ProceduralSpriteBinding.Bind(img, ProceduralSpriteKind.EtchedFrame, size, border); // 运行时也能补回 Sprite
             img.type = Image.Type.Sliced;
             img.color = Color.white; // 描边框已自带配色，避免再被染色
         }
@@ -53,7 +53,7 @@ namespace SOA.Runtime
         public static void ApplyBarFill(Image img)
         {
             if (img == null) return;
-            img.sprite = RuntimeSpriteFactory.GetBarFillSprite();
+            ProceduralSpriteBinding.Bind(img, ProceduralSpriteKind.BarFill);
         }
 
         public static Font GetDefaultFont()
@@ -116,7 +116,7 @@ namespace SOA.Runtime
             // 统一深炭黑半透明切角底板（bg 仅作极轻微染色以保留功能色识别），border 作为暗金/金属描边
             var rt = CreateRect(name, parent, anchorMin, anchorMax, pivot, anchoredPos, sizeDelta);
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = RuntimeSpriteFactory.GetButtonFrameSprite();
+            ProceduralSpriteBinding.Bind(img, ProceduralSpriteKind.ButtonFrame, 48, 14, 10); // 运行时也能补回 Sprite
             img.type = Image.Type.Sliced;
             img.color = Color.Lerp(Color.white, bg, 0.18f); // 近白，保留一点功能色倾向
 
@@ -142,6 +142,10 @@ namespace SOA.Runtime
             // 保证运行时整体替换（如哨音按钮切换指令）时不会与独立副标题错位。
             labelText = CreateText("Label", img.transform, label, fontSize, TextAnchor.MiddleCenter, BoneText, true);
             labelText.lineSpacing = 0.9f;
+            // 按钮文字加一圈深色描边，压在任何底色上都清晰可读
+            var labelOutline = labelText.gameObject.AddComponent<Outline>();
+            labelOutline.effectColor = new Color(0f, 0f, 0f, 0.9f);
+            labelOutline.effectDistance = new Vector2(1.2f, -1.2f);
             return btn;
         }
     }
