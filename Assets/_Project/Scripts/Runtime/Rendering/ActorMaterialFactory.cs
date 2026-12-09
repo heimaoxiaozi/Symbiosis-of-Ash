@@ -59,10 +59,10 @@ namespace SOA.Runtime
         static Sprite s_ring;
 
         /// <summary>柔和的黑色椭圆投影（中心不透明度约 55%，向外渐隐）。</summary>
-        public static Sprite BlobShadow => s_shadow != null ? s_shadow : (s_shadow = Radial("BlobShadow", 0f, 1f, 0.55f, Color.black));
+        public static Sprite BlobShadow => RuntimeSpriteFactory.IsUsable(s_shadow) ? s_shadow : (s_shadow = Radial("BlobShadow", 0f, 1f, 0.55f, Color.black));
 
         /// <summary>阵营底圈（白色圆环，由 SpriteRenderer.color 着色）。</summary>
-        public static Sprite FactionRing => s_ring != null ? s_ring : (s_ring = Radial("FactionRing", 0.62f, 0.92f, 1f, Color.white));
+        public static Sprite FactionRing => RuntimeSpriteFactory.IsUsable(s_ring) ? s_ring : (s_ring = Radial("FactionRing", 0.62f, 0.92f, 1f, Color.white));
 
         /// <summary>径向渐变：inner~outer（0~1 半径）之间的环带最亮，向两侧平滑衰减。inner=0 时为实心圆。</summary>
         static Sprite Radial(string name, float inner, float outer, float peakAlpha, Color color)
@@ -82,15 +82,17 @@ namespace SOA.Runtime
                 float dy = (y + 0.5f) / size * 2f - 1f;
                 float r = Mathf.Sqrt(dx * dx + dy * dy);
                 float a;
-                if (inner <= 0f) a = 1f - Mathf.SmoothStep(0.2f, 1f, r);               // 实心：中心实、边缘柔
-                else a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Abs(r - mid) / half);     // 环带
+                if (inner <= 0f) a = 1f - RuntimeSpriteFactory.Smoothstep(0.2f, 1f, r);               // 实心：中心实、边缘柔
+                else a = 1f - RuntimeSpriteFactory.Smoothstep(0f, 1f, Mathf.Abs(r - mid) / half);     // 环带
                 if (r > 1f) a = 0f;
                 var c = color; c.a = a * peakAlpha;
                 px[y * size + x] = c;
             }
             tex.SetPixels32(px);
             tex.Apply(false, true);
-            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            RuntimeSpriteFactory.Protect(sp);
+            return sp;
         }
     }
 }

@@ -38,9 +38,11 @@ namespace SOA.Runtime
 
         void OnDisable() => s_blockingRects.Clear();
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         void OnGUI()
         {
+            // 正式包不绘制（编辑器与 Development Build 中 Debug.isDebugBuild 为 true）。
+            // 不再用已弃用的 DEVELOPMENT_BUILD 宏（Unity 6 警告 UAC0009）
+            if (!Debug.isDebugBuild) return;
             if (Event.current.type == EventType.Layout) s_blockingRects.Clear();
             var s = GameBootstrap.Session;
             if (s == null) return;
@@ -138,6 +140,5 @@ namespace SOA.Runtime
             if (s != null) s.Player.hp = s.Player.maxHp;
             if (player != null) player.transform.position = new Vector3(0f, 0.05f, 0f);
         }
-#endif
     }
 }

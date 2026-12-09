@@ -28,14 +28,14 @@ namespace SOA.Runtime
             {
                 var img = outerRing.GetComponent<UnityEngine.UI.Image>();
                 // 外盘：带外圈刻度 + 内侧暗纹的刻度盘，提升质感
-                if (img != null && img.sprite == null) img.sprite = RuntimeSpriteFactory.GetJoystickDialSprite(256);
+                if (img != null && !RuntimeSpriteFactory.IsUsable(img.sprite)) img.sprite = RuntimeSpriteFactory.GetJoystickDialSprite(256);
             }
             if (knob != null)
             {
                 _knobImg = knob.GetComponent<UnityEngine.UI.Image>();
                 if (_knobImg != null)
                 {
-                    if (_knobImg.sprite == null) _knobImg.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0f);
+                    if (!RuntimeSpriteFactory.IsUsable(_knobImg.sprite)) _knobImg.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0f);
                     _knobIdleColor = _knobImg.color;
                 }
                 knob.localScale = Vector3.one;

@@ -290,7 +290,7 @@ namespace SOA.Runtime
         {
             var s = GameBootstrap.Session;
             s.Fusion.Disengage();
-            var runner = FindObjectOfType<EncounterRunner>();
+            var runner = FindAnyObjectByType<EncounterRunner>();
             if (runner != null && runner.IsEncounterActive)
             {
                 runner.TriggerWipe();
