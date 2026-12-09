@@ -20,6 +20,7 @@ namespace SOA.Core.Data
                 bonding = rules?.bonding ?? new BondingRulesDef(),
                 settlement = rules?.settlement ?? new SettlementRulesDef(),
                 corruption = rules?.corruption ?? new CorruptionRulesDef(),
+                combat = rules?.combat ?? new CombatTuningDef(),
             };
             if (rules?.zones != null) result.zones.AddRange(rules.zones);
             foreach (var p in contentParts)

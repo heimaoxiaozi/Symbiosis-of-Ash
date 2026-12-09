@@ -37,6 +37,16 @@ namespace SOA.Core
     public struct FeedingRejected { public string instanceId; public string foodId; }
     public struct FusionStateChanged { public Combat.FusionState from; public Combat.FusionState to; public string companionInstanceId; }
     public struct WeakPointExposed { public int targetId; public float duration; }
+
+    // ---- NIKKE-like 越肩掩体射击战斗事件（阶段A 新增；供镜头/HUD/音效/演出订阅） ----
+    // 全队一键切换 Aiming（探身射击）/ Cover（背身蹲伏）架势。
+    public struct StanceChanged { public Combat.CombatStance from; public Combat.CombatStance to; }
+    // 掩体耐久清零、保护失效。
+    public struct CoverShattered { }
+    // Burst 连携阶位推进：None→I→II→III→Full，或窗口超时回落到 None。
+    public struct BurstStageAdvanced { public Combat.BurstStage from; public Combat.BurstStage to; }
+    // Full Burst 触发（全队爆发增伤窗口开启）。
+    public struct FullBurstTriggered { public float duration; }
     public struct CompanionSacrificed { public string instanceId; }
     public struct PlayerRevived { public string campfireId; public int corruptionLevel; }
 

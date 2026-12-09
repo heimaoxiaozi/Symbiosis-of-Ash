@@ -1,7 +1,9 @@
-# CLAUDE.md — 蚀日血契 Symbiosis of Ash
+# CLAUDE.md — 蚀日血契：蚀日 Symbiosis of Ash: Eclipse
 
-9:16 竖屏开放世界 × 异变伙伴协同与血肉融合 ARPG。当前工程版本 **Unity 6000.6.12f1**（见 `ProjectSettings/ProjectVersion.txt`），C# 语言版本锁定 **9.0**。
-与 Google Antigravity 协同开发：Claude 负责核心系统架构、Utility AI、状态机、数值/规则代码、事件与剧情脚本结构；Antigravity 负责场景、资产管线、表现层与联调。
+9:16 竖屏 **越肩掩体射击 ARPG**，战斗对标《胜利女神：妮姬》（NIKKE）。当前工程版本 **Unity 6000.6.12f1**（见 `ProjectSettings/ProjectVersion.txt`），C# 语言版本锁定 **9.0**。
+与 Google Antigravity 协同开发：Claude 负责核心系统架构、战斗状态机（Aiming/Cover）、Burst 连携、掩体耐久、准星偏转、后坐力/弹簧阻尼参数、数值/规则代码、事件结构；Antigravity 负责场景、资产管线、表现层与联调。
+
+> 旧的「2.5D 哥特横向立绘 / 共生融合战斗核心 / 朝右横向射击」设定已整体退役，一律以 `docs/GDD.md` 与 `docs/ARCHITECTURE.md` 的新规范为准。养成 meta 系统（编制 2+3 / 结缘 / 投喂 / 放归 / 器官吞噬 / 异变阶位 / 存档 / 波次结算）当前阶段沿用现有底盘不动。
 
 - 设计总纲：`docs/GDD.md`
 - 完整架构说明：`docs/ARCHITECTURE.md`（改动架构前先读）
@@ -12,18 +14,18 @@
 1. **`Assets/_Project/Scripts/Core` 是纯 C#**：`SOA.Core.asmdef` 设置了 `noEngineReferences: true`，禁止 `using UnityEngine` / `UnityEditor`。所有玩法规则、数值、状态机、AI 打分只写在 Core。
 2. **Runtime 只做三件事**：读输入、做空间查询（距离、射线、敌人计数）并填进 Core、把 Core 的结果表现出来。不在 MonoBehaviour 里写规则判断或硬编码数值。
    - 运行时动态创建材质一律用 `ShaderLibrary.Lit / Unlit / Sprite`（来自 `Data/RenderingShaders.asset`），**不要用 `Shader.Find`**：没被引用的 Shader 打包时会被剔除，真机上显示成粉色。
-3. **角色外观只走 `IActorView`**（`Initialize / SetMoveVelocity / TriggerAttack / TriggerHit / SetFacing`）：默认实现 `BillboardSpriteView`（2.5D 立绘蒙皮 + 头手脚程序化动效），以后接 Spine 就另写一个实现，Actor 和 Core 都不用改。
-4. **统一入口**：Runtime 脚本之间不互相持有规则状态，一律通过 `GameBootstrap.Session`（`GameSession`）访问。伙伴出招走 `GameSession.ExecuteCompanionSkill`，主角受伤走 `GameSession.DamagePlayer`，吞噬器官走 `GameSession.DevourOrgan`。
+3. **角色外观只走 `IActorView`**：默认实现 `BillboardSpriteView`（**越肩背身纯透明底立绘** + 程序化动效；掩体与地面阴影由引擎运行时生成，不写进立绘），以后接 Spine 就另写一个实现，Actor 和 Core 都不用改。朝向由准星安全扇形偏转驱动（`Core/Combat/Aim`），**不做横向翻转**。
+4. **统一入口**：Runtime 脚本之间不互相持有规则状态，一律通过 `GameBootstrap.Session`（`GameSession`）访问。战斗状态切换走 `GameSession.Stance`（Aiming/Cover，一键全队蹲伏）、掩体承伤走 `GameSession.Cover`、爆裂连携走 `GameSession.Burst`（Burst I/II/III → Full Burst）。养成相关入口（`ExecuteCompanionSkill` / `DevourOrgan` 等）沿用。旧 `GameSession.Fusion` 共生融合在阶段 B 退役，由 Burst 替代。
 5. **数据驱动**：伙伴、招式、食物、食谱、器官、编制规则都在 `Assets/StreamingAssets/Config/*.json`。新增内容只改 JSON；新增一种 AI 输入信号，就在 `ContextKey` 加枚举，并在 `CompanionAgent.Fill()` 填值。JSON 字段用 camelCase，枚举写字符串。
    - **图片资产 ↔ 配置 id** 只在 `art.json` 维护（key、概念图路径、裁切）；**显示名**只在各配置的 `nameZh` / `nameEn`；**`id` 一旦进了存档就不能改**，改名只改显示名。改 art.json 后在 Unity 里点 SOA → Rebuild Concept Art Registry。
 6. **事件解耦**：剧情、演出、音效订阅 `EventBus` 事件（`Core/Common/GameEvents.cs`），不改战斗代码。
-7. **GDD 硬约束**：随行 1 主角 + 最多 2 伙伴；总持有上限 5（随行 2 + 驻守 3）；每只伙伴 2~4 个自动招式；招式分初生、成熟、灾厄三段；不用捕捉概率；不用等级经验条（改用异变阶位 I~V + 基因稳定度）。`ConfigDatabase.Validate()` 会检查其中一部分。
+7. **GDD 硬约束**：战斗为 9:16 越肩纵深 **Aiming / Cover** 双态 + **Burst I/II/III → Full Burst** 连携；弹道 / 重击 / 冲击波斜向远景（非横向侧射）；全队一键蹲伏切 Cover、掩体血条承伤、碎裂失保护；角色聚焦单武器（烬=战损突击步枪、泣环=紫电荆棘环刃、铁证=熔渣动力战锤）；角色自动开火 + 玩家手动 Burst/蹲伏（Utility AI 降级）。养成底盘（随行 2 + 驻守 3、异变阶位 I~V、不用捕捉概率 / 等级经验条）本阶段沿用。`ConfigDatabase.Validate()` 会检查其中一部分（含 `combat` 段范围）。
 8. **C# 9 兼容**：不用 file-scoped namespace、record、global using 等 C# 10+ 特性（保持与 Unity 2022.3 / Unity 6 都兼容）。
 9. **文件删除**：不要直接删除用户的文件，要删的移进 `_to_delete/`（已被 .gitignore 忽略），让用户自己确认后删除。
 
 ## 项目 Skill
 
-- `.claude/skills/soa-25d-combat-art/`：立绘出图与去底入库、art.json 部位绑定、2.5D 朝向与头/手/脚程序化动效、竖屏 9:16 战斗 HUD 规范。新增角色/怪物立绘或改 HUD 前先读它的 `SKILL.md`。
+- `.claude/skills/soa-25d-combat-art/`（文件夹名为历史遗留）：立绘出图与去底入库、art.json 部位绑定与切层、**越肩背身纵深朝向与准星偏转**、后坐力挫动 + 多部位弹簧阻尼动效、竖屏 9:16 战斗 HUD（蹲伏键 / 掩体血条 / Burst 连携槽 / 弱点 / 飘字）规范。新增角色/怪物立绘或改 HUD 前先读它的 `SKILL.md`。
 
 ## 验证命令
 
@@ -43,7 +45,7 @@ dotnet run --project tools/CoreTests -c Release
 ## 目录速览
 
 ```
-Assets/_Project/Scripts/Core/      纯 C# 规则层（Data / Roster / Bonding / Combat/UtilityAI / Combat/Fusion / Combat/Damage）
+Assets/_Project/Scripts/Core/      纯 C# 规则层（Data / Roster / Bonding / Combat/Stance / Combat/Cover / Combat/Aim / Combat/Burst / Combat/Feel / Combat/Damage / Combat/Encounter / Combat/UtilityAI[降级] / Combat/Fusion[阶段B退役]）
 Assets/_Project/Scripts/Runtime/   MonoBehaviour 表现层（Bootstrap / Input / Camera / Actors / Combat / UI）
 Assets/_Project/Scripts/Editor/    菜单 SOA → Build Combat Sandbox
 Assets/_Project/Tests/EditMode/    NUnit 测试
