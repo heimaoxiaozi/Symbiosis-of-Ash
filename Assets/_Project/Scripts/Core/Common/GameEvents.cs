@@ -42,6 +42,8 @@ namespace SOA.Core
     public struct StanceChanged { public Combat.CombatStance from; public Combat.CombatStance to; }
     // 掩体耐久清零、保护失效。
     public struct CoverShattered { }
+    // 掩体耐久分级变化：完好 / 受损 / 濒破 / 碎裂（供 HUD 血条配色、边缘预警脉冲、掩体受损贴图切换订阅）。
+    public struct CoverTierChanged { public Combat.CoverTier from; public Combat.CoverTier to; }
     // Burst 连携阶位推进：None→I→II→III→Full，或窗口超时回落到 None。
     public struct BurstStageAdvanced { public Combat.BurstStage from; public Combat.BurstStage to; }
     // Full Burst 触发（全队爆发增伤窗口开启）。

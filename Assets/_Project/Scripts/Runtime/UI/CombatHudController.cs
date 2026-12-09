@@ -251,6 +251,7 @@ namespace SOA.Runtime
             _session.Bus.Subscribe<PrologueCompleted>(OnPrologueCompleted);
             _session.Bus.Subscribe<StanceChanged>(OnStanceChanged);
             _session.Bus.Subscribe<CoverShattered>(OnCoverShattered);
+            _session.Bus.Subscribe<CoverTierChanged>(OnCoverTierChanged);
             _session.Bus.Subscribe<BurstStageAdvanced>(OnBurstStageAdvanced);
             _session.Bus.Subscribe<FullBurstTriggered>(OnFullBurstTriggered);
             _session.Bus.Subscribe<WeakPointExposed>(OnWeakPointExposed);
@@ -274,6 +275,7 @@ namespace SOA.Runtime
             _session.Bus.Unsubscribe<PrologueCompleted>(OnPrologueCompleted);
             _session.Bus.Unsubscribe<StanceChanged>(OnStanceChanged);
             _session.Bus.Unsubscribe<CoverShattered>(OnCoverShattered);
+            _session.Bus.Unsubscribe<CoverTierChanged>(OnCoverTierChanged);
             _session.Bus.Unsubscribe<BurstStageAdvanced>(OnBurstStageAdvanced);
             _session.Bus.Unsubscribe<FullBurstTriggered>(OnFullBurstTriggered);
             _session.Bus.Unsubscribe<WeakPointExposed>(OnWeakPointExposed);
@@ -612,13 +614,37 @@ namespace SOA.Runtime
             if (coverBarFill != null)
             {
                 coverBarFill.fillAmount = cover.Ratio;
-                coverBarFill.color = cover.Shattered ? GothicUiTheme.ErrorCrimson
-                    : Color.Lerp(GothicUiTheme.ErrorCrimson, GothicUiTheme.SanityCyan, cover.Ratio);
+                // 按耐久分级离散配色：完好青 / 受损琥珀 / 濒破（红 + 呼吸脉冲）/ 碎裂暗红。
+                Color baseCol;
+                switch (cover.Tier)
+                {
+                    case CoverTier.Shattered: baseCol = GothicUiTheme.ErrorCrimson; break;
+                    case CoverTier.Critical: baseCol = GothicUiTheme.ErrorCrimson; break;
+                    case CoverTier.Damaged: baseCol = GothicUiTheme.FusionAmber; break;
+                    default: baseCol = GothicUiTheme.SanityCyan; break;
+                }
+                if (cover.Tier == CoverTier.Critical)
+                {
+                    // 濒破时填充条做红色呼吸脉冲，色弱也能从亮度变化读出危急。
+                    float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f);
+                    baseCol = Color.Lerp(baseCol, Color.white, pulse * 0.35f);
+                }
+                coverBarFill.color = baseCol;
             }
             if (coverBarLabel != null)
+            {
+                string tierTag;
+                switch (cover.Tier)
+                {
+                    case CoverTier.Shattered: tierTag = "碎裂 · 保护失效"; break;
+                    case CoverTier.Critical: tierTag = "濒破"; break;
+                    case CoverTier.Damaged: tierTag = "受损"; break;
+                    default: tierTag = "完好"; break;
+                }
                 coverBarLabel.text = cover.Shattered
                     ? "掩体碎裂 · 保护失效"
-                    : $"掩体耐久 COVER: {cover.Durability:0} / {cover.Max:0}";
+                    : $"掩体 COVER [{tierTag}]: {cover.Durability:0} / {cover.Max:0}";
+            }
         }
 
         void UpdateBossBar()
@@ -803,6 +829,23 @@ namespace SOA.Runtime
         {
             CombatFeedbackBus.RaiseCameraShake(0.30f, 0.26f);
             ShowToast("掩体碎裂！保护失效，尽快起身或转移", GothicUiTheme.ErrorCrimson);
+        }
+
+        // 掩体耐久跨级反馈：进入濒破给边缘红脉冲预警 + 轻微震动与提示；受损/完好回落只提示。
+        void OnCoverTierChanged(CoverTierChanged evt)
+        {
+            switch (evt.to)
+            {
+                case CoverTier.Critical:
+                    _weakPointPulseTimer = Mathf.Max(_weakPointPulseTimer, 0.45f);
+                    CombatFeedbackBus.RaiseCameraShake(0.14f, 0.16f);
+                    ShowToast("掩体濒破！即将失去保护", GothicUiTheme.ErrorCrimson, 1.4f);
+                    break;
+                case CoverTier.Damaged:
+                    if (evt.from == CoverTier.Intact)
+                        ShowToast("掩体受损", GothicUiTheme.FusionAmber, 1.0f);
+                    break;
+            }
         }
 
         void OnBurstStageAdvanced(BurstStageAdvanced evt)

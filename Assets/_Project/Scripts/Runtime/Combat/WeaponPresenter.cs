@@ -71,13 +71,15 @@ namespace SOA.Runtime
         public bool Attack(EnemyActor target, bool fullBurst, bool critTracer, Action<EnemyActor> onHit)
         {
             if (target == null || Busy || InCover) return false;
-            var type = _weapon != null ? _weapon.type : WeaponType.AssaultRifle;
+            // 按“投送模式”分派（Hitscan / 贴地冲击波 / 回旋投射物），而非按角色/武器身份写死分支：
+            // 新增武器类型（狙击/霰弹等）只在 Core 的 WeaponArchetypes 登记投送模式即可复用此管线。
+            var delivery = WeaponArchetypes.DeliveryOf(_weapon);
             bool heavy = RecoilProfile.IsHeavy(_weapon != null ? _weapon.recoilTier : RecoilTier.BurstFire, fullBurst);
-            switch (type)
+            switch (delivery)
             {
-                case WeaponType.PowerHammer: return SwingHammer(target, fullBurst, heavy, onHit);
-                case WeaponType.ThornChakram: return ThrowChakram(target, fullBurst, heavy, onHit);
-                default: return FireRifle(target, fullBurst, heavy, critTracer, onHit);
+                case WeaponDelivery.GroundShockwave: return SwingHammer(target, fullBurst, heavy, onHit);
+                case WeaponDelivery.ReturningProjectile: return ThrowChakram(target, fullBurst, heavy, onHit);
+                default: return FireRifle(target, fullBurst, heavy, critTracer, onHit); // Hitscan
             }
         }
 
@@ -181,10 +183,10 @@ namespace SOA.Runtime
         public void BurstStrike(BurstStrikePlan plan, EnemyActor target, Action<EnemyActor> onHit)
         {
             if (!plan.IsValid || target == null || InCover) return;
-            var type = _weapon != null ? _weapon.type : WeaponType.AssaultRifle;
-            switch (type)
+            var delivery = WeaponArchetypes.DeliveryOf(_weapon);
+            switch (delivery)
             {
-                case WeaponType.PowerHammer:
+                case WeaponDelivery.GroundShockwave:
                     _view?.TriggerAttack(target.transform.position);
                     _mount?.PulsePose(ActorPose.Burst, (_mount != null ? _mount.AttackImpactDelay : 0.25f) + 0.35f);
                     CombatFeedbackBus.RaiseCameraShake(0.12f, 0.2f);   // 蓄力预兆
@@ -195,10 +197,10 @@ namespace SOA.Runtime
                         onHit?.Invoke(e);
                     }));
                     break;
-                case WeaponType.ThornChakram:
+                case WeaponDelivery.ReturningProjectile:
                     StartCoroutine(BurstChakram(plan, target, onHit));
                     break;
-                default:
+                default: // Hitscan
                     StartCoroutine(BurstRifle(plan, target, onHit));
                     break;
             }

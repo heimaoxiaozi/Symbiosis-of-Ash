@@ -8,7 +8,7 @@
 
 ## 0. 通用原则（不变）
 
-- **只做表现**：HUD 订阅 `EventBus`（`StanceChanged`、`CoverShattered`、`BurstStageAdvanced`、`FullBurstTriggered`、`WeakPointExposed`），只读 `GameSession`，不在 UI 写规则判断、不硬编码数值。
+- **只做表现**：HUD 订阅 `EventBus`（`StanceChanged`、`CoverShattered`、`CoverTierChanged`、`BurstStageAdvanced`、`FullBurstTriggered`、`WeakPointExposed`），只读 `GameSession`，不在 UI 写规则判断、不硬编码数值。
 - **颜色只取 `GothicUiTheme`**，不散落 `new Color(...)`。
 - **程序化 Sprite 必须用 `ProceduralSpriteBinding.Bind(...)`**：直接 `img.sprite = RuntimeSpriteFactory.Xxx()` 在场景 / 预制体保存后会丢引用，运行时退化成纯色直角方块（灰底框、准星红方块）。
 - **软边一律用 `RuntimeSpriteFactory.Smoothstep(edge0, edge1, x)`（GLSL 语义），禁止 `Mathf.SmoothStep`**（参数含义不同，误用会让圆 / 准星变成实心方块）。
@@ -39,7 +39,8 @@
 
 ## 3. 掩体血条（CoverDurability，🔶 已接数据）
 
-- 字段：`coverBarRoot/coverBarFill/coverBarLabel`，由 `UpdateCoverBar()` 每帧读 `GameSession.Cover.Ratio`。
+- 字段：`coverBarRoot/coverBarFill/coverBarLabel`，由 `UpdateCoverBar()` 每帧读 `GameSession.Cover.Ratio` 与 `Cover.Tier`。
+- **耐久分级（`CoverTier`：完好/受损/濒破/碎裂）**：填充条离散配色（完好青 / 受损琥珀 / 濒破红+呼吸脉冲 / 碎裂暗红），label 带 `[完好/受损/濒破]` 标签；跨级由 `OnCoverTierChanged` 响应 `CoverTierChanged`，濒破触发边缘红脉冲 + 轻微震动 + Toast。阈值 `combat.cover.damagedRatio`(0.6)/`criticalRatio`(0.25)。
 - 独立于主角 HP。Cover 态下承伤，填充层随 `Durability / MaxDurability` 退行。
 - 临界（如 < 25%）边缘红脉冲预警；收到 `CoverShattered`（`OnCoverShattered` 处理）播一次碎裂特效 + 屏幕边缘红脉冲，并把血条置灰/收起，提示「失去掩体保护」。⬜ 碎裂特效 / 边缘脉冲表现待补。
 

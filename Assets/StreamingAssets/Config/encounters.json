@@ -200,8 +200,8 @@
       "nameZh": "一区·锈蚀高架",
       "clearCondition": "BossDefeated",
       "waves": [
-        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 4 } ] },
-        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 2 }, { "monsterId": "mob_rust_brute", "count": 1 } ] },
+        { "waveId": "w1", "trigger": "Immediate", "formation": "Arc", "spawnStagger": 0.25, "depthBias": 0.55, "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 4 } ] },
+        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "formation": "Flank", "spawnStagger": 0.3, "depthBias": 0.5, "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 2 }, { "monsterId": "mob_rust_brute", "count": 1 } ] },
         { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_rust_tyrant", "count": 1 } ] }
       ],
       "completionDropTableId": ""
