@@ -110,7 +110,12 @@ namespace SOA.Runtime
 
         readonly BurstStageListener _burstSkill = new BurstStageListener();
 
-        void OnDisable() => _burstSkill.Unbind();
+        /// <summary>场上启用中的伙伴（CoverLineFitter 等表现层用，免去 FindObjectsByType 全场扫描）。</summary>
+        public static readonly System.Collections.Generic.List<CompanionAgent> Active = new System.Collections.Generic.List<CompanionAgent>();
+
+        void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+
+        void OnDisable() { Active.Remove(this); _burstSkill.Unbind(); }
 
         /// <summary>伙伴担当的 Burst 段（铁证 I 破盾重击 / 泣环 II 紫电环刃群控爆裂）：数值走 Core BurstSkillRules。</summary>
         void OnBurstStage(BurstStageAdvanced evt)

@@ -77,8 +77,10 @@ namespace SOA.Runtime
         void RefreshSquad()
         {
             _squad.Clear();
-            foreach (var p in FindObjectsByType<PlayerActor>(FindObjectsSortMode.None)) _squad.Add(p);
-            foreach (var c in FindObjectsByType<CompanionAgent>(FindObjectsSortMode.None)) _squad.Add(c);
+            // 不用 FindObjectsByType（Unity 6 已弃用带排序参数的重载）：主角单例 + 伙伴静态注册表
+            var player = FindAnyObjectByType<PlayerActor>();
+            if (player != null) _squad.Add(player);
+            foreach (var c in CompanionAgent.Active) if (c != null) _squad.Add(c);
         }
 
         static bool TryActor(Component c, out float height, out float z, out ICoverOcclusionView occ)
