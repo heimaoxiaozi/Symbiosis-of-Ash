@@ -18,17 +18,41 @@ namespace SOA.Runtime
         float _lastTapTime = -10f;
         bool _active;
 
+        UnityEngine.UI.Image _knobImg;
+        Color _knobIdleColor = new Color(1f, 1f, 1f, 1f);
+        float _knobScale = 1f;
+
         void Awake()
         {
             if (outerRing != null)
             {
                 var img = outerRing.GetComponent<UnityEngine.UI.Image>();
-                if (img != null && img.sprite == null) img.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f);
+                // 外盘：带外圈刻度 + 内侧暗纹的刻度盘，提升质感
+                if (img != null && img.sprite == null) img.sprite = RuntimeSpriteFactory.GetJoystickDialSprite(128);
             }
             if (knob != null)
             {
-                var img = knob.GetComponent<UnityEngine.UI.Image>();
-                if (img != null && img.sprite == null) img.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f);
+                _knobImg = knob.GetComponent<UnityEngine.UI.Image>();
+                if (_knobImg != null)
+                {
+                    if (_knobImg.sprite == null) _knobImg.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f);
+                    _knobIdleColor = _knobImg.color;
+                }
+                knob.localScale = Vector3.one;
+            }
+        }
+
+        void Update()
+        {
+            if (knob == null) return;
+            // 按住拖动时中心摇杆轻微放大 + 暖金高亮，松开平滑回弹
+            float target = _active ? 1.18f : 1f;
+            _knobScale = Mathf.MoveTowards(_knobScale, target, Time.unscaledDeltaTime * 6f);
+            knob.localScale = new Vector3(_knobScale, _knobScale, 1f);
+            if (_knobImg != null)
+            {
+                Color hot = Color.Lerp(_knobIdleColor, GothicUiTheme.MetalEdgeHot, 0.55f);
+                _knobImg.color = Color.Lerp(_knobIdleColor, hot, (_knobScale - 1f) / 0.18f);
             }
         }
 

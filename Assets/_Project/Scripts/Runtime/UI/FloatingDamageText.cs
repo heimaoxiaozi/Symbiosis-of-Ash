@@ -11,6 +11,7 @@ namespace SOA.Runtime
         [SerializeField] Text label;
         [SerializeField] float lifetime = 0.85f;
         [SerializeField] float riseSpeed = 95f;
+        [SerializeField] float heavyThreshold = 40f; // 超过此伤害按“高伤”分级表现
 
         RectTransform _rt;
         Vector3 _worldPos;
@@ -19,34 +20,68 @@ namespace SOA.Runtime
         Color _baseColor;
         Camera _cam;
 
+        // 分级表现参数（弱点/暴击 > 高伤 > 普通），由 Initialize 按类型填入
+        float _lifetime;
+        float _rise;
+        float _popScale;
+        float _popTime;
+
         public void Initialize(Text textComp, Camera cam, Vector3 worldPos, float amount, bool isCritical, bool isPlayerTarget)
         {
             if (textComp != null) label = textComp;
             _rt = GetComponent<RectTransform>();
             _cam = cam != null ? cam : Camera.main;
             _worldPos = worldPos;
-            _screenJitter = new Vector2(Random.Range(-28f, 28f), Random.Range(-10f, 18f));
+            _screenJitter = new Vector2(Random.Range(-26f, 26f), Random.Range(-8f, 16f));
             _elapsed = 0f;
+
+            int rounded = Mathf.RoundToInt(amount);
+            // 默认普通档
+            _lifetime = lifetime;
+            _rise = riseSpeed;
+            _popScale = 1.3f;
+            _popTime = 0.15f;
 
             if (label != null)
             {
                 if (isCritical)
                 {
-                    label.text = $"CRIT! -{Mathf.RoundToInt(amount)}";
-                    label.fontSize = 44;
-                    _baseColor = new Color(1f, 0.24f, 0.20f, 1f);
+                    // 弱点暴露命中 / 暴击：暖金大字 + 强弹跳 + 漂得更高更久
+                    label.text = $"弱点 -{rounded}";
+                    label.fontSize = 48;
+                    label.fontStyle = FontStyle.BoldAndItalic;
+                    _baseColor = GothicUiTheme.DamageWeak;
+                    _lifetime = lifetime * 1.2f;
+                    _rise = riseSpeed * 1.25f;
+                    _popScale = 1.7f;
+                    _popTime = 0.22f;
                 }
                 else if (isPlayerTarget)
                 {
-                    label.text = $"-{Mathf.RoundToInt(amount)}";
+                    // 主角受伤：赤红
+                    label.text = $"-{rounded}";
                     label.fontSize = 34;
-                    _baseColor = new Color(0.95f, 0.35f, 0.45f, 1f);
+                    label.fontStyle = FontStyle.Bold;
+                    _baseColor = GothicUiTheme.DamageOnPlayer;
+                }
+                else if (amount >= heavyThreshold)
+                {
+                    // 高伤：赤橙中字 + 中等弹跳
+                    label.text = $"{rounded}";
+                    label.fontSize = 40;
+                    label.fontStyle = FontStyle.Bold;
+                    _baseColor = GothicUiTheme.DamageHeavy;
+                    _rise = riseSpeed * 1.1f;
+                    _popScale = 1.5f;
+                    _popTime = 0.18f;
                 }
                 else
                 {
-                    label.text = $"{Mathf.RoundToInt(amount)}";
+                    // 普通：骨白小字
+                    label.text = $"{rounded}";
                     label.fontSize = 32;
-                    _baseColor = new Color(0.95f, 0.88f, 0.72f, 1f);
+                    label.fontStyle = FontStyle.Normal;
+                    _baseColor = GothicUiTheme.DamageNormal;
                 }
                 label.color = _baseColor;
             }
@@ -56,15 +91,18 @@ namespace SOA.Runtime
         void Update()
         {
             _elapsed += Time.deltaTime;
-            if (_elapsed >= lifetime)
+            if (_elapsed >= _lifetime)
             {
                 Destroy(gameObject);
                 return;
             }
             UpdatePosition();
 
-            float t = _elapsed / lifetime;
-            float scale = t < 0.15f ? Mathf.Lerp(1.35f, 1f, t / 0.15f) : 1f;
+            float t = _elapsed / _lifetime;
+            // 入场弹跳：从 _popScale 收到 1，再做一次极轻微的回弹
+            float scale;
+            if (t < _popTime) scale = Mathf.Lerp(_popScale, 1f, t / _popTime);
+            else scale = 1f + 0.04f * Mathf.Sin((t - _popTime) * 10f) * (1f - t);
             if (_rt != null) _rt.localScale = Vector3.one * scale;
             if (label != null)
             {
@@ -83,7 +121,7 @@ namespace SOA.Runtime
                 _rt.gameObject.SetActive(false);
                 return;
             }
-            _rt.position = new Vector3(sp.x + _screenJitter.x, sp.y + _screenJitter.y + _elapsed * riseSpeed, 0f);
+            _rt.position = new Vector3(sp.x + _screenJitter.x, sp.y + _screenJitter.y + _elapsed * _rise, 0f);
         }
     }
 }

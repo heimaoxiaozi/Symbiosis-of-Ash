@@ -307,30 +307,42 @@ namespace SOA.EditorTools
             var vitalsPanel = GothicUiTheme.CreatePanel("UI01_VitalsSanity", canvasGo.transform,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(28f, -34f), new Vector2(540f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder);
+            GothicUiTheme.ApplyEtchedFrame(vitalsPanel);
 
             var portraitFrame = GothicUiTheme.CreatePanel("AshPortraitFrame", vitalsPanel.transform,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(14f, 0f), new Vector2(132f, 132f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim);
             GothicUiTheme.CreateText("AshName", portraitFrame.transform, "烬\nASH", 28, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
-            // HP Bar
+            // HP Bar（底层缓冲残影条 → 赤红血条 → 文字）
             var hpBg = GothicUiTheme.CreatePanel("HpBarBg", vitalsPanel.transform,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
                 new Vector2(160f, -20f), new Vector2(-176f, 44f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder);
+            GothicUiTheme.ApplyEtchedFrame(hpBg);
+            var hpBuffer = GothicUiTheme.CreatePanel("HpBufferFill", hpBg.transform,
+                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.HpBuffer);
+            hpBuffer.type = Image.Type.Filled;
+            hpBuffer.fillMethod = Image.FillMethod.Horizontal;
+            hpBuffer.raycastTarget = false;
+            GothicUiTheme.ApplyBarFill(hpBuffer);
             var hpFill = GothicUiTheme.CreatePanel("HpFill", hpBg.transform,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.HpCrimson);
             hpFill.type = Image.Type.Filled;
             hpFill.fillMethod = Image.FillMethod.Horizontal;
+            GothicUiTheme.ApplyBarFill(hpFill);
+            hpBuffer.rectTransform.SetAsFirstSibling(); // 缓冲残影位于血条下层
             var hpText = GothicUiTheme.CreateText("HpText", hpBg.transform, "HP: 100% / 1200", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
             // Sanity Bar + Corrosion Penalty Overlay
             var sanBg = GothicUiTheme.CreatePanel("SanityBarBg", vitalsPanel.transform,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
                 new Vector2(160f, -74f), new Vector2(-176f, 38f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder);
+            GothicUiTheme.ApplyEtchedFrame(sanBg);
             var sanFill = GothicUiTheme.CreatePanel("SanityFill", sanBg.transform,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
             sanFill.type = Image.Type.Filled;
             sanFill.fillMethod = Image.FillMethod.Horizontal;
+            GothicUiTheme.ApplyBarFill(sanFill);
             var sanPenalty = GothicUiTheme.CreatePanel("SanityPenaltyOverlay", sanBg.transform,
                 new Vector2(1f, 0f), Vector2.one, new Vector2(1f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.CorrosionPurple);
             var sanText = GothicUiTheme.CreateText("SanityText", sanBg.transform, "SAN: 100 / 100", 20, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
@@ -344,6 +356,7 @@ namespace SOA.EditorTools
             var currPanel = GothicUiTheme.CreatePanel("UI02_CurrencyAndCamp", canvasGo.transform,
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(-28f, -34f), new Vector2(360f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder);
+            GothicUiTheme.ApplyEtchedFrame(currPanel);
 
             var soulLabel = GothicUiTheme.CreateText("SoulHeader", currPanel.transform, "SOUL ESSENCES", 18, TextAnchor.UpperRight, GothicUiTheme.MutedText, true);
             soulLabel.rectTransform.offsetMin = new Vector2(16f, 118f);
@@ -436,7 +449,12 @@ namespace SOA.EditorTools
 
             var stickOuter = GothicUiTheme.CreatePanel("UI05_VirtualJoystick", canvasGo.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(48f, 64f), new Vector2(248f, 248f), new Color(0.14f, 0.12f, 0.12f, 0.78f), GothicUiTheme.IronBorder);
+                new Vector2(48f, 64f), new Vector2(248f, 248f), new Color(0.12f, 0.11f, 0.11f, 0.80f), GothicUiTheme.IronBorder);
+            stickOuter.sprite = RuntimeSpriteFactory.GetCircleSprite(128, 0f); // 深色圆盘底座（预先赋值，摇杆组件便不再覆盖）
+            var stickDial = GothicUiTheme.CreatePanel("JoystickDial", stickOuter.transform,
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.MetalEdge);
+            stickDial.sprite = RuntimeSpriteFactory.GetJoystickDialSprite(128); // 外圈刻度 + 内侧暗纹
+            stickDial.raycastTarget = false;
             var stickKnob = GothicUiTheme.CreatePanel("JoystickKnob", stickOuter.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(96f, 96f), GothicUiTheme.GoldTrim);
@@ -539,6 +557,7 @@ namespace SOA.EditorTools
 
             hso.FindProperty("ashPortraitImage").objectReferenceValue = portraitFrame;
             hso.FindProperty("hpFill").objectReferenceValue = hpFill;
+            hso.FindProperty("hpBufferFill").objectReferenceValue = hpBuffer;
             hso.FindProperty("hpText").objectReferenceValue = hpText;
             hso.FindProperty("sanityFill").objectReferenceValue = sanFill;
             hso.FindProperty("sanityPenaltyOverlay").objectReferenceValue = sanPenalty.rectTransform;
