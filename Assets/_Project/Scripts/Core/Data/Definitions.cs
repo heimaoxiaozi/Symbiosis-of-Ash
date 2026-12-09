@@ -169,10 +169,14 @@ namespace SOA.Core.Data
     {
         public RosterRulesDef roster = new RosterRulesDef();
         public BondingRulesDef bonding = new BondingRulesDef();
+        public SettlementRulesDef settlement = new SettlementRulesDef();
         public List<CompanionDef> companions = new List<CompanionDef>();
         public List<SkillDef> skills = new List<SkillDef>();
         public List<FoodDef> foods = new List<FoodDef>();
         public List<DietGroupDef> dietGroups = new List<DietGroupDef>();
         public List<OrganDef> organs = new List<OrganDef>();
+        public List<MonsterDef> monsters = new List<MonsterDef>();
+        public List<DropTableDef> dropTables = new List<DropTableDef>();
+        public List<EncounterDef> encounters = new List<EncounterDef>();
     }
 }

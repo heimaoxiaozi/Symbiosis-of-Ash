@@ -1,0 +1,255 @@
+{
+  "monsters": [
+    { "id": "mob_rust_ghoul", "nameZh": "锈蚀食尸鬼", "nameEn": "Rust Ghoul", "rank": "Normal", "homeZone": "zone1_rust_overpass", "baseHp": 60, "baseAttack": 8, "dropTableId": "dt_rust_trash" },
+    { "id": "mob_rust_brute", "nameZh": "锈甲蛮兵", "nameEn": "Rust Brute", "rank": "Elite", "homeZone": "zone1_rust_overpass", "baseHp": 180, "baseAttack": 16, "dropTableId": "dt_rust_elite" },
+    { "id": "boss_rust_tyrant", "nameZh": "锈蚀暴君", "nameEn": "Rust Tyrant", "rank": "Boss", "homeZone": "zone1_rust_overpass", "baseHp": 900, "baseAttack": 30, "dropTableId": "dt_boss_rust" },
+
+    { "id": "mob_spore_wretch", "nameZh": "孢子孽徒", "nameEn": "Spore Wretch", "rank": "Normal", "homeZone": "zone2_spore_cathedral", "baseHp": 70, "baseAttack": 10, "dropTableId": "dt_spore_trash" },
+    { "id": "mob_spore_zealot", "nameZh": "腐祷狂信者", "nameEn": "Spore Zealot", "rank": "Elite", "homeZone": "zone2_spore_cathedral", "baseHp": 200, "baseAttack": 18, "dropTableId": "dt_spore_elite" },
+    { "id": "boss_spore_bishop", "nameZh": "孢子主教", "nameEn": "Spore Bishop", "rank": "Boss", "homeZone": "zone2_spore_cathedral", "baseHp": 1100, "baseAttack": 34, "dropTableId": "dt_boss_spore" },
+
+    { "id": "mob_subway_shade", "nameZh": "地铁幽影", "nameEn": "Subway Shade", "rank": "Normal", "homeZone": "zone3_subway_underworld", "baseHp": 65, "baseAttack": 12, "dropTableId": "dt_under_trash" },
+    { "id": "mob_subway_reaver", "nameZh": "黄泉掠影", "nameEn": "Underworld Reaver", "rank": "Elite", "homeZone": "zone3_subway_underworld", "baseHp": 210, "baseAttack": 22, "dropTableId": "dt_under_elite" },
+    { "id": "boss_subway_warden", "nameZh": "黄泉狱卒", "nameEn": "Underworld Warden", "rank": "Boss", "homeZone": "zone3_subway_underworld", "baseHp": 1200, "baseAttack": 38, "dropTableId": "dt_boss_subway" },
+
+    { "id": "mob_foundry_drone", "nameZh": "熔铸工蜂", "nameEn": "Foundry Drone", "rank": "Normal", "homeZone": "zone4_acid_foundry", "baseHp": 90, "baseAttack": 11, "dropTableId": "dt_foundry_trash" },
+    { "id": "mob_foundry_golem", "nameZh": "熔渣傀儡", "nameEn": "Slag Golem", "rank": "Elite", "homeZone": "zone4_acid_foundry", "baseHp": 260, "baseAttack": 20, "dropTableId": "dt_foundry_elite" },
+    { "id": "boss_foundry_colossus", "nameZh": "熔炉泰坦", "nameEn": "Foundry Colossus", "rank": "Boss", "homeZone": "zone4_acid_foundry", "baseHp": 1600, "baseAttack": 44, "dropTableId": "dt_boss_foundry" },
+
+    { "id": "mob_spire_acolyte", "nameZh": "黑日侍祭", "nameEn": "Black Sun Acolyte", "rank": "Normal", "homeZone": "zone5_black_sun_spire", "baseHp": 100, "baseAttack": 14, "dropTableId": "dt_spire_trash" },
+    { "id": "mob_spire_herald", "nameZh": "蚀日先驱", "nameEn": "Eclipse Herald", "rank": "Elite", "homeZone": "zone5_black_sun_spire", "baseHp": 300, "baseAttack": 26, "dropTableId": "dt_spire_elite" },
+    { "id": "boss_black_sun_herald", "nameZh": "黑日母巢使者", "nameEn": "Black Sun Herald", "rank": "Boss", "homeZone": "zone5_black_sun_spire", "baseHp": 2200, "baseAttack": 52, "dropTableId": "dt_boss_blacksun" }
+  ],
+  "dropTables": [
+    {
+      "id": "dt_rust_trash",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 2, "max": 4 } ],
+      "weightedRolls": 1,
+      "weighted": [
+        { "kind": "Material", "itemId": "raw_meat", "min": 1, "max": 2, "weight": 3 },
+        { "kind": "Material", "itemId": "rotting_carcass", "min": 1, "max": 1, "weight": 2 }
+      ]
+    },
+    {
+      "id": "dt_rust_elite",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 6, "max": 10 }, { "kind": "Material", "itemId": "raw_meat", "min": 1, "max": 2, "chance": 0.5 } ],
+      "weightedRolls": 2,
+      "weighted": [
+        { "kind": "Material", "itemId": "demon_heart", "min": 1, "max": 1, "weight": 1 },
+        { "kind": "Material", "itemId": "abyss_core", "min": 1, "max": 1, "weight": 1 },
+        { "kind": "Material", "itemId": "raw_meat", "min": 1, "max": 3, "weight": 3 }
+      ]
+    },
+    {
+      "id": "dt_boss_rust",
+      "guaranteed": [
+        { "kind": "Organ", "itemId": "rust_tyrant_furnace_heart", "min": 1, "max": 1, "chance": 1.0 },
+        { "kind": "SoulEssence", "min": 20, "max": 30 }
+      ],
+      "weightedRolls": 2,
+      "weighted": [
+        { "kind": "Material", "itemId": "demon_heart", "min": 1, "max": 2, "weight": 2 },
+        { "kind": "Material", "itemId": "abyss_core", "min": 1, "max": 1, "weight": 1 }
+      ]
+    },
+
+    {
+      "id": "dt_spore_trash",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 3, "max": 5 } ],
+      "weightedRolls": 1,
+      "weighted": [
+        { "kind": "Material", "itemId": "rotting_carcass", "min": 1, "max": 2, "weight": 3 },
+        { "kind": "Material", "itemId": "saint_bone_powder", "min": 1, "max": 1, "weight": 1 }
+      ]
+    },
+    {
+      "id": "dt_spore_elite",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 7, "max": 12 } ],
+      "weightedRolls": 2,
+      "weighted": [
+        { "kind": "Material", "itemId": "soul_crystal", "min": 1, "max": 1, "weight": 2 },
+        { "kind": "Material", "itemId": "saint_bone_powder", "min": 1, "max": 2, "weight": 2 }
+      ]
+    },
+    {
+      "id": "dt_boss_spore",
+      "guaranteed": [
+        { "kind": "Organ", "itemId": "cathedral_spore_lung", "min": 1, "max": 1, "chance": 1.0 },
+        { "kind": "SoulEssence", "min": 24, "max": 36 }
+      ],
+      "weightedRolls": 2,
+      "weighted": [
+        { "kind": "Material", "itemId": "soul_crystal", "min": 1, "max": 2, "weight": 2 },
+        { "kind": "Material", "itemId": "saint_bone_powder", "min": 1, "max": 1, "weight": 1 }
+      ]
+    },
+
+    {
+      "id": "dt_under_trash",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 3, "max": 6 } ],
+      "weightedRolls": 1,
+      "weighted": [
+        { "kind": "Material", "itemId": "funeral_incense", "min": 1, "max": 2, "weight": 3 },
+        { "kind": "Material", "itemId": "rotting_carcass", "min": 1, "max": 1, "weight": 2 }
+      ]
+    },
+    {
+      "id": "dt_under_elite",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 8, "max": 14 } ],
+      "weightedRolls": 2,
+      "weighted": [
+        { "kind": "Material", "itemId": "soul_crystal", "min": 1, "max": 1, "weight": 2 },
+        { "kind": "Material", "itemId": "funeral_incense", "min": 1, "max": 3, "weight": 2 }
+      ]
+    },
+    {
+      "id": "dt_boss_subway",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 28, "max": 40 } ],
+      "weightedRolls": 3,
+      "weighted": [
+        { "kind": "Material", "itemId": "soul_crystal", "min": 1, "max": 2, "weight": 2 },
+        { "kind": "Material", "itemId": "funeral_incense", "min": 1, "max": 2, "weight": 2 }
+      ]
+    },
+
+    {
+      "id": "dt_foundry_trash",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 4, "max": 7 } ],
+      "weightedRolls": 1,
+      "weighted": [
+        { "kind": "Material", "itemId": "slag_core", "min": 1, "max": 2, "weight": 3 },
+        { "kind": "Material", "itemId": "power_cell", "min": 1, "max": 1, "weight": 1 }
+      ]
+    },
+    {
+      "id": "dt_foundry_elite",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 9, "max": 15 } ],
+      "weightedRolls": 2,
+      "weighted": [
+        { "kind": "Material", "itemId": "power_cell", "min": 1, "max": 2, "weight": 2 },
+        { "kind": "Material", "itemId": "abyss_core", "min": 1, "max": 1, "weight": 1 }
+      ]
+    },
+    {
+      "id": "dt_boss_foundry",
+      "guaranteed": [
+        { "kind": "Organ", "itemId": "foundry_colossus_core", "min": 1, "max": 1, "chance": 1.0 },
+        { "kind": "SoulEssence", "min": 32, "max": 48 }
+      ],
+      "weightedRolls": 2,
+      "weighted": [
+        { "kind": "Material", "itemId": "slag_core", "min": 1, "max": 3, "weight": 2 },
+        { "kind": "Material", "itemId": "power_cell", "min": 1, "max": 2, "weight": 2 }
+      ]
+    },
+
+    {
+      "id": "dt_spire_trash",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 5, "max": 9 } ],
+      "weightedRolls": 1,
+      "weighted": [
+        { "kind": "Material", "itemId": "void_crystal", "min": 1, "max": 1, "weight": 2 },
+        { "kind": "Material", "itemId": "soul_crystal", "min": 1, "max": 2, "weight": 3 }
+      ]
+    },
+    {
+      "id": "dt_spire_elite",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 12, "max": 18 } ],
+      "weightedRolls": 2,
+      "weighted": [
+        { "kind": "Material", "itemId": "void_crystal", "min": 1, "max": 2, "weight": 2 },
+        { "kind": "Material", "itemId": "black_sun_shard", "min": 1, "max": 1, "weight": 1 }
+      ]
+    },
+    {
+      "id": "dt_boss_blacksun",
+      "guaranteed": [
+        { "kind": "Organ", "itemId": "black_sun_matrix_eye", "min": 1, "max": 1, "chance": 1.0 },
+        { "kind": "SoulEssence", "min": 40, "max": 60 }
+      ],
+      "weightedRolls": 3,
+      "weighted": [
+        { "kind": "Material", "itemId": "void_crystal", "min": 1, "max": 2, "weight": 2 },
+        { "kind": "Material", "itemId": "black_sun_shard", "min": 1, "max": 2, "weight": 2 }
+      ]
+    },
+
+    {
+      "id": "dt_outpost_completion",
+      "guaranteed": [ { "kind": "SoulEssence", "min": 10, "max": 10 }, { "kind": "Material", "itemId": "raw_meat", "min": 2, "max": 2, "chance": 1.0 } ],
+      "weightedRolls": 0,
+      "weighted": []
+    }
+  ],
+  "encounters": [
+    {
+      "encounterId": "enc_sector01_rust",
+      "zoneId": "zone1_rust_overpass",
+      "nameZh": "一区·锈蚀高架",
+      "clearCondition": "BossDefeated",
+      "waves": [
+        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 4 } ] },
+        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 2 }, { "monsterId": "mob_rust_brute", "count": 1 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_rust_tyrant", "count": 1 } ] }
+      ],
+      "completionDropTableId": ""
+    },
+    {
+      "encounterId": "enc_sector02_spore",
+      "zoneId": "zone2_spore_cathedral",
+      "nameZh": "二区·孢子大教堂",
+      "clearCondition": "BossDefeated",
+      "waves": [
+        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_spore_wretch", "count": 5 } ] },
+        { "waveId": "w2", "trigger": "AfterDelay", "spawnDelay": 4, "isElite": true, "monsters": [ { "monsterId": "mob_spore_zealot", "count": 2 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_spore_bishop", "count": 1 } ] }
+      ]
+    },
+    {
+      "encounterId": "enc_sector03_subway",
+      "zoneId": "zone3_subway_underworld",
+      "nameZh": "三区·地铁黄泉",
+      "clearCondition": "BossDefeated",
+      "waves": [
+        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_subway_shade", "count": 5 } ] },
+        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "monsters": [ { "monsterId": "mob_subway_reaver", "count": 2 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_subway_warden", "count": 1 } ] }
+      ]
+    },
+    {
+      "encounterId": "enc_sector04_foundry",
+      "zoneId": "zone4_acid_foundry",
+      "nameZh": "四区·酸蚀熔铸厂",
+      "clearCondition": "BossDefeated",
+      "waves": [
+        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_foundry_drone", "count": 6 } ] },
+        { "waveId": "w2", "trigger": "AfterDelay", "spawnDelay": 5, "isElite": true, "monsters": [ { "monsterId": "mob_foundry_golem", "count": 2 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_foundry_colossus", "count": 1 } ] }
+      ]
+    },
+    {
+      "encounterId": "enc_sector05_blacksun",
+      "zoneId": "zone5_black_sun_spire",
+      "nameZh": "五区·黑日尖塔",
+      "clearCondition": "BossDefeated",
+      "waves": [
+        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_spire_acolyte", "count": 6 } ] },
+        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "monsters": [ { "monsterId": "mob_spire_herald", "count": 3 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_black_sun_herald", "count": 1 } ] }
+      ]
+    },
+    {
+      "encounterId": "enc_safehouse_outpost",
+      "zoneId": "zone1_rust_overpass",
+      "nameZh": "安全屋前哨·废弃加油站",
+      "isSafehouseOutpost": true,
+      "clearCondition": "SurviveDuration",
+      "clearDuration": 60,
+      "waves": [
+        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 3 } ] },
+        { "waveId": "w2", "trigger": "AfterDelay", "spawnDelay": 8, "isElite": true, "monsters": [ { "monsterId": "mob_rust_brute", "count": 1 } ] }
+      ],
+      "completionDropTableId": "dt_outpost_completion"
+    }
+  ]
+}

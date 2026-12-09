@@ -17,5 +17,16 @@
     "feedGainPreferred": 25,
     "feedGainAccepted": 10,
     "duelGain": 60
+  },
+  "settlement": {
+    "victoryRetain": 1.0,
+    "retreatRetain": 0.5,
+    "wipeRetain": 0.0,
+    "victorySanityDelta": 2,
+    "retreatSanityDelta": -5,
+    "wipeSanityDelta": -15,
+    "wipeCorruptionDelta": 1,
+    "wipeSanityMaxPenalty": 10,
+    "safehouseUnlockOnVictory": true
   }
 }
