@@ -175,6 +175,11 @@ namespace SOA.Core.Data
         public float regenPerSec = 0f;       // 脱离掩体时每秒恢复（0=不恢复；碎裂后需 Reset）
         public float occlusionTargetRatio = 0.36f; // 前景掩体顶缘在角色身上的遮挡高度（占身高，膝盖 0.28 ～ 大腿中段 0.45）
         public float coverPeekRatio = 0.0f;        // Cover 下沉后允许头顶露出的比例（0 = 完全藏到墙后）
+
+        // 耐久分级阈值（供 CoverState 的完好/受损/濒破状态机与 HUD/遮挡表现切换）：
+        // ratio > damagedRatio = 完好；(criticalRatio, damagedRatio] = 受损；(0, criticalRatio] = 濒破；0 = 碎裂。
+        public float damagedRatio = 0.6f;    // 跌破此比例进入“受损”
+        public float criticalRatio = 0.25f;  // 跌破此比例进入“濒破”（边缘红脉冲预警）
     }
 
     /// <summary>准星偏转调参：拖拽准星在安全扇形内偏转角色朝向（非横向翻转）。</summary>
@@ -230,12 +235,29 @@ namespace SOA.Core.Data
         public float burstGainOnCompanionSkill = 4f; // 伙伴自动招式施放 → Burst 能量（原 CompanionAgent 写死）
     }
 
-    /// <summary>武器类型：每名角色聚焦一把，不换枪。</summary>
+    /// <summary>武器类型：每名角色聚焦一把，不换枪。新增武器类型在此追加枚举即可。</summary>
     public enum WeaponType
     {
         AssaultRifle,  // 战损突击步枪（烬）
         ThornChakram,  // 紫电荆棘环刃（泣环）
-        PowerHammer    // 熔渣动力战锤（铁证）
+        PowerHammer,   // 熔渣动力战锤（铁证）
+
+        // ---- 后续扩展预留（映射到现有投送模式即可复用表现管线，无需改 Runtime 分支）----
+        Sniper,        // 狙击：高倍率单发命中（Hitscan）
+        Shotgun        // 霰弹：一次多发扩散命中（Hitscan，多发）
+    }
+
+    /// <summary>
+    /// 武器“投送模式”——把攻击的空间表现与结算方式从具体武器身份中抽离，作为可扩展策略键。
+    /// WeaponPresenter 按投送模式分派表现管线（而非按角色/武器身份写死分支），
+    /// 新增武器类型只需在 <see cref="SOA.Core.Combat.WeaponArchetypes"/> 里指定其投送模式。
+    /// </summary>
+    public enum WeaponDelivery
+    {
+        Auto,                // 按 WeaponType 推断（见 WeaponArchetypes.DeliveryOf）
+        Hitscan,             // 瞬时命中：枪口→目标直线命中（步枪/狙击/霰弹）
+        GroundShockwave,     // 贴地冲击波：沿地面推进到目标后结算（战锤重击）
+        ReturningProjectile  // 回旋投射物：独立飞行命中后回收（环刃）
     }
 
     /// <summary>后坐力档位，对应 combat.recoil 的 burstFire / heavy。Full Burst 期间一律走 Heavy。</summary>
@@ -253,6 +275,8 @@ namespace SOA.Core.Data
         public float attackInterval = 0.5f;   // 自动攻击间隔（秒）
         public float damageMul = 1f;          // 相对 combat.fire.shotDamage 的单发倍率
         public RecoilTier recoilTier = RecoilTier.BurstFire;
+        public WeaponDelivery delivery = WeaponDelivery.Auto; // 投送模式覆写；Auto = 按 type 推断（见 WeaponArchetypes）
+        public int pellets = 1;               // 单次攻击的命中发数（霰弹>1；其余 1）
     }
 
     /// <summary>主角【烬】的战斗配置（主角不在 companions.json 里）。</summary>

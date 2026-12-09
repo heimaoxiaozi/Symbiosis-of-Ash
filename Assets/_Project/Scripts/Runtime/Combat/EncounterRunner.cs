@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using SOA.Core;
 using SOA.Core.Combat;
@@ -42,6 +43,7 @@ namespace SOA.Runtime
         WaveController _waveController;
         EncounterDef _currentDef;
         bool _settled;
+        int _spawnEpoch;   // 每次清场/重开/新遭遇自增，令仍在排队的错峰刷怪协程失效
         readonly List<EnemyActor> _spawnedEnemies = new List<EnemyActor>();
 
         public WaveController ActiveWaveController => _waveController;
@@ -160,21 +162,56 @@ namespace SOA.Runtime
             if (enc == null || evt.index < 0 || evt.index >= enc.waves.Count) return;
 
             var wave = enc.waves[evt.index];
-            Debug.Log($"[SOA Encounter] 波次开始：{evt.waveId} ({evt.index + 1}/{enc.waves.Count}) 数量={evt.monsterCount} 精英={evt.isElite} 首领={evt.isBoss}");
+            Debug.Log($"[SOA Encounter] 波次开始：{evt.waveId} ({evt.index + 1}/{enc.waves.Count}) 数量={evt.monsterCount} 精英={evt.isElite} 首领={evt.isBoss} 编队={wave.formation} 错峰={wave.spawnStagger:0.00}s");
             if (evt.isBoss) CombatFeedbackBus.RaiseCameraShake(0.45f, 0.35f);
 
-            int spawnIdx = 0;
-            int total = Mathf.Max(1, evt.monsterCount);
+            // 把本波所有怪物（含不同种类、不同数量）摊平成一个刷怪清单，整波一次性编队同屏生成，
+            // 不再“杀一只出一只”。站位由 Core 的 WaveFormationResolver 产出归一化槽位，这里只做坐标映射与轻微抖动。
+            var queue = new List<(MonsterDef def, string id)>();
             foreach (var wm in wave.monsters)
             {
                 var monDef = _session.Db.Monster(wm.monsterId);
                 if (monDef == null)
                     Debug.LogWarning($"[SOA Encounter] 波次 {evt.waveId} 引用了缺失的怪物配置 '{wm.monsterId}'，使用安全回退外观与默认数值刷出（不再抛空引用）。");
-                for (int i = 0; i < wm.count; i++)
-                {
-                    SpawnMonster(monDef, wm.monsterId, wave.isElite, wave.isBoss, spawnIdx++, total);
-                }
+                for (int i = 0; i < Mathf.Max(0, wm.count); i++) queue.Add((monDef, wm.monsterId));
             }
+
+            int total = queue.Count;
+            if (total == 0) return;
+
+            var slots = WaveFormationResolver.Resolve(total, wave.formation, wave.depthBias);
+            float stagger = Mathf.Max(0f, wave.spawnStagger);
+
+            if (stagger <= 0f)
+            {
+                for (int i = 0; i < total; i++)
+                    SpawnMonster(queue[i].def, queue[i].id, wave.isElite, wave.isBoss, SlotToWorld(slots[i], wave.isBoss));
+            }
+            else
+            {
+                StartCoroutine(SpawnStaggered(queue, slots, wave.isElite, wave.isBoss, stagger, _spawnEpoch));
+            }
+        }
+
+        IEnumerator SpawnStaggered(List<(MonsterDef def, string id)> queue, FormationSlot[] slots,
+            bool waveElite, bool waveBoss, float stagger, int epoch)
+        {
+            for (int i = 0; i < queue.Count; i++)
+            {
+                // 清场/重开/遭遇切换会自增 _spawnEpoch，令本协程安全失效，避免往已结束的遭遇里继续刷怪。
+                if (epoch != _spawnEpoch || _session == null) yield break;
+                SpawnMonster(queue[i].def, queue[i].id, waveElite, waveBoss, SlotToWorld(slots[i], waveBoss));
+                if (i < queue.Count - 1) yield return new WaitForSeconds(stagger);
+            }
+        }
+
+        /// <summary>归一化编队槽位 → 世界刷怪坐标；Boss 永远居中靠后单刷。</summary>
+        Vector3 SlotToWorld(FormationSlot slot, bool isBoss)
+        {
+            if (isBoss) return new Vector3(0f, 0f, 15f);
+            float x = Mathf.Lerp(spawnAreaX.x, spawnAreaX.y, (slot.lateral + 1f) * 0.5f) + UnityEngine.Random.Range(-0.6f, 0.6f);
+            float z = Mathf.Lerp(spawnAreaZ.x, spawnAreaZ.y, slot.depth) + UnityEngine.Random.Range(-0.8f, 0.8f);
+            return new Vector3(x, 0f, z);
         }
 
         void OnWaveCleared(WaveCleared evt)
@@ -216,7 +253,7 @@ namespace SOA.Runtime
 
         // ======================= 刷怪与清理 =======================
 
-        void SpawnMonster(MonsterDef def, string monsterId, bool waveElite, bool waveBoss, int index, int total)
+        void SpawnMonster(MonsterDef def, string monsterId, bool waveElite, bool waveBoss, Vector3 spawnPos)
         {
             // 安全回退：怪物配置缺失时，用波次标记推断体型、用 monsterId 作为立绘 key（找不到立绘再回退程序化剪影），
             // 绝不解引用 null def，避免整波刷怪因一个缺表条目崩掉。
@@ -227,13 +264,7 @@ namespace SOA.Runtime
             bool isElite = isBoss || rank == MonsterRank.Elite || waveElite;
             float scale = isBoss ? 2.15f : (isElite ? 1.45f : 1.0f);
 
-            // 扇形/错落分布在主角前方纵深区域
-            float t = total <= 1 ? 0.5f : (float)index / (total - 1);
-            float x = isBoss ? 0f : Mathf.Lerp(spawnAreaX.x, spawnAreaX.y, t) + UnityEngine.Random.Range(-0.8f, 0.8f);
-            float z = isBoss ? 15f : Mathf.Lerp(spawnAreaZ.x, spawnAreaZ.y, (index % 3) / 2f) + UnityEngine.Random.Range(-1.2f, 1.2f);
-            Vector3 spawnPos = new Vector3(x, 0f, z);
-
-            var go = new GameObject($"{(isBoss ? "BOSS_" : isElite ? "ELITE_" : "MOB_")}{artKey}_{index}");
+            var go = new GameObject($"{(isBoss ? "BOSS_" : isElite ? "ELITE_" : "MOB_")}{artKey}_{_spawnedEnemies.Count}");
             go.transform.position = spawnPos;
 
             var col = go.AddComponent<CapsuleCollider>();
@@ -296,6 +327,8 @@ namespace SOA.Runtime
 
         void CleanupSpawnedEnemies()
         {
+            _spawnEpoch++;             // 作废仍在排队的错峰刷怪协程
+            StopAllCoroutines();       // 立即停掉未落地的 SpawnStaggered，防止清场后又刷出残留
             for (int i = _spawnedEnemies.Count - 1; i >= 0; i--)
             {
                 if (_spawnedEnemies[i] != null)

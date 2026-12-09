@@ -19,6 +19,19 @@ namespace SOA.Core.Data
         AfterDelay          // 上一波就绪后延迟 spawnDelay 秒生成
     }
 
+    /// <summary>
+    /// 同波多怪的编队站位（纵深平面上的横向×纵深分布形态）。由 <see cref="SOA.Core.Combat.WaveFormationResolver"/>
+    /// 解析为归一化槽位，Runtime 再映射到世界刷怪区。Boss 永远居中单列，不受此影响。
+    /// </summary>
+    public enum WaveFormationKind
+    {
+        Scatter,  // 散列：横向均布 + 纵深三段错落（默认，接近原随机铺开手感）
+        Arc,      // 弧形：对称半包围，正中靠后、两翼靠前
+        Line,     // 横列：同一纵深一字排开
+        Column,   // 纵列：同一横向分纵深推进（逼近感）
+        Flank     // 两翼：左右两簇包抄，中路留空
+    }
+
     /// <summary>遭遇通关 / 推进条件。</summary>
     public enum EncounterClearCondition
     {
@@ -79,6 +92,11 @@ namespace SOA.Core.Data
         public bool isElite;       // 精英波标记
         public bool isBoss;        // 首领波标记（BossDefeated 条件据此判定）
         public List<WaveMonsterDef> monsters = new List<WaveMonsterDef>();
+
+        // ---- 编队站位与入场节奏（点 3：多怪同屏编队，可配置站位/纵深分布与轻微入场间隔）----
+        public WaveFormationKind formation = WaveFormationKind.Scatter; // 本波编队形态
+        public float spawnStagger;  // 同波内每只的入场间隔（秒）；0 = 全部同时出现（无排队感）
+        public float depthBias = 0.5f; // 整体纵深基准 0~1（0=贴近玩家，1=最远景），编队在此基准附近展开
     }
 
     /// <summary>一场遭遇：归属生态区 + 若干波次 + 通关条件 + 可选的整体完成奖励。</summary>

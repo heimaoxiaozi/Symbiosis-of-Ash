@@ -219,6 +219,7 @@ namespace SOA.Core.Data
         {
             if (w.attackInterval <= 0f) errors.Add($"{path}.attackInterval 必须为正");
             if (w.damageMul <= 0f) errors.Add($"{path}.damageMul 必须为正");
+            if (w.pellets < 1) errors.Add($"{path}.pellets 至少为 1");
         }
 
         static void ValidateRecoilStage(List<string> errors, string name, RecoilStageDef stage)
