@@ -63,6 +63,9 @@ namespace SOA.Core.Data
         public bool HasArt(string key) => key != null && _art.ContainsKey(key);
         public ArtEntryDef Art(string key) => Get(_art, key, "art");
 
+        /// <summary>战斗手感调参（NIKKE-like Aiming/Cover/Burst/后坐力）。缺省也有安全默认值。</summary>
+        public CombatTuningDef Combat => Raw.combat ?? (Raw.combat = new CombatTuningDef());
+
         /// <summary>
         /// 合法生态区集合，一律取权威 <c>zones</c> 配置表（不再由伙伴 homeZone 隐式回退）。
         /// 正式配置必须显式提供 zones；为空时返回空集，<see cref="Validate"/> 会据此报错。
@@ -146,7 +149,41 @@ namespace SOA.Core.Data
             ValidateMonsters(errors);
             ValidateEncounters(errors);
             ValidateArt(errors);
+            ValidateCombat(errors);
             return errors;
+        }
+
+        /// <summary>校验 NIKKE-like 战斗手感调参的数值范围（combat 段缺省时用安全默认，恒合法）。</summary>
+        void ValidateCombat(List<string> errors)
+        {
+            var combat = Combat;
+            var cover = combat.cover ?? new CoverTuningDef();
+            if (cover.maxDurability <= 0f) errors.Add("combat.cover.maxDurability 必须为正");
+            if (cover.regenPerSec < 0f) errors.Add("combat.cover.regenPerSec 不能为负");
+
+            var aim = combat.aim ?? new AimTuningDef();
+            if (aim.maxYawDeg <= 0f || aim.maxYawDeg > 90f) errors.Add("combat.aim.maxYawDeg 必须在 (0,90]");
+            if (aim.maxPitchDeg <= 0f || aim.maxPitchDeg > 90f) errors.Add("combat.aim.maxPitchDeg 必须在 (0,90]");
+            if (aim.followSmooth <= 0f) errors.Add("combat.aim.followSmooth 必须为正");
+
+            var burst = combat.burst ?? new BurstTuningDef();
+            if (burst.gaugeMax <= 0f) errors.Add("combat.burst.gaugeMax 必须为正");
+            if (burst.stageWindowSeconds <= 0f) errors.Add("combat.burst.stageWindowSeconds 必须为正");
+            if (burst.fullBurstDuration <= 0f) errors.Add("combat.burst.fullBurstDuration 必须为正");
+            if (burst.fullBurstDamageMul < 1f) errors.Add("combat.burst.fullBurstDamageMul 不能小于 1");
+
+            var recoil = combat.recoil ?? new RecoilTuningDef();
+            ValidateRecoilStage(errors, "burstFire", recoil.burstFire);
+            ValidateRecoilStage(errors, "heavy", recoil.heavy);
+        }
+
+        static void ValidateRecoilStage(List<string> errors, string name, RecoilStageDef stage)
+        {
+            if (stage == null) { errors.Add($"combat.recoil.{name} 缺失"); return; }
+            if (stage.kickAmplitude < 0f) errors.Add($"combat.recoil.{name}.kickAmplitude 不能为负");
+            if (stage.stiffness <= 0f) errors.Add($"combat.recoil.{name}.stiffness 必须为正");
+            if (stage.delay < 0f) errors.Add($"combat.recoil.{name}.delay 不能为负");
+            if (stage.damping < 0f) errors.Add($"combat.recoil.{name}.damping 不能为负");
         }
 
         void ValidateZones(List<string> errors)

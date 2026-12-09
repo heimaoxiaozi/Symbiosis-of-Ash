@@ -37,6 +37,37 @@
     "minRiskMul": 0.5,
     "maxRewardMul": 3.0
   },
+  "combat": {
+    "cover": {
+      "maxDurability": 300.0,
+      "regenPerSec": 0.0
+    },
+    "aim": {
+      "maxYawDeg": 35.0,
+      "maxPitchDeg": 20.0,
+      "followSmooth": 12.0
+    },
+    "burst": {
+      "gaugeMax": 100.0,
+      "stageWindowSeconds": 3.0,
+      "fullBurstDuration": 10.0,
+      "fullBurstDamageMul": 1.5
+    },
+    "recoil": {
+      "burstFire": {
+        "kickAmplitude": 0.04,
+        "stiffness": 120.0,
+        "delay": 0.0,
+        "damping": 14.0
+      },
+      "heavy": {
+        "kickAmplitude": 0.14,
+        "stiffness": 60.0,
+        "delay": 0.03,
+        "damping": 9.0
+      }
+    }
+  },
   "zones": [
     { "zoneId": "zone1_rust_overpass", "nameZh": "锈蚀高架", "nameEn": "Rust Overpass", "recommendedCorruption": 0, "unlockByEncounterId": "", "requiredClearedEncounters": [], "minCorruptionLevel": 0 },
     { "zoneId": "zone2_spore_cathedral", "nameZh": "孢子大教堂", "nameEn": "Spore Cathedral", "recommendedCorruption": 1, "unlockByEncounterId": "enc_sector01_rust", "requiredClearedEncounters": [], "minCorruptionLevel": 0 },

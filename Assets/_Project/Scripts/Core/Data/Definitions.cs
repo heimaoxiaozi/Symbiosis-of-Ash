@@ -164,6 +164,57 @@ namespace SOA.Core.Data
         public float duelGain = 60f;
     }
 
+    // ===== NIKKE-like 越肩掩体射击战斗数值（阶段A 新增，数据驱动）=====
+
+    /// <summary>掩体耐久调参：全队蹲伏进入 Cover 后，由掩体血条承伤。</summary>
+    public class CoverTuningDef
+    {
+        public float maxDurability = 300f;   // 掩体满耐久
+        public float regenPerSec = 0f;       // 脱离掩体时每秒恢复（0=不恢复；碎裂后需 Reset）
+    }
+
+    /// <summary>准星偏转调参：拖拽准星在安全扇形内偏转角色朝向（非横向翻转）。</summary>
+    public class AimTuningDef
+    {
+        public float maxYawDeg = 35f;        // 水平安全扇形半角（度）
+        public float maxPitchDeg = 20f;      // 垂直安全扇形半角（度）
+        public float followSmooth = 12f;     // 朝目标角度的指数平滑系数（越大越跟手）
+    }
+
+    /// <summary>Burst 连携调参：Burst I/II/III → Full Burst。</summary>
+    public class BurstTuningDef
+    {
+        public float gaugeMax = 100f;            // 起手所需爆裂能量
+        public float stageWindowSeconds = 3f;    // 每段连携的衔接窗口（秒）
+        public float fullBurstDuration = 10f;    // Full Burst 持续时间（秒）
+        public float fullBurstDamageMul = 1.5f;  // Full Burst 期间全队增伤
+    }
+
+    /// <summary>单档后坐力/弹簧阻尼参数，供 Runtime 每部位每轴复用。</summary>
+    public class RecoilStageDef
+    {
+        public float kickAmplitude = 0.04f;  // 单次挫动冲量
+        public float stiffness = 120f;       // 弹簧刚度（回正速度）
+        public float delay = 0f;             // 触发延迟（秒）
+        public float damping = 14f;          // 阻尼（抑制回弹振荡）
+    }
+
+    /// <summary>后坐力两档：连射（轻快）与重击/冲击（大而缓）。</summary>
+    public class RecoilTuningDef
+    {
+        public RecoilStageDef burstFire = new RecoilStageDef();
+        public RecoilStageDef heavy = new RecoilStageDef { kickAmplitude = 0.14f, stiffness = 60f, delay = 0.03f, damping = 9f };
+    }
+
+    /// <summary>战斗手感总调参，JSON 中的 "combat" 段。缺省也有安全默认值。</summary>
+    public class CombatTuningDef
+    {
+        public CoverTuningDef cover = new CoverTuningDef();
+        public AimTuningDef aim = new AimTuningDef();
+        public BurstTuningDef burst = new BurstTuningDef();
+        public RecoilTuningDef recoil = new RecoilTuningDef();
+    }
+
     /// <summary>所有配置表聚合；JSON 加载后交给 ConfigDatabase 建索引和校验。</summary>
     public class GameConfig
     {
@@ -171,6 +222,7 @@ namespace SOA.Core.Data
         public BondingRulesDef bonding = new BondingRulesDef();
         public SettlementRulesDef settlement = new SettlementRulesDef();
         public CorruptionRulesDef corruption = new CorruptionRulesDef();
+        public CombatTuningDef combat = new CombatTuningDef();
         public List<ZoneDef> zones = new List<ZoneDef>();
         public List<CompanionDef> companions = new List<CompanionDef>();
         public List<SkillDef> skills = new List<SkillDef>();

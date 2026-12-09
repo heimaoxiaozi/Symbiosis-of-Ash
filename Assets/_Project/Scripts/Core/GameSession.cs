@@ -21,6 +21,10 @@ namespace SOA.Core
         public readonly CompanionRoster Roster;
         public readonly PlayerVitals Player;
         public readonly FusionStateMachine Fusion;
+        // NIKKE-like 越肩掩体射击战斗层（阶段A）：架势 / 掩体 / 爆裂连携。
+        public readonly CombatStanceMachine Stance;
+        public readonly CoverState Cover;
+        public readonly BurstController Burst;
         public readonly WeakPointTracker WeakPoints;
         public readonly DeathRules Death;
         public readonly BondingService Bonding;
@@ -44,6 +48,9 @@ namespace SOA.Core
             Roster = new CompanionRoster(db.Raw.roster, Bus);
             Player = new PlayerVitals(playerMaxHp);
             Fusion = new FusionStateMachine(Player, Bus);
+            Stance = new CombatStanceMachine(Bus);
+            Cover = new CoverState(db.Combat.cover, Bus);
+            Burst = new BurstController(db.Combat.burst, Bus);
             WeakPoints = new WeakPointTracker(Bus);
             Death = new DeathRules(Bus);
             Bonding = new BondingService(db);
@@ -174,15 +181,31 @@ namespace SOA.Core
             return true;
         }
 
-        /// <summary>伤害进入主角：先过融合减伤，再走替死/倒地判定。</summary>
-        public LethalOutcome DamagePlayer(float rawDamage, out CompanionInstance sacrificed) =>
-            Death.ApplyDamageToPlayer(Player, rawDamage * Fusion.IncomingDamageMultiplier, Roster.Active, out sacrificed);
+        /// <summary>战斗手感调参入口（Aiming/Cover/Burst/后坐力）。</summary>
+        public CombatTuningDef CombatTuning => Db.Combat;
+
+        /// <summary>
+        /// 伤害进入主角：Cover 架势下先由掩体承伤，掩体未碎则完全吸收、碎裂后溢出部分转主角；
+        /// 转主角的部分再过融合减伤，走替死/倒地判定。Aiming 架势行为与改造前一致。
+        /// </summary>
+        public LethalOutcome DamagePlayer(float rawDamage, out CompanionInstance sacrificed)
+        {
+            if (Stance.InCover && !Cover.Shattered && rawDamage > 0f)
+            {
+                float absorbed = Cover.Absorb(rawDamage);
+                rawDamage -= absorbed;
+                if (rawDamage <= 0f) { sacrificed = null; return LethalOutcome.NotLethal; }
+            }
+            return Death.ApplyDamageToPlayer(Player, rawDamage * Fusion.IncomingDamageMultiplier, Roster.Active, out sacrificed);
+        }
 
         public void Tick(float dt)
         {
             foreach (var c in Roster.Active) BrainFor(c).Tick(dt);
             Party.Tick(dt);
             Fusion.Tick(dt);
+            Cover.Tick(dt, Stance.InCover);
+            Burst.Tick(dt);
             WeakPoints.Tick(dt);
         }
     }
