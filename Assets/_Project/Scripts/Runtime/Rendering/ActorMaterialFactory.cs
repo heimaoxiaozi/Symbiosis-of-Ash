@@ -82,8 +82,8 @@ namespace SOA.Runtime
                 float dy = (y + 0.5f) / size * 2f - 1f;
                 float r = Mathf.Sqrt(dx * dx + dy * dy);
                 float a;
-                if (inner <= 0f) a = 1f - Mathf.SmoothStep(0.2f, 1f, r);               // 实心：中心实、边缘柔
-                else a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Abs(r - mid) / half);     // 环带
+                if (inner <= 0f) a = 1f - RuntimeSpriteFactory.Smoothstep(0.2f, 1f, r);               // 实心：中心实、边缘柔
+                else a = 1f - RuntimeSpriteFactory.Smoothstep(0f, 1f, Mathf.Abs(r - mid) / half);     // 环带
                 if (r > 1f) a = 0f;
                 var c = color; c.a = a * peakAlpha;
                 px[y * size + x] = c;

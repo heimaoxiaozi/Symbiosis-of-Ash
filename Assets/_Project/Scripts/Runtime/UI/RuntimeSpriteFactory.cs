@@ -17,6 +17,18 @@ namespace SOA.Runtime
         /// 只判 sprite == null 不够——切场景 / 进 Play 时 UnloadUnusedAssets 可能把内存贴图销毁，
         /// Sprite 壳子还在但 texture 为空，Image 就画成纯色直角矩形（准星红方块、摇杆灰底方框）。
         /// </summary>
+        /// <summary>
+        /// GLSL 语义的 smoothstep(edge0, edge1, x)：x ≤ edge0 → 0，x ≥ edge1 → 1，中间 Hermite 平滑。
+        /// 注意 Unity 的 Mathf.SmoothStep(from, to, t) 是“在 from 与 to 之间按 t 插值”，参数含义完全不同；
+        /// 误用它会让圆形几乎全透明、刻度盘/准星变成实心方块（实机摇杆灰底方框、准星红方块的根因）。
+        /// </summary>
+        public static float Smoothstep(float edge0, float edge1, float x)
+        {
+            if (Mathf.Approximately(edge0, edge1)) return x < edge0 ? 0f : 1f;
+            float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+            return t * t * (3f - 2f * t);
+        }
+
         public static bool IsUsable(Sprite s) => s != null && s.texture != null;
 
         /// <summary>程序化贴图不是资源，标记为不被 UnloadUnusedAssets 卸载。</summary>
@@ -42,12 +54,12 @@ namespace SOA.Runtime
                 float d = Mathf.Sqrt(nx * nx + ny * ny);
                 float px = 2f / size;                 // 一个像素对应的归一化半径
                 float aa = 1.5f * px;                  // ~1.5px 边缘抗锯齿，分辨率无关
-                float outerAlpha = 1f - Mathf.SmoothStep(1f - aa, 1f, d);
+                float outerAlpha = 1f - Smoothstep(1f - aa, 1f, d);
                 if (outerAlpha <= 0f) return Color.clear;
                 if (ringThickness > 0f)
                 {
                     float inner = 1f - ringThickness;
-                    float innerAlpha = Mathf.SmoothStep(inner - aa, inner + aa, d);
+                    float innerAlpha = Smoothstep(inner - aa, inner + aa, d);
                     return new Color(1f, 1f, 1f, Mathf.Min(outerAlpha, innerAlpha));
                 }
                 return new Color(1f, 1f, 1f, outerAlpha);
@@ -68,7 +80,7 @@ namespace SOA.Runtime
                 a = Mathf.Max(a, SmoothBand(d, 0.82f, 0.050f, aa));
                 a = Mathf.Max(a, 0.9f * SmoothBand(d, 0.42f, 0.040f, aa));
                 // 中心红点（柔边实心）
-                a = Mathf.Max(a, 1f - Mathf.SmoothStep(0.08f, 0.10f, d));
+                a = Mathf.Max(a, 1f - Smoothstep(0.08f, 0.10f, d));
                 // 十字哥特尖刺（细边抗锯齿）
                 float barV = SmoothBand(nx, 0f, 0.040f, aa) * Window(Mathf.Abs(ny), 0.25f, 0.98f, aa);
                 float barH = SmoothBand(ny, 0f, 0.040f, aa) * Window(Mathf.Abs(nx), 0.25f, 0.98f, aa);
@@ -84,13 +96,13 @@ namespace SOA.Runtime
         /// <summary>平滑环带：到 center 的距离在 halfWidth 内为 1，向外 feather 范围线性抗锯齿衰减到 0。</summary>
         static float SmoothBand(float value, float center, float halfWidth, float feather)
         {
-            return 1f - Mathf.SmoothStep(halfWidth, halfWidth + feather, Mathf.Abs(value - center));
+            return 1f - Smoothstep(halfWidth, halfWidth + feather, Mathf.Abs(value - center));
         }
 
         /// <summary>区间窗（lo..hi 内为 1，两端 feather 抗锯齿）。</summary>
         static float Window(float value, float lo, float hi, float feather)
         {
-            return Mathf.SmoothStep(lo - feather, lo + feather, value) * (1f - Mathf.SmoothStep(hi - feather, hi + feather, value));
+            return Smoothstep(lo - feather, lo + feather, value) * (1f - Smoothstep(hi - feather, hi + feather, value));
         }
 
         /// <summary>
@@ -215,7 +227,7 @@ namespace SOA.Runtime
                 // 每 45° 一道刻度
                 float ang = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
                 float snap = Mathf.Abs(Mathf.DeltaAngle(ang, Mathf.Round(ang / 45f) * 45f));
-                float tick = (1f - Mathf.SmoothStep(3f, 5f, snap)) * Window(r, 0.60f, 1.0f, aa);
+                float tick = (1f - Smoothstep(3f, 5f, snap)) * Window(r, 0.60f, 1.0f, aa);
                 a = Mathf.Max(a, 0.95f * tick);
                 return a > 0f ? new Color(1f, 1f, 1f, a) : Color.clear;
             });

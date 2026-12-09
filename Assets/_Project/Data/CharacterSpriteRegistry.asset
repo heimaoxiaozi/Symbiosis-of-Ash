@@ -208,6 +208,45 @@ MonoBehaviour:
         width: 0.34
         height: 0.4
       pivot: {x: 0.28, y: 0.5}
+  - key: mob_rust_brute
+    texture: {fileID: 2800000, guid: 37cd2193a53b4db585c799d564bae94d, type: 3}
+    locomotion: 0
+    baseFacing: 1
+    worldHeight: 2.4
+    hoverHeight: 0
+    bodyPivot: {x: 0.5, y: 0.45}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.55
+        y: 0.62
+        width: 0.22
+        height: 0.24
+      pivot: {x: 0.62, y: 0.68}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.72
+        y: 0.3
+        width: 0.28
+        height: 0.42
+      pivot: {x: 0.78, y: 0.66}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0.08
+        y: 0
+        width: 0.3
+        height: 0.32
+      pivot: {x: 0.28, y: 0.32}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.52
+        y: 0
+        width: 0.28
+        height: 0.32
+      pivot: {x: 0.62, y: 0.32}
   - key: mob_spire_acolyte
     texture: {fileID: 2800000, guid: 745f73ac197444f3b8a62f242ebe7626, type: 3}
     locomotion: 0

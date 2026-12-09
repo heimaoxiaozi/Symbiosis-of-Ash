@@ -21,7 +21,6 @@ namespace SOA.Runtime
         [SerializeField] float attackDamage = 12f;
         [SerializeField] float attackInterval = 1.4f;
         [SerializeField] int soulReward = 35;
-        [SerializeField] int extractReward = 0;
 
         public int Id { get; private set; }
         public float Hp { get; private set; }
