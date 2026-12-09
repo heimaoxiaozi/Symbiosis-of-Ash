@@ -21,6 +21,10 @@
 8. **C# 9 兼容**：不用 file-scoped namespace、record、global using 等 C# 10+ 特性（保持与 Unity 2022.3 / Unity 6 都兼容）。
 9. **文件删除**：不要直接删除用户的文件，要删的移进 `_to_delete/`（已被 .gitignore 忽略），让用户自己确认后删除。
 
+## 项目 Skill
+
+- `.claude/skills/soa-25d-combat-art/`：立绘出图与去底入库、art.json 部位绑定、2.5D 朝向与头/手/脚程序化动效、竖屏 9:16 战斗 HUD 规范。新增角色/怪物立绘或改 HUD 前先读它的 `SKILL.md`。
+
 ## 验证命令
 
 改动 Core 或任何 JSON 配置后必须运行，全部通过才算完成：
