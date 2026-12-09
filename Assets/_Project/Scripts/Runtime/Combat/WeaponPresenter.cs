@@ -26,7 +26,7 @@ namespace SOA.Runtime
         [Tooltip("冲击波宽度（米）")]
         [SerializeField] float shockwaveWidth = 1.6f;
         [Tooltip("环刃直径（米）")]
-        [SerializeField] float chakramSize = 0.9f;
+        [SerializeField] float chakramSize = 0.55f;   // 与待机图里手持环刃等大：出手 / 接刃时无缝；远飞时由透视按深度自然缩小
 
         WeaponDef _weapon;
         IActorView _view;
@@ -53,6 +53,15 @@ namespace SOA.Runtime
             return transform.position + Vector3.up * 1.1f;   // 兜底：胸口
         }
 
+        Vector3 HoldPos()
+        {
+            if (_mount != null && _mount.HoldPoint != null) return _mount.HoldPoint.position;
+            return MuzzlePos();
+        }
+
+        /// <summary>Cover 架势下武器整体收起：不开火、不出手、不放分段技能（职责互斥）。</summary>
+        static bool InCover => GameBootstrap.Session != null && GameBootstrap.Session.Stance.InCover;
+
         float Height => _mount != null && _mount.WorldHeight > 0f ? _mount.WorldHeight : 1.8f;
 
         /// <summary>
@@ -61,7 +70,7 @@ namespace SOA.Runtime
         /// </summary>
         public bool Attack(EnemyActor target, bool fullBurst, bool critTracer, Action<EnemyActor> onHit)
         {
-            if (target == null || Busy) return false;
+            if (target == null || Busy || InCover) return false;
             var type = _weapon != null ? _weapon.type : WeaponType.AssaultRifle;
             bool heavy = RecoilProfile.IsHeavy(_weapon != null ? _weapon.recoilTier : RecoilTier.BurstFire, fullBurst);
             switch (type)
@@ -147,13 +156,13 @@ namespace SOA.Runtime
             float delay = (_mount != null ? _mount.AttackImpactDelay : 0.25f) * 0.7f; // 挥臂到最前时出手
             yield return new WaitForSeconds(delay);
             _swingPending = false;
-            if (target == null || !target.IsAlive) yield break;
+            if (target == null || !target.IsAlive || InCover) yield break;   // 挥臂途中蹲伏：收刃不出手
             ReleaseNow(target, fullBurst ? 1.35f : 1f, heavy, onHit);
         }
 
         bool ReleaseNow(EnemyActor target, float speedScale, bool heavy, Action<EnemyActor> onHit)
         {
-            if (!_chakram.Throw(MuzzlePos, target, onHit, speedScale, () => _mount?.SetHandEmpty(false))) return false;
+            if (!_chakram.Throw(MuzzlePos, target, onHit, speedScale, () => _mount?.SetHandEmpty(false), HoldPos)) return false;
             {
                 _mount?.SetHandEmpty(true);                     // 出手瞬间：本体切空手挥掷姿态，手心只留紫电残光
                 CombatFeedbackBus.RaiseRecoil(transform, heavy); // 挥掷节奏回弹
@@ -171,7 +180,7 @@ namespace SOA.Runtime
         /// </summary>
         public void BurstStrike(BurstStrikePlan plan, EnemyActor target, Action<EnemyActor> onHit)
         {
-            if (!plan.IsValid || target == null) return;
+            if (!plan.IsValid || target == null || InCover) return;
             var type = _weapon != null ? _weapon.type : WeaponType.AssaultRifle;
             switch (type)
             {
@@ -208,7 +217,7 @@ namespace SOA.Runtime
             yield return new WaitForSeconds((_mount != null ? _mount.AttackImpactDelay : 0.25f) * 0.7f);
             _swingPending = false;
             if (target == null || !target.IsAlive) target = NearestTo(transform.position, 40f);
-            if (target == null) yield break;
+            if (target == null || InCover) yield break;
             var hitTex = _mount != null ? _mount.HitVfxTexture : null;
             ReleaseNow(target, 1.5f, true, _ =>
             {
@@ -232,10 +241,12 @@ namespace SOA.Runtime
             _mount?.PulsePose(ActorPose.Burst, plan.hits * plan.interval + 0.4f);   // 烬：爆发过载姿态贯穿整段连射
             for (int i = 0; i < plan.hits; i++)
             {
+                if (InCover) yield break;                      // 连射途中蹲伏：立即收枪停火
                 if (target == null || !target.IsAlive) target = NearestTo(anchor, 40f);
                 if (target == null) yield break;
                 anchor = target.transform.position;
                 FireRifle(target, true, true, i == plan.hits - 1, onHit);
+                CombatFeedbackBus.RaiseCameraShake(0.06f, 0.05f);   // Burst III 过载连射：逐发微震
                 if (plan.interval > 0f) yield return new WaitForSeconds(plan.interval);
             }
         }

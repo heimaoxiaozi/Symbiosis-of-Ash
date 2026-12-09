@@ -28,6 +28,7 @@ namespace SOA.EditorTools
             public float[] bodyPivot;
             public PartJson head, hand, footL, footR;
             public float[] muzzle;
+            public float[] holdPoint;
         }
         [Serializable] class PartJson { public float[] rect; public float[] pivot; }
 
@@ -79,6 +80,7 @@ namespace SOA.EditorTools
                     e.footL = Part(rig.footL, e.footL);
                     e.footR = Part(rig.footR, e.footR);
                     if (rig.muzzle != null && rig.muzzle.Length == 2) e.muzzle = new Vector2(rig.muzzle[0], rig.muzzle[1]);
+                    if (rig.holdPoint != null && rig.holdPoint.Length == 2) e.holdPoint = new Vector2(rig.holdPoint[0], rig.holdPoint[1]);
                 }
                 // 可选拆件：独立武器 / 飞行物（缺失只警告，不阻断；运行时有程序化回退）
                 e.weaponTexture = LoadOptional(a.key, "weaponSprite", a.weaponSprite);

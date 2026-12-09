@@ -26,7 +26,7 @@ namespace SOA.Runtime
         SpriteRenderer _sr;
         TrailRenderer _trail;
         Material _trailMat;
-        Func<Vector3> _handPos;
+        Func<Vector3> _handPos, _catchPos;
         EnemyActor _target;
         Action<EnemyActor> _onHit;
         Action _onReturned;
@@ -86,11 +86,12 @@ namespace SOA.Runtime
             _trail.emitting = false;
         }
 
-        /// <summary>出手。onReturned：环刃飞回手部隐藏时回调（用于恢复持刃姿态）。在空中时返回 false。</summary>
-        public bool Throw(Func<Vector3> handPos, EnemyActor target, Action<EnemyActor> onHit, float speedScale = 1f, Action onReturned = null)
+        /// <summary>出手（handPos = 出手点 MuzzlePoint；catchPos = 回旋落点 HoldPoint，缺省同出手点）。onReturned：环刃飞回手部隐藏时回调（用于恢复持刃姿态）。在空中时返回 false。</summary>
+        public bool Throw(Func<Vector3> handPos, EnemyActor target, Action<EnemyActor> onHit, float speedScale = 1f, Action onReturned = null, Func<Vector3> catchPos = null)
         {
             if (InFlight || target == null || handPos == null) return false;
             _handPos = handPos;
+            _catchPos = catchPos ?? handPos;   // 回旋落点：待机图里持刃的位置（HoldPoint），落回即切回持刃图，无缝衔接
             _target = target;
             _onHit = onHit;
             _onReturned = onReturned;
@@ -144,7 +145,7 @@ namespace SOA.Runtime
                     _onHit = null;
                     // 回旋：从命中点按反向侧弧飞回手部
                     _p0 = transform.position;
-                    BuildArc(_p0, _handPos(), -1f);
+                    BuildArc(_p0, _catchPos(), -1f);
                     _t = 0f;
                     _dur = returnDuration / _speedScale;
                     _phase = Phase.Back;
@@ -153,7 +154,7 @@ namespace SOA.Runtime
             else
             {
                 float k = Mathf.Clamp01(_t / _dur);
-                var hand = _handPos();
+                var hand = _catchPos();
                 transform.position = Bezier(_p0, _p1, hand, k * k * (3f - 2f * k)); // 回程缓入缓出，终点跟随手部
                 if (k >= 1f) Recall();
             }

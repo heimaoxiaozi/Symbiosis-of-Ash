@@ -77,7 +77,7 @@ namespace SOA.Runtime
     /// 以后换成拆件 Sprite 或 Spine 时，可以沿用这些挂点名，或者另写一个 IActorView 实现。
     /// </summary>
     [DisallowMultipleComponent]
-    public class BillboardSpriteView : MonoBehaviour, IActorView, IActorAnimationIntents, ICombatPoseView, IWeaponMountView
+    public class BillboardSpriteView : MonoBehaviour, IActorView, IActorAnimationIntents, ICombatPoseView, IWeaponMountView, ICoverOcclusionView
     {
         [Header("身份")]
         [SerializeField] string artKey = "ash";
@@ -101,7 +101,7 @@ namespace SOA.Runtime
 
         [Header("越肩战斗姿态（Cover 下沉 / 准星跟随）")]
         [Tooltip("Cover 时整张立绘下沉的高度（相对立绘高度），缩到前排掩体线后方")]
-        [Range(0f, 0.6f)] [SerializeField] float coverSinkRatio = 0.48f; // 前景掩体约 1.0m：蹲伏时头顶没入掩体顶沿之下
+        [Range(0f, 0.95f)] [SerializeField] float coverSinkRatio = 0.56f; // 运行时由 CoverLineFitter 按透视算出（CoverOcclusion.CoverSinkRatio），保证蹲伏后整个人藏到墙后
         [Tooltip("Cover 时的整体缩放")]
         [Range(0.7f, 1f)] [SerializeField] float coverScale = 0.92f;
         [Tooltip("Cover 时的亮度（1 = 不压暗）")]
@@ -164,7 +164,7 @@ namespace SOA.Runtime
         float _moveBlend, _phase, _facing = 1f, _flip = 1f;
         bool _facingExplicit; // 只有显式 SetFacing 过才按 baseFacing 翻转；否则保持原图朝向
         bool _inCover;
-        Transform _weaponPivot, _muzzle;
+        Transform _weaponPivot, _muzzle, _holdPoint;
         Vector3 _weaponRest, _barrelDir = Vector3.right;
         float _weaponKick;
         GameObject _weaponSprite;
@@ -386,6 +386,9 @@ namespace SOA.Runtime
             _hand = NewPivot("HandPivot", _weaponPivot, Vector3.zero);
             Vector2 muzzleUv = MuzzleUv();
             _muzzle = NewPivot("MuzzlePoint", _hand, ToLocal(muzzleUv) - ToLocal(_rig.hand.pivot) + new Vector3(0f, 0f, -0.05f));
+            _holdPoint = _rig.holdPoint.x >= 0f
+                ? NewPivot("HoldPoint", _hand, ToLocal(_rig.holdPoint) - ToLocal(_rig.hand.pivot) + new Vector3(0f, 0f, -0.05f))
+                : _muzzle;
             var barrel = ToLocal(muzzleUv) - ToLocal(_rig.hand.pivot);
             _barrelDir = barrel.sqrMagnitude > 1e-6f ? barrel.normalized : Vector3.right;
             _weaponRest = _weaponPivot.localPosition;
@@ -409,6 +412,7 @@ namespace SOA.Runtime
             _smr.localBounds = new Bounds(new Vector3(0f, _height * 0.5f + _hover, 0f), new Vector3(_width * 1.6f, _height * 1.6f, _width));
             _smr.shadowCastingMode = ShadowCastingMode.On;
             _smr.receiveShadows = true;
+            _smr.sortingOrder = 0; // 角色层：Alpha Clip（AlphaTest 队列，写深度），前景掩体为不透明几何、离镜头更近 → 深度测试保证掩体盖住下半身
             _mat = ActorMaterialFactory.CreateCutout(tex, "MatSprite_" + artKey);
             _texIdle = _shownTex = tex;
             _appliedBrightness = 1f; // 新材质主色为白，压暗状态需重新应用
@@ -428,7 +432,7 @@ namespace SOA.Runtime
             if (_mesh != null) Destroy(_mesh);
             if (_mat != null) Destroy(_mat);
             if (_weaponMat != null) Destroy(_weaponMat);
-            _weaponSprite = null; _weaponPivot = null; _muzzle = null;
+            _weaponSprite = null; _weaponPivot = null; _muzzle = null; _holdPoint = null;
             _mutationOverlays.Clear();
             _built = false;
         }
@@ -479,7 +483,20 @@ namespace SOA.Runtime
         public float AttackImpactDelay => anim.attackWindup + anim.attackStrike;
         public void SetWeaponRecoil(float kick) => _weaponKick = kick;
         public Texture2D HitVfxTexture => _rig != null ? _rig.hitVfxTexture : null;
-        public void SetHandEmpty(bool empty) => _handEmpty = empty;
+        /// <summary>同一帧立即换图：出手帧切空手图、接刃帧切回持刃图，绝不与飞行环刃同时出现两把。</summary>
+        public void SetHandEmpty(bool empty)
+        {
+            if (_handEmpty == empty) return;
+            _handEmpty = empty;
+            UpdatePoseTexture();
+        }
+
+        public Transform HoldPoint => _holdPoint != null ? _holdPoint : _muzzle;
+
+        public void SetCoverOcclusion(float occlusionRatio, float peekRatio)
+        {
+            coverSinkRatio = SOA.Core.Combat.CoverOcclusion.CoverSinkRatio(occlusionRatio, coverScale, peekRatio);
+        }
 
         public void PulsePose(ActorPose pose, float seconds)
         {
@@ -503,7 +520,9 @@ namespace SOA.Runtime
             float now = Time.time;
             bool burst = now < _burstPoseUntil, attack = _handEmpty || now < _attackPoseUntil;
             _poseRig = 1f;
-            if (_coverBlend > 0.45f && _rig.coverTexture != null) { want = _rig.coverTexture; _poseRig = 0f; }
+            // 投掷物在空中时不用掩体图（掩体图里手持环刃 → 会与飞行环刃同时出现两把），保持空手图随整体下沉
+            bool weaponAway = _handEmpty && _rig.attackTexture != null;
+            if (_coverBlend > 0.45f && _rig.coverTexture != null && !weaponAway) { want = _rig.coverTexture; _poseRig = 0f; }
             else if (burst && _rig.burstTexture != null) { want = _rig.burstTexture; _poseRig = 0f; }
             else if ((attack || burst) && _rig.attackTexture != null) want = _rig.attackTexture; // 无爆发图时降级为出手图
             if (want == _shownTex) return;

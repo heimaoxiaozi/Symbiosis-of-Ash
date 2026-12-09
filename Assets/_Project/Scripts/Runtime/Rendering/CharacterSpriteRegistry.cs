@@ -49,6 +49,8 @@ namespace SOA.Runtime
             public Texture2D burstTexture;
             [Tooltip("可选：命中爆裂特效贴图（如 vfx_purple_lightning_burst）")]
             public Texture2D hitVfxTexture;
+            [Tooltip("HoldPoint（UV）：待机图里持握武器的中心，投掷物回旋落点；x < 0 = 用 MuzzlePoint")]
+            public Vector2 holdPoint = new Vector2(-1f, -1f);
             [Tooltip("MuzzlePoint（UV）：枪口 / 挥击 / 抛掷起点")]
             public Vector2 muzzle = new Vector2(-1f, -1f); // x < 0 = 未配置，取 hand 部位框远端
         }

@@ -58,7 +58,7 @@
     },
     "cover": {
       "maxDurability": 300.0,
-      "regenPerSec": 0.0
+      "regenPerSec": 0.0, "occlusionTargetRatio": 0.36, "coverPeekRatio": 0.0
     },
     "aim": {
       "maxYawDeg": 35.0,

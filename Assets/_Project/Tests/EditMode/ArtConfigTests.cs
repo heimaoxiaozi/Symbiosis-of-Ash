@@ -158,6 +158,7 @@ namespace SOA.Tests
             Assert.That(halo.attackSprite, Is.EqualTo("Characters/qihuan_throw_release.png"));
             Assert.That(halo.projectileSprite, Is.EqualTo("Characters/qihuan_chakram_blade.png"));
             Assert.That(halo.hitVfxSprite, Is.EqualTo("VFX/vfx_purple_lightning_burst.png"));
+            Assert.That(halo.rig.holdPoint, Is.Not.Null.And.Length.EqualTo(2), "泣环需要 HoldPoint：环刃回旋落回待机图持刃处，避免接刃跳位");
             foreach (var key in new[] { "ash", "ironjaw", "weeping_halo" })
                 Assert.That(db.Art(key).rig.muzzle, Is.Not.Null.And.Length.EqualTo(2), key + " 需要 MuzzlePoint");
             Assert.That(db.Art("ash").rig.head.pivot.Length, Is.EqualTo(2));

@@ -94,6 +94,9 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 - Full Burst：`BurstController.AttackIntervalScale = 1 / combat.burst.fullBurstAttackSpeedMul`（1.5），叠加 1.5× 增伤与 heavy 后坐、特效放大。
 - 姿态整图：art.json 可选 `coverSprite` / `burstSprite` / `attackSprite`（与本体同像素尺寸），`BillboardSpriteView.UpdatePoseTexture` 按 Cover > 爆发脉冲 > 武器离手 / 开火脉冲（`SetHandEmpty` / `PulsePose`）> 待机 切换材质贴图；cover / burst 图与本体构图不同，显示时 `_poseRig = 0`，武器层与手 / 头部骨骼不再单独扭动（防双重乱晃）；`hitVfxSprite` 由 `WeaponFx.SpriteBurst` 播放。泣环闭环：持刃待机 → 挥臂 → 出手切空手姿态 + 生成 ChakramProjectile → 命中爆裂 → 飞回隐藏 → 恢复持刃待机。
 - Burst 分段技能：`Core/Combat/Burst/BurstSkillRules`（数值 `combat.burst.stageI* / stageII* / stageIII*`）；Runtime 由 `BurstStageListener` 订阅 `BurstStageAdvanced`，担当者调用 `WeaponPresenter.BurstStrike`：I 铁证破盾重击（加强冲击波 + 暴露弱点）、II 泣环紫电环刃群控爆裂（命中点半径内全体）、III 烬全速爆发（极短间隔连射）；命中统一走 `PlayerActor.ApplyBurstHit`。
+- 掩体防穿帮：`Core/Combat/Cover/CoverOcclusion`（透视投影：墙顶在角色身上挡到的高度、所需墙高、Cover 下沉比例）+ `combat.cover.occlusionTargetRatio`（0.36，校验限定膝盖 0.28～大腿中段 0.45）/ `coverPeekRatio`；Runtime `CoverLineFitter`（挂在掩体根节点）按低通后的镜头位置缩放墙高，并经 `ICoverOcclusionView` 回传每个角色的下沉深度；启动时校验掩体为不透明队列、角色立绘为 AlphaTest 写深度。
+- 泣环双环防穿帮：`SetHandEmpty` 同帧换图；掩体图手持环刃，环刃在空中时不用掩体图；环刃回旋落点为 `rig.holdPoint`（待机图持刃处，`IWeaponMountView.HoldPoint`），直径与手持环刃一致（0.55m），远飞时由透视按深度缩小。
+- 烬 Aiming / Cover 互斥：Cover 时准星输入归零（武器回中）、`WeaponPresenter` 拒绝开火 / 出手 / 分段技能，Burst III 连射途中蹲伏立即停火；Aiming 时 ±35° / ±20° 偏转 + RecoilShaker。
 - 前景掩体：`_CoverLine_Foreground` 连续墙位于镜头与小队之间（z = −0.95、高 0.95），靠深度遮挡角色下半身；Cover 时立绘下沉 0.48× 身高藏到墙后。镜头 `offset (0, 3.0, −7.8)`、`lookAheadDistance 18`、`lookAtHeight 2.2`，小队间距 ±1.6。
 
 ### 2.6 弱点 WeakPointTracker（`Core/Combat/Damage`，沿用）

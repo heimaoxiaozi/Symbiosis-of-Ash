@@ -67,6 +67,14 @@ namespace SOA.Runtime
         void SetHandEmpty(bool empty);
         /// <summary>短时姿态脉冲：Attack = 开火 / 挥击姿态（如 ash_fire），Burst = 爆发过载姿态（如 ash_burst_overload）。缺图自动降级。</summary>
         void PulsePose(ActorPose pose, float seconds);
+        /// <summary>待机图里持握武器的位置（投掷物回旋落点，回到这里后切回持械待机图，位置与大小无缝衔接）。</summary>
+        Transform HoldPoint { get; }
+    }
+
+    /// <summary>前景掩体遮挡：CoverLineFitter 每帧告诉角色“墙顶挡到你身高的多少”，角色据此决定 Cover 下沉深度。</summary>
+    public interface ICoverOcclusionView
+    {
+        void SetCoverOcclusion(float occlusionRatio, float peekRatio);
     }
 
     /// <summary>可由武器表现临时请求的姿态整图。</summary>

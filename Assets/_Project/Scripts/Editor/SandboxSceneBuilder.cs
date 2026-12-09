@@ -242,7 +242,7 @@ namespace SOA.EditorTools
         /// <summary>
         /// 横贯下半屏的连续前景掩体（混凝土墙 + 铁锈顶沿 + 两端沙袋）：位于镜头与小队之间，
         /// 靠真实深度遮挡角色下半身（不靠 Sorting Order 硬叠）；Aiming 时角色探出上半身与武器，
-        /// Cover 时立绘下沉 coverSinkRatio（0.40×身高）藏到墙后。不带碰撞体，不挡点击敌人的射线。
+        /// Cover 时立绘下沉（CoverLineFitter 按透视算出）整个人藏到墙后；墙高也由 CoverLineFitter 对齐到膝盖～大腿中段。不带碰撞体，不挡点击敌人的射线。
         /// 渲染层级（由深度自然保证）：远景 / 敌群 → 角色（Alpha Clip，写深度）→ 前景掩体（不透明）→ 弹道 / 特效（Sprite，Transparent）→ HUD（Overlay Canvas）。
         /// TODO(Antigravity): 换成正式掩体模型 / 立绘，并接掩体耐久碎裂表现（CoverShattered）。
         /// </summary>
@@ -279,6 +279,8 @@ namespace SOA.EditorTools
                     ApplyLitColor(bag, new Color(0.36f, 0.31f, 0.24f, 1f), true, true);
                 }
             }
+            // 防穿帮：运行时按镜头透视把墙顶对齐到小队膝盖～大腿中段，并回传 Cover 下沉深度；同时校验渲染层级
+            root.AddComponent<CoverLineFitter>().Configure(CoverHeight + 0.1f, CoverLineZ);
         }
 
         static CompanionAgent MakeCompanion(string name, int slot, CompanionAgent.FormationSide side,

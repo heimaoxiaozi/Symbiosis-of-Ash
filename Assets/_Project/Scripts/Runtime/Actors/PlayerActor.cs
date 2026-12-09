@@ -98,7 +98,8 @@ namespace SOA.Runtime
         void UpdateAim(SOA.Core.GameSession s, float dt)
         {
             var aim = s.CombatTuning.aim;
-            Vector2 off = input != null ? input.Aim : Vector2.zero;
+            // Cover：背靠掩体收枪，准星回中、武器不偏转（与 Aiming 职责互斥）；Aiming：安全扇形 ±maxYaw / ±maxPitch 内偏转
+            Vector2 off = input != null && !s.Stance.InCover ? input.Aim : Vector2.zero;
             var target = AimDeflection.Resolve(off.x, off.y, aim);
             _aimYaw = AimDeflection.ApproachAngle(_aimYaw, target.yawDeg, aim.followSmooth, dt);
             _aimPitch = AimDeflection.ApproachAngle(_aimPitch, target.pitchDeg, aim.followSmooth, dt);

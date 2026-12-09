@@ -161,6 +161,9 @@ namespace SOA.Core.Data
             var cover = combat.cover ?? new CoverTuningDef();
             if (cover.maxDurability <= 0f) errors.Add("combat.cover.maxDurability 必须为正");
             if (cover.regenPerSec < 0f) errors.Add("combat.cover.regenPerSec 不能为负");
+            if (!SOA.Core.Combat.CoverOcclusion.InKneeToMidThigh(cover.occlusionTargetRatio))
+                errors.Add($"combat.cover.occlusionTargetRatio 必须在 {SOA.Core.Combat.CoverOcclusion.KneeRatio}～{SOA.Core.Combat.CoverOcclusion.MidThighRatio}（掩体顶缘对齐膝盖～大腿中段）");
+            if (cover.coverPeekRatio < 0f || cover.coverPeekRatio > 0.1f) errors.Add("combat.cover.coverPeekRatio 必须在 0～0.1");
 
             var aim = combat.aim ?? new AimTuningDef();
             if (aim.maxYawDeg <= 0f || aim.maxYawDeg > 90f) errors.Add("combat.aim.maxYawDeg 必须在 (0,90]");
@@ -391,6 +394,7 @@ namespace SOA.Core.Data
             ValidatePart(errors, key, "footL", rig.footL);
             ValidatePart(errors, key, "footR", rig.footR);
             if (rig.muzzle != null) ValidatePoint(errors, key, "rig.muzzle", rig.muzzle);
+            if (rig.holdPoint != null) ValidatePoint(errors, key, "rig.holdPoint", rig.holdPoint);
         }
 
         static void ValidatePart(List<string> errors, string key, string name, RigPartDef part)

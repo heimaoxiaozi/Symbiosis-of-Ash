@@ -173,6 +173,8 @@ namespace SOA.Core.Data
     {
         public float maxDurability = 300f;   // 掩体满耐久
         public float regenPerSec = 0f;       // 脱离掩体时每秒恢复（0=不恢复；碎裂后需 Reset）
+        public float occlusionTargetRatio = 0.36f; // 前景掩体顶缘在角色身上的遮挡高度（占身高，膝盖 0.28 ～ 大腿中段 0.45）
+        public float coverPeekRatio = 0.0f;        // Cover 下沉后允许头顶露出的比例（0 = 完全藏到墙后）
     }
 
     /// <summary>准星偏转调参：拖拽准星在安全扇形内偏转角色朝向（非横向翻转）。</summary>
