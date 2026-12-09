@@ -604,8 +604,8 @@ namespace SOA.Runtime
         {
             if (coverBarRoot == null) return;
             var cover = _session.Cover;
-            // 只在 Cover 架势或掩体未满/已碎时展示，避免常驻遮挡。
-            bool show = _session.Stance.InCover || cover.Ratio < 0.999f;
+            // NIKKE 式：底部横贯掩体耐久条常驻（Aiming / Cover 都显示）
+            bool show = true;
             if (coverBarRoot.activeSelf != show) coverBarRoot.SetActive(show);
             if (!show) return;
 
@@ -618,7 +618,7 @@ namespace SOA.Runtime
             if (coverBarLabel != null)
                 coverBarLabel.text = cover.Shattered
                     ? "掩体碎裂 · 保护失效"
-                    : $"掩体 {cover.Durability:0}/{cover.Max:0}";
+                    : $"掩体耐久 COVER: {cover.Durability:0} / {cover.Max:0}";
         }
 
         void UpdateBossBar()

@@ -649,18 +649,17 @@ namespace SOA.EditorTools
             GothicUiTheme.ApplyBarFill(bossFill);
             bossBar.gameObject.SetActive(false);
 
-            // 7.4 全队共享掩体血条（CoverState）：下半屏偏上，默认隐藏，蹲伏/受损时亮起
+            // 7.4 全队共享掩体血条（CoverState）：头像卡上方横贯下半屏，常驻显示
             var coverBar = GothicUiTheme.CreatePanel("Mid_CoverDurabilityBar", canvasGo.transform,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 262f), new Vector2(560f, 42f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 角色卡正上方，横贯下半屏
+                new Vector2(0f, 262f), new Vector2(900f, 40f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 角色卡正上方，横贯下半屏
             GothicUiTheme.ApplyEtchedFrame(coverBar);
             var coverFill = GothicUiTheme.CreatePanel("CoverFill", coverBar.transform,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
             coverFill.type = Image.Type.Filled;
             coverFill.fillMethod = Image.FillMethod.Horizontal;
             GothicUiTheme.ApplyBarFill(coverFill);
-            var coverLbl = GothicUiTheme.CreateText("CoverLabel", coverBar.transform, "掩体 300/300", 20, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
-            coverBar.gameObject.SetActive(false);
+            var coverLbl = GothicUiTheme.CreateText("CoverLabel", coverBar.transform, "掩体耐久 COVER: 300 / 300", 20, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
             // 7.6 Burst 分阶指示灯 I/II/III（Burst 按钮上方）+ Full Burst 增伤横幅（默认隐藏）
             var burstPips = new Image[3];
@@ -671,10 +670,11 @@ namespace SOA.EditorTools
                     new Vector2(-190f + i * 46f, 300f), new Vector2(36f, 36f), GothicUiTheme.IronBorder, GothicUiTheme.GoldTrim);
                 var pipRt = pip.rectTransform; // 移到掩体条上方居中
                 pipRt.anchorMin = pipRt.anchorMax = pipRt.pivot = new Vector2(0.5f, 0f);
-                pipRt.anchoredPosition = new Vector2((i - 1) * 46f, 314f);
+                pipRt.anchoredPosition = new Vector2((i - 1) * 64f, 312f);
+                pipRt.sizeDelta = new Vector2(50f, 50f);   // 放大：1080×1920 下原 36px 太小看不清
                 ProceduralSpriteBinding.Bind(pip, ProceduralSpriteKind.Circle, 128);
                 pip.raycastTarget = false;
-                GothicUiTheme.CreateText($"PipLbl_{i}", pip.transform, (i == 0 ? "I" : i == 1 ? "II" : "III"), 16, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+                GothicUiTheme.CreateText($"PipLbl_{i}", pip.transform, (i == 0 ? "I" : i == 1 ? "II" : "III"), 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
                 burstPips[i] = pip;
             }
             // 7.7 底部三角色头像状态槽 = 分阶 Burst 按钮（NIKKE 式）：按场上站位排列 —— 左 铁证(I) · 中 烬(III) · 右 泣环(II)

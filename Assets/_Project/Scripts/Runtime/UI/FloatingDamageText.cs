@@ -121,7 +121,12 @@ namespace SOA.Runtime
                 _rt.gameObject.SetActive(false);
                 return;
             }
-            _rt.position = new Vector3(sp.x + _screenJitter.x, sp.y + _screenJitter.y + _elapsed * _rise, 0f);
+            // 夹在安全边距内：敌人站在画面边缘时跳字不被裁掉一半（边距按文字框宽度的一半 + 2% 屏宽）
+            float halfW = _rt.rect.width * _rt.lossyScale.x * 0.5f + Screen.width * 0.02f;
+            float halfH = _rt.rect.height * _rt.lossyScale.y * 0.5f + Screen.height * 0.01f;
+            float x = Mathf.Clamp(sp.x + _screenJitter.x, halfW, Mathf.Max(halfW, Screen.width - halfW));
+            float y = Mathf.Clamp(sp.y + _screenJitter.y + _elapsed * _rise, halfH, Mathf.Max(halfH, Screen.height - halfH));
+            _rt.position = new Vector3(x, y, 0f);
         }
     }
 }
