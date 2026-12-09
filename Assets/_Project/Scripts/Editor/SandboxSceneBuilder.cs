@@ -235,15 +235,16 @@ namespace SOA.EditorTools
         // 越肩横排站位：烬居中，铁证 / 泣环分列左右，三人几乎齐平（NIKKE 式横排，允许轻微交叠）
         const float FlankOffsetX = 1.6f;
         const float FlankOffsetZ = -0.15f;
-        // 前景掩体：在“镜头与角色之间”（−Z），镜头越肩看过去时挡住角色下半身 —— 前景遮挡层
-        const float CoverLineZ = -0.95f;
+        // 掩体在小队身后（+Z，小队与敌群之间）：NIKKE 式布局，角色在前景完整可见、背靠掩体朝纵深开火；
+        // Cover 时下沉到墙顶线以下（从敌人视角缩回掩体后）。改回负值即恢复“前景掩体遮挡下半身”的旧布局。
+        const float CoverLineZ = 0.9f;
         const float CoverHeight = 0.95f;
 
         /// <summary>
-        /// 横贯下半屏的连续前景掩体（混凝土墙 + 铁锈顶沿 + 两端沙袋）：位于镜头与小队之间，
-        /// 靠真实深度遮挡角色下半身（不靠 Sorting Order 硬叠）；Aiming 时角色探出上半身与武器，
-        /// Cover 时立绘下沉（CoverLineFitter 按透视算出）整个人藏到墙后；墙高也由 CoverLineFitter 对齐到膝盖～大腿中段。不带碰撞体，不挡点击敌人的射线。
-        /// 渲染层级（由深度自然保证）：远景 / 敌群 → 角色（Alpha Clip，写深度）→ 前景掩体（不透明）→ 弹道 / 特效（Sprite，Transparent）→ HUD（Overlay Canvas）。
+        /// 横贯画面的连续掩体（混凝土墙 + 铁锈顶沿 + 两端沙袋），位于小队身后（小队与敌群之间，NIKKE 式）：
+        /// 三名角色在前景完整可见、背靠掩体朝纵深开火；Cover 时立绘下沉到墙顶线以下（CoverLineFitter 按透视算出）。
+        /// 不带碰撞体，不挡点击敌人的射线。
+        /// 渲染层级（由深度自然保证）：远景 / 敌群 → 掩体（不透明）→ 角色（Alpha Clip，写深度，离镜头更近）→ 弹道 / 特效 → HUD。
         /// TODO(Antigravity): 换成正式掩体模型 / 立绘，并接掩体耐久碎裂表现（CoverShattered）。
         /// </summary>
         static void BuildCoverLine()

@@ -49,7 +49,22 @@ namespace SOA.Runtime
 
             if (Time.unscaledTime >= _refreshAt) { RefreshSquad(); _refreshAt = Time.unscaledTime + 1f; }
 
-            // 1. 墙高：让墙顶在每个角色身上都挡到 ratio × 身高，取平均（三人身高 / 纵深相近）
+            // 0. 掩体在小队身后（NIKKE 式布局）：角色在前景完整可见，不缩放墙高；
+            //    Cover 下沉到“墙顶在画面上对应的高度”以下 = 缩回掩体后
+            if (WallBehindSquad())
+            {
+                transform.localScale = Vector3.one;
+                foreach (var c in _squad)
+                {
+                    if (!TryActor(c, out float h, out float z, out var occView)) continue;
+                    float occ = CoverOcclusion.ProjectedHeight(_camY, _camZ, designTop, wallZ, z) / h;
+                    occView?.SetCoverOcclusion(Mathf.Min(occ, 0.95f), peek);
+                }
+                if (!_validated) { _validated = true; ValidateLayering(); }
+                return;
+            }
+
+            // 1. 前景掩体：让墙顶在每个角色身上都挡到 ratio × 身高，取平均（三人身高 / 纵深相近）
             float sum = 0f; int n = 0;
             foreach (var c in _squad)
             {
@@ -72,6 +87,12 @@ namespace SOA.Runtime
             }
 
             if (!_validated) { _validated = true; ValidateLayering(); }
+        }
+
+        bool WallBehindSquad()
+        {
+            foreach (var c in _squad) if (c != null && c.transform.position.z < wallZ) return true;
+            return false;
         }
 
         void RefreshSquad()
@@ -102,7 +123,7 @@ namespace SOA.Runtime
             int wallBad = 0, actorBad = 0;
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
-                r.sortingOrder = 10;                                    // 前景层：同队列内也排在角色之后
+                r.sortingOrder = WallBehindSquad() ? -10 : 10;          // 身后掩体排在角色之前绘制；前景掩体排在之后
                 var m = r.sharedMaterial;
                 if (m != null && m.renderQueue > 2450) { wallBad++; Debug.LogWarning($"[SOA] 掩体 {r.name} 材质队列 {m.renderQueue} 为半透明，可能不写深度、挡不住角色下半身"); }
             }
@@ -115,7 +136,7 @@ namespace SOA.Runtime
                     if (m != null && m.renderQueue > 2500) { actorBad++; Debug.LogWarning($"[SOA] 角色 {c.name} 立绘材质队列 {m.renderQueue} 为半透明，会穿过前景掩体"); }
                 }
             }
-            Debug.Log($"[SOA] 掩体遮挡校验：墙顶 {designTop * transform.localScale.y:0.00}m（挡到身高 {(GameBootstrap.Session != null ? GameBootstrap.Session.CombatTuning.cover.occlusionTargetRatio : 0.36f):P0}），掩体异常 {wallBad}，角色异常 {actorBad}");
+            Debug.Log($"[SOA] 掩体遮挡校验（{(WallBehindSquad() ? "掩体在小队身后，角色完整可见" : "前景掩体遮挡下半身")}）：墙顶 {designTop * transform.localScale.y:0.00}m（挡到身高 {(GameBootstrap.Session != null ? GameBootstrap.Session.CombatTuning.cover.occlusionTargetRatio : 0.36f):P0}），掩体异常 {wallBad}，角色异常 {actorBad}");
         }
     }
 }

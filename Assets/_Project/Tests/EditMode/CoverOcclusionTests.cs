@@ -41,9 +41,12 @@ namespace SOA.Tests
         }
 
         [Test]
-        public void WallBehindActor_IsRejected()
+        public void WallBehindSquad_ProjectsAboveWallTop()
         {
-            Assert.Throws<System.ArgumentException>(() => CoverOcclusion.ProjectedHeight(CamY, CamZ, 1f, 0.5f, ActorZ));
+            // 掩体在角色身后（z +0.9）：镜头高于墙顶时，墙顶线在角色身上的投影高于墙本身
+            float occ = CoverOcclusion.ProjectedHeight(CamY, CamZ, 1.05f, 0.9f, ActorZ);
+            Assert.That(occ, Is.GreaterThan(1.05f).And.LessThan(CamY));
+            Assert.Throws<System.ArgumentException>(() => CoverOcclusion.ProjectedHeight(CamY, CamZ, 1f, -9f, ActorZ), "墙在镜头后面");
         }
     }
 }

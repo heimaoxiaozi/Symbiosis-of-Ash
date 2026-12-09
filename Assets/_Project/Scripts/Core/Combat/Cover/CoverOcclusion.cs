@@ -3,6 +3,8 @@
 // 不等于墙的实际高度：镜头比墙顶高时，挡到的高度会低于墙高。
 // 这里把“掩体顶缘对齐到膝盖～大腿中段”换算成墙高，并算出 Cover 时需要下沉多少才能完全藏到墙后。
 // 只在 YZ 平面上计算（镜头正对纵深方向，左右偏移不影响遮挡高度）。
+// 掩体也可以在角色身后（NIKKE 式：角色在前景完整可见，背靠身后的掩体）：此时“投影高度”表示墙顶在画面上
+// 对应到角色身上的高度，Cover 下沉到这条线以下 = 从敌人视角看缩回掩体后。
 using System;
 
 namespace SOA.Core.Combat
@@ -43,7 +45,7 @@ namespace SOA.Core.Combat
         static float Ratio(float camZ, float wallZ, float actorZ)
         {
             float toWall = wallZ - camZ, toActor = actorZ - camZ;
-            if (toWall <= 1e-4f || toActor <= toWall) throw new ArgumentException("掩体必须位于镜头与角色之间（camZ < wallZ < actorZ）");
+            if (toWall <= 1e-4f || toActor <= 1e-4f) throw new ArgumentException("掩体与角色都必须在镜头前方（camZ < wallZ, camZ < actorZ）");
             return toActor / toWall;
         }
     }
