@@ -159,6 +159,13 @@ Charging ───────────────▶ Armor ─────�
   - `InstanceSeq` 读档后自动取 `max(存档值, 已恢复实例最大序号+1)`；实例 id 契约 `cmp_<非负整数>`，非标准格式记 `Warning` 而非静默当 0（`TryParseInstanceSeq`）。
 - `PrologueController.RestorePhase(phase)` 静默恢复；`RestorePhase(phase, true)` / `RestoreAndNotify(phase)` 在读档后广播 `ProloguePhaseChanged`（恢复到加油站篝火阶段时并发 `PrologueCompleted`），供表现层/安全屋解锁同步。
 
+### 3.9 关卡波次与战斗结算（`Core/Combat/Encounter`）
+
+- **数据**：`encounters.json` 提供 `monsters`（含首领，按 `rank` 标记）、`dropTables`（固定掉落 + 权重池）、`encounters`（每场遭遇含 `zoneId`、波次列表、通关条件、可选完成奖励表）。覆盖 Sector 01~05 + 安全屋前哨。结算数值规则落在 `rules.json` 的 `settlement` 段。
+- **`WaveController`**（纯状态机）：`Begin()` 装填首波并广播 `EncounterStarted`/`WaveStarted`；Runtime 刷怪并在每次击杀调用 `NotifyMonsterKilled()`，清空当前波广播 `WaveCleared`；波次触发支持 `Immediate`/`OnPreviousCleared`/`AfterDelay`（延迟波由 `Tick(dt)` 到时生成）；通关条件 `AllWavesCleared`/`BossDefeated`/`SurviveDuration`（存活计时由 `Tick` 收口）→ 广播 `EncounterCompleted`；玩家撤退/团灭调用 `Abort(outcome)` → `EncounterFailed`。Core 不做空间查询与数值判断。
+- **`CombatRewardResolver`**（确定性）：随机走注入的 `IRandom`，固定种子可复现。`Roll(tableId,rng)`/`RollEncounter(enc,rng)` 判定魂质 + 材料/器官/食物掉落；`Settle(session,enc,outcome,rng)` 按战斗结果折算**奖励保留比例**（胜 1.0 / 撤 0.5 / 灭 0.0——团灭掉落入 `rolledRewards` 供跑尸捡回），结算**理智**、**腐蚀度**、**理智上限削减**，并在安全屋前哨遭遇胜利时解锁一个驻守岗（广播 `SafehouseReached`），统一广播 `BattleSettled`。
+- 统一入口：`GameSession.StartEncounter(id)` / `GameSession.SettleEncounter(id, outcome, rng)`，`GameSession.Rewards` 持有结算器。
+
 ---
 
 ## 4. 配置表
@@ -170,8 +177,9 @@ Charging ───────────────▶ Armor ─────�
 | `skills.json` | 招式：类别、射程、范围、权重、弱点暴露、连携起手、considerations、三段 stages |
 | `diets.json` | 食物（标签、营养）与食谱组（喜好/接受/禁忌标签与奖惩） |
 | `organs.json` | 领主活性器官：来源 Boss、授予招式、兼容谱系、所需阶位、稳定度消耗、外观部件 |
+| `encounters.json` | 怪物/首领、掉落表（固定+权重）、遭遇（生态区、波次、通关条件、完成奖励） |
 
-约定：字段 camelCase，枚举写字符串（如 `"FallenAngel"`、`"Logistic"`）。启动时 `ConfigDatabase.Validate()` 会检查：招式数量 2~4、引用存在、三段齐全、min<max、编制 2+3。校验失败直接报错不进游戏。
+约定：字段 camelCase，枚举写字符串（如 `"FallenAngel"`、`"Logistic"`）。启动时 `ConfigDatabase.Validate()` 会检查：招式数量 2~4、引用存在、三段齐全、min<max、编制 2+3；并交叉校验遭遇的 `zoneId` 合法、怪物/首领/掉落引用存在、掉落 `chance∈[0,1]` 与数量区间、BossDefeated 条件须有首领波。校验失败直接报错不进游戏。
 
 生态区 id：`zone1_rust_overpass`、`zone2_spore_cathedral`、`zone3_subway_underworld`、`zone4_acid_foundry`、`zone5_black_sun_spire`。
 
@@ -192,6 +200,13 @@ Charging ───────────────▶ Armor ─────�
 | `PlayerRevived` | 篝火重塑 | 左臂异变加深表现、记忆闪回 |
 | `ProloguePhaseChanged` | 序章阶段推进 | 插画/配音、镜头、尸潮刷怪、篝火 |
 | `PrologueCompleted` | 进入加油站篝火（开放世界解锁） | 无缝切换开放世界、存盘点 |
+| `EncounterStarted` | 遭遇开始 | 关卡 UI、BGM、刷怪系统 |
+| `WaveStarted` | 某波生成（含精英/首领标记） | 刷怪、预警提示、镜头 |
+| `WaveCleared` | 某波清空 | 推进提示、掉落拾取 |
+| `EncounterCompleted` | 遭遇通关（胜利） | 结算界面、存盘点、安全屋衔接 |
+| `EncounterFailed` | 撤退 / 团灭 | 失败演出、跑尸行囊生成 |
+| `BattleSettled` | 结算完成 | 魂质/材料入账 UI、理智/腐蚀度表现 |
+| `SafehouseReached` | 安全屋前哨胜利（解锁驻守岗） | 营地扩建演出、存盘点 |
 
 ---
 

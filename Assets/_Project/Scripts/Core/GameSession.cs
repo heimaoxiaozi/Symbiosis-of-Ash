@@ -27,6 +27,7 @@ namespace SOA.Core
         public readonly PartyCoordinator Party = new PartyCoordinator();
         public readonly PrologueController Prologue;
         public readonly WorldProgress World = new WorldProgress();
+        public readonly CombatRewardResolver Rewards;
 
         readonly Dictionary<string, UtilityBrain> _brains = new Dictionary<string, UtilityBrain>();
         int _nextInstance = 1;
@@ -45,7 +46,20 @@ namespace SOA.Core
             Bonding = new BondingService(db);
             Feeding = new FeedingService(db, Bus);
             Prologue = new PrologueController(Bus);
+            Rewards = new CombatRewardResolver(db);
         }
+
+        /// <summary>开启一场遭遇（统一入口）：构建波次状态机、广播遭遇开始并装填首波。</summary>
+        public WaveController StartEncounter(string encounterId)
+        {
+            var wc = new WaveController(Db.Encounter(encounterId), Bus);
+            wc.Begin();
+            return wc;
+        }
+
+        /// <summary>战斗结算收口（统一入口）：按战斗结果折算奖励、结算理智/腐蚀度并衔接安全屋。</summary>
+        public BattleSettlementResult SettleEncounter(string encounterId, EncounterOutcome outcome, IRandom rng)
+            => Rewards.Settle(this, Db.Encounter(encounterId), outcome, rng);
 
         public string NewInstanceId() => "cmp_" + (_nextInstance++).ToString("D4");
 

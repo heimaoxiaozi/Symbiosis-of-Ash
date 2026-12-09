@@ -43,4 +43,13 @@ namespace SOA.Core
     // ---- 序章流程事件（供剧情演出 / 镜头 / 刷怪 / 篝火订阅） ----
     public struct ProloguePhaseChanged { public Narrative.ProloguePhase from; public Narrative.ProloguePhase to; }
     public struct PrologueCompleted { public Narrative.ProloguePhase finalPhase; }
+
+    // ---- 关卡波次 / 遭遇 / 结算事件（供刷怪、演出、UI、安全屋订阅） ----
+    public struct EncounterStarted { public string encounterId; public string zoneId; }
+    public struct WaveStarted { public string encounterId; public string waveId; public int index; public int monsterCount; public bool isElite; public bool isBoss; }
+    public struct WaveCleared { public string encounterId; public string waveId; public int index; }
+    public struct EncounterCompleted { public string encounterId; public Combat.EncounterOutcome outcome; }
+    public struct EncounterFailed { public string encounterId; public Combat.EncounterOutcome outcome; }
+    public struct BattleSettled { public string encounterId; public Combat.EncounterOutcome outcome; public int soulEssence; public float sanityDelta; public int corruptionDelta; }
+    public struct SafehouseReached { public string encounterId; public string zoneId; public int unlockedBaseSlots; }
 }
