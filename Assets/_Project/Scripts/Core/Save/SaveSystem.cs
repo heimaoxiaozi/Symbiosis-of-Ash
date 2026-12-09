@@ -62,7 +62,30 @@ namespace SOA.Core.Save
                 prologuePhase = (int)session.Prologue.Phase,
                 playSeconds = w.playSeconds,
                 flags = new Dictionary<string, int>(w.flags),
+                clearedEncounters = new List<string>(w.clearedEncounters),
+                defeatedBosses = new List<string>(w.defeatedBosses),
+                unlockedSafehouses = new List<string>(w.unlockedSafehouses),
             };
+
+            var inv = session.Inventory;
+            save.inventory = new InventorySave
+            {
+                soulEssences = inv.soulEssences,
+                materials = new Dictionary<string, int>(inv.materials),
+                organs = new Dictionary<string, int>(inv.organs),
+            };
+
+            var bag = session.PendingCorpseBag;
+            save.pendingCorpseBag = new CorpseBagSave { pending = bag.pending, encounterId = bag.encounterId };
+            if (bag.pending)
+            {
+                save.pendingCorpseBag.soulEssences = bag.contents.soulEssence;
+                foreach (var st in bag.contents.items)
+                {
+                    var tgt = st.kind == DropKind.Organ ? save.pendingCorpseBag.organs : save.pendingCorpseBag.materials;
+                    tgt[st.itemId] = (tgt.TryGetValue(st.itemId, out var v) ? v : 0) + st.amount;
+                }
+            }
             return save;
         }
 
@@ -165,10 +188,66 @@ namespace SOA.Core.Save
                     session.Prologue.RestorePhase((ProloguePhase)save.world.prologuePhase);
                 else
                     warnings.Add($"非法序章阶段 {save.world.prologuePhase}，保持默认");
+
+                // 遭遇进度：配置中不存在的 encounterId / 首领 monsterId 按脏数据单条跳过。
+                var db = session.Db;
+                w.clearedEncounters.Clear();
+                foreach (var id in save.world.clearedEncounters)
+                    if (db == null || db.HasEncounter(id)) w.clearedEncounters.Add(id);
+                    else warnings.Add($"已通关遭遇在配置中不存在，跳过: {id}");
+                w.defeatedBosses.Clear();
+                foreach (var id in save.world.defeatedBosses)
+                    if (db == null || db.HasMonster(id)) w.defeatedBosses.Add(id);
+                    else warnings.Add($"已击杀首领在配置中不存在，跳过: {id}");
+                w.unlockedSafehouses.Clear();
+                foreach (var id in save.world.unlockedSafehouses)
+                    if (db == null || db.HasEncounter(id)) w.unlockedSafehouses.Add(id);
+                    else warnings.Add($"已解锁安全屋遭遇在配置中不存在，跳过: {id}");
             }
+
+            RestoreInventory(save, session, warnings);
+            RestoreCorpseBag(save, session, warnings);
 
             // InstanceSeq 容错：即便存档里的序号偏小，也至少跨过已恢复实例的最大序号，杜绝新建伙伴 ID 碰撞。
             session.InstanceSeq = Math.Max(save.instanceSeq, maxSeq + 1);
+        }
+
+        static void RestoreInventory(SaveGame save, GameSession session, List<string> warnings)
+        {
+            session.Inventory.Clear();
+            if (save.inventory == null) return;
+            var db = session.Db;
+            session.Inventory.AddSoul(save.inventory.soulEssences);
+            foreach (var kv in save.inventory.materials)
+            {
+                if (db != null && !db.HasFood(kv.Key)) { warnings.Add($"库存材料在配置中不存在，跳过: {kv.Key}"); continue; }
+                session.Inventory.AddMaterial(kv.Key, kv.Value);
+            }
+            foreach (var kv in save.inventory.organs)
+            {
+                if (db != null && !db.HasOrgan(kv.Key)) { warnings.Add($"库存器官在配置中不存在，跳过: {kv.Key}"); continue; }
+                session.Inventory.AddOrgan(kv.Key, kv.Value);
+            }
+        }
+
+        static void RestoreCorpseBag(SaveGame save, GameSession session, List<string> warnings)
+        {
+            session.PendingCorpseBag.Clear();
+            var cb = save.pendingCorpseBag;
+            if (cb == null || !cb.pending) return;
+            var db = session.Db;
+            var bundle = new Combat.RewardBundle { soulEssence = cb.soulEssences };
+            foreach (var kv in cb.materials)
+            {
+                if (db != null && !db.HasFood(kv.Key)) { warnings.Add($"跑尸行囊材料在配置中不存在，跳过: {kv.Key}"); continue; }
+                bundle.Add(Data.DropKind.Material, kv.Key, kv.Value);
+            }
+            foreach (var kv in cb.organs)
+            {
+                if (db != null && !db.HasOrgan(kv.Key)) { warnings.Add($"跑尸行囊器官在配置中不存在，跳过: {kv.Key}"); continue; }
+                bundle.Add(Data.DropKind.Organ, kv.Key, kv.Value);
+            }
+            session.PendingCorpseBag.SetFrom(cb.encounterId, bundle);
         }
 
         static bool TryRestoreCompanion(CompanionSave cs, List<string> warnings, out CompanionInstance result)
@@ -277,6 +356,8 @@ namespace SOA.Core.Save
                 ["roster"] = RosterToMap(save.roster),
                 ["player"] = VitalsToMap(save.player),
                 ["world"] = WorldToMap(save.world),
+                ["inventory"] = InventoryToMap(save.inventory),
+                ["pendingCorpseBag"] = CorpseBagToMap(save.pendingCorpseBag),
             };
             return Json.Write(root, pretty);
         }
@@ -349,8 +430,34 @@ namespace SOA.Core.Save
                 ["prologuePhase"] = w.prologuePhase,
                 ["playSeconds"] = w.playSeconds,
                 ["flags"] = flags,
+                ["clearedEncounters"] = StrList(w.clearedEncounters),
+                ["defeatedBosses"] = StrList(w.defeatedBosses),
+                ["unlockedSafehouses"] = StrList(w.unlockedSafehouses),
             };
         }
+
+        static Dictionary<string, object> IntMapToObj(Dictionary<string, int> src)
+        {
+            var m = new Dictionary<string, object>();
+            foreach (var kv in src) m[kv.Key] = kv.Value;
+            return m;
+        }
+
+        static Dictionary<string, object> InventoryToMap(InventorySave inv) => new Dictionary<string, object>
+        {
+            ["soulEssences"] = inv.soulEssences,
+            ["materials"] = IntMapToObj(inv.materials),
+            ["organs"] = IntMapToObj(inv.organs),
+        };
+
+        static Dictionary<string, object> CorpseBagToMap(CorpseBagSave b) => new Dictionary<string, object>
+        {
+            ["pending"] = b.pending,
+            ["encounterId"] = b.encounterId,
+            ["soulEssences"] = b.soulEssences,
+            ["materials"] = IntMapToObj(b.materials),
+            ["organs"] = IntMapToObj(b.organs),
+        };
 
         static List<object> StrList(List<string> src)
         {
@@ -372,8 +479,32 @@ namespace SOA.Core.Save
                 roster = RosterFromMap(Obj(root, "roster")),
                 player = VitalsFromMap(Obj(root, "player")),
                 world = WorldFromMap(Obj(root, "world")),
+                inventory = InventoryFromMap(ObjOpt(root, "inventory")),
+                pendingCorpseBag = CorpseBagFromMap(ObjOpt(root, "pendingCorpseBag")),
             };
             return save;
+        }
+
+        static InventorySave InventoryFromMap(Dictionary<string, object> m)
+        {
+            var inv = new InventorySave();
+            if (m == null) return inv; // 旧版本存档无此段 → 空库存，向后兼容
+            inv.soulEssences = I(m, "soulEssences");
+            inv.materials = IntMapFrom(m, "materials");
+            inv.organs = IntMapFrom(m, "organs");
+            return inv;
+        }
+
+        static CorpseBagSave CorpseBagFromMap(Dictionary<string, object> m)
+        {
+            var b = new CorpseBagSave();
+            if (m == null) return b; // 旧版本存档无此段 → 无待跑尸行囊
+            b.pending = B(m, "pending");
+            b.encounterId = S(m, "encounterId");
+            b.soulEssences = I(m, "soulEssences");
+            b.materials = IntMapFrom(m, "materials");
+            b.organs = IntMapFrom(m, "organs");
+            return b;
         }
 
         static RosterSave RosterFromMap(Dictionary<string, object> m)
@@ -439,10 +570,27 @@ namespace SOA.Core.Save
                 unlockedZones = StrListFrom(Arr(m, "unlockedZones")),
                 prologuePhase = I(m, "prologuePhase"),
                 playSeconds = D(m, "playSeconds"),
+                // 旧版本存档缺失以下集合时 Arr() 返回空表 → 向后兼容，不报错
+                clearedEncounters = StrListFrom(Arr(m, "clearedEncounters")),
+                defeatedBosses = StrListFrom(Arr(m, "defeatedBosses")),
+                unlockedSafehouses = StrListFrom(Arr(m, "unlockedSafehouses")),
             };
             if (m.TryGetValue("flags", out var fv) && fv is Dictionary<string, object> fm)
                 foreach (var kv in fm) w.flags[kv.Key] = (int)Convert.ToInt64(kv.Value, CultureInfo.InvariantCulture);
             return w;
+        }
+
+        /// <summary>可选对象字段：缺失或为 null 返回 null（用于向后兼容新增段）。</summary>
+        static Dictionary<string, object> ObjOpt(Dictionary<string, object> m, string key)
+            => m.TryGetValue(key, out var v) && v is Dictionary<string, object> d ? d : null;
+
+        static Dictionary<string, int> IntMapFrom(Dictionary<string, object> m, string key)
+        {
+            var result = new Dictionary<string, int>();
+            if (m.TryGetValue(key, out var v) && v is Dictionary<string, object> im)
+                foreach (var kv in im)
+                    if (kv.Value != null) result[kv.Key] = (int)Convert.ToInt64(kv.Value, CultureInfo.InvariantCulture);
+            return result;
         }
 
         // ======================= 校验 =======================
@@ -509,8 +657,37 @@ namespace SOA.Core.Save
             {
                 if (!Enum.IsDefined(typeof(ProloguePhase), save.world.prologuePhase))
                     r.Add(SaveIssueSeverity.Warning, "prologuePhase.invalid", $"非法序章阶段: {save.world.prologuePhase}（恢复时保持默认）");
-                if (db != null && !string.IsNullOrEmpty(save.world.currentZone) && !KnownZones(db).Contains(save.world.currentZone))
+                if (db != null && !string.IsNullOrEmpty(save.world.currentZone) && !db.KnownZones().Contains(save.world.currentZone))
                     r.Add(SaveIssueSeverity.Warning, "world.currentZone", $"当前生态区在配置表中不存在: {save.world.currentZone}");
+
+                // 遭遇进度引用失效 → 局部脏数据 Warning（恢复时单条跳过），缺失字段（旧档）为空集不报。
+                if (db != null)
+                {
+                    foreach (var id in save.world.clearedEncounters)
+                        if (!db.HasEncounter(id)) r.Add(SaveIssueSeverity.Warning, "world.clearedEncounter.unknown", $"已通关遭遇不存在: {id}");
+                    foreach (var id in save.world.defeatedBosses)
+                        if (!db.HasMonster(id)) r.Add(SaveIssueSeverity.Warning, "world.defeatedBoss.unknown", $"已击杀首领不存在: {id}");
+                    foreach (var id in save.world.unlockedSafehouses)
+                        if (!db.HasEncounter(id)) r.Add(SaveIssueSeverity.Warning, "world.safehouse.unknown", $"已解锁安全屋遭遇不存在: {id}");
+                }
+            }
+
+            if (db != null)
+            {
+                if (save.inventory != null)
+                {
+                    foreach (var kv in save.inventory.materials)
+                        if (!db.HasFood(kv.Key)) r.Add(SaveIssueSeverity.Warning, "inventory.material.unknown", $"库存材料不存在: {kv.Key}");
+                    foreach (var kv in save.inventory.organs)
+                        if (!db.HasOrgan(kv.Key)) r.Add(SaveIssueSeverity.Warning, "inventory.organ.unknown", $"库存器官不存在: {kv.Key}");
+                }
+                if (save.pendingCorpseBag != null && save.pendingCorpseBag.pending)
+                {
+                    foreach (var kv in save.pendingCorpseBag.materials)
+                        if (!db.HasFood(kv.Key)) r.Add(SaveIssueSeverity.Warning, "corpseBag.material.unknown", $"跑尸行囊材料不存在: {kv.Key}");
+                    foreach (var kv in save.pendingCorpseBag.organs)
+                        if (!db.HasOrgan(kv.Key)) r.Add(SaveIssueSeverity.Warning, "corpseBag.organ.unknown", $"跑尸行囊器官不存在: {kv.Key}");
+                }
             }
             return r;
         }
@@ -522,15 +699,6 @@ namespace SOA.Core.Save
                 foreach (var c in r.active) if (c != null) yield return c;
             if (r.baseSlots != null)
                 foreach (var s in r.baseSlots) if (s?.companion != null) yield return s.companion;
-        }
-
-        /// <summary>配置表里出现过的生态区集合（由各伙伴的 homeZone 汇总，覆盖五大分区）。</summary>
-        static HashSet<string> KnownZones(ConfigDatabase db)
-        {
-            var zones = new HashSet<string>();
-            foreach (var c in db.Raw.companions)
-                if (!string.IsNullOrEmpty(c.homeZone)) zones.Add(c.homeZone);
-            return zones;
         }
 
         static void ValidateCompanion(CompanionSave c, ConfigDatabase db, HashSet<string> seenIds, SaveValidationResult r)

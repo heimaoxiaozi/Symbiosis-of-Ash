@@ -47,7 +47,17 @@ namespace SOA.Core.Combat
             foreach (var s in other.items) Add(s.kind, s.itemId, s.amount);
         }
 
-        /// <summary>按比例折算（向下取整）返回新包；比例 ≤0 返回空包，≥1 原样复制。</summary>
+        public void Clear()
+        {
+            soulEssence = 0;
+            items.Clear();
+        }
+
+        /// <summary>
+        /// 按比例折算返回新包；比例 ≤0 返回空包，≥1 原样复制，其余向下取整。
+        /// 稀有活性器官（<see cref="DropKind.Organ"/>）在比例 &gt;0 时**保底至少 1 个**，
+        /// 避免撤退（0.5 倍）等情况下稀有器官因向下取整直接清零的恶劣体验。
+        /// </summary>
         public RewardBundle Scale(float ratio)
         {
             var r = new RewardBundle();
@@ -56,6 +66,7 @@ namespace SOA.Core.Combat
             foreach (var s in items)
             {
                 int amt = (int)System.Math.Floor(s.amount * ratio);
+                if (s.kind == DropKind.Organ && amt < 1 && s.amount >= 1) amt = 1; // 器官保底
                 if (amt > 0) r.items.Add(new DropStack(s.kind, s.itemId, amt));
             }
             return r;
@@ -65,6 +76,32 @@ namespace SOA.Core.Combat
         {
             foreach (var s in items) if (s.kind == kind && s.itemId == itemId) return s.amount;
             return 0;
+        }
+    }
+
+    /// <summary>
+    /// 待跑尸找回的掉落行囊：团灭时把本场 <c>rolledRewards</c> 记入此处，
+    /// 玩家跑回尸体可找回（并入库存）；再次团灭会覆盖（旧行囊丢失，符合 GDD“跑尸”风险）。
+    /// </summary>
+    public class CorpseBag
+    {
+        public bool pending;
+        public string encounterId;
+        public readonly RewardBundle contents = new RewardBundle();
+
+        public void SetFrom(string encId, RewardBundle b)
+        {
+            pending = true;
+            encounterId = encId;
+            contents.Clear();
+            contents.Merge(b);
+        }
+
+        public void Clear()
+        {
+            pending = false;
+            encounterId = null;
+            contents.Clear();
         }
     }
 

@@ -11,7 +11,7 @@ namespace SOA.Core.Roster
         public int uses;
     }
 
-    public enum DevourResult { Ok, IncompatibleLineage, TierTooLow, StabilityTooLow, AlreadyKnown }
+    public enum DevourResult { Ok, IncompatibleLineage, TierTooLow, StabilityTooLow, AlreadyKnown, NoStock }
 
     /// <summary>一只伙伴的运行时存档数据（可直接序列化进存档）。</summary>
     public class CompanionInstance

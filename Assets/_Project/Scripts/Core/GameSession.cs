@@ -3,6 +3,7 @@ using SOA.Core.Bonding;
 using SOA.Core.Combat;
 using SOA.Core.Combat.UtilityAI;
 using SOA.Core.Data;
+using SOA.Core.Economy;
 using SOA.Core.Narrative;
 using SOA.Core.Roster;
 using SOA.Core.World;
@@ -28,6 +29,8 @@ namespace SOA.Core
         public readonly PrologueController Prologue;
         public readonly WorldProgress World = new WorldProgress();
         public readonly CombatRewardResolver Rewards;
+        public readonly PlayerInventory Inventory = new PlayerInventory();
+        public readonly CorpseBag PendingCorpseBag = new CorpseBag();
 
         readonly Dictionary<string, UtilityBrain> _brains = new Dictionary<string, UtilityBrain>();
         int _nextInstance = 1;
@@ -87,7 +90,10 @@ namespace SOA.Core
             if (def.exposesWeakPoint && targetId >= 0) WeakPoints.Expose(targetId, def.weakPointDuration);
         }
 
-        /// <summary>伙伴吞噬领主活性器官（营地操作）。成功时发布 OrganDevoured 供立绘换部件。</summary>
+        /// <summary>
+        /// 伙伴吞噬领主活性器官（营地操作）。成功时发布 OrganDevoured 供立绘换部件。
+        /// 向后兼容重载：不校验/不消耗库存背包（既有单测与剧情直给走这里）。
+        /// </summary>
         public DevourResult DevourOrgan(CompanionInstance c, string organId)
         {
             var organ = Db.Organ(organId);
@@ -95,6 +101,52 @@ namespace SOA.Core
             if (r == DevourResult.Ok)
                 Bus.Publish(new OrganDevoured { instanceId = c.instanceId, organId = organId, visualPartId = organ.visualPartId });
             return r;
+        }
+
+        /// <summary>
+        /// 从库存背包吞噬器官：先检查库存，库存不足返回 <see cref="DevourResult.NoStock"/>；
+        /// 吞噬成功（Ok）才从背包扣 1，失败不扣（保留器官改日再试）。
+        /// </summary>
+        public DevourResult DevourOrganFromBackpack(CompanionInstance c, string organId)
+        {
+            if (Inventory.OrganCount(organId) < 1) return DevourResult.NoStock;
+            var r = DevourOrgan(c, organId);
+            if (r == DevourResult.Ok) Inventory.ConsumeOrgan(organId, 1);
+            return r;
+        }
+
+        /// <summary>投喂（不消耗库存）：直接走 <see cref="FeedingService"/>，向后兼容既有调用。</summary>
+        public FeedOutcome FeedCompanion(CompanionInstance c, string foodId) => Feeding.Feed(c, foodId);
+
+        /// <summary>
+        /// 从库存投喂：库存无该食物返回 <see cref="FeedOutcome.NoStock"/> 且不投喂；
+        /// 否则先扣 1 份再结算（排异也照常扣，符合“喂错也算喂了”）。
+        /// </summary>
+        public FeedOutcome FeedCompanionFromInventory(CompanionInstance c, string foodId)
+        {
+            if (!Inventory.ConsumeMaterial(foodId, 1)) return FeedOutcome.NoStock;
+            return Feeding.Feed(c, foodId);
+        }
+
+        /// <summary>把一份奖励正式入账：魂质→货币，器官→背包，其余材料/食物→材料库存。</summary>
+        public void GrantRewards(RewardBundle bundle)
+        {
+            if (bundle == null) return;
+            Inventory.AddSoul(bundle.soulEssence);
+            foreach (var s in bundle.items)
+            {
+                if (s.kind == DropKind.Organ) Inventory.AddOrgan(s.itemId, s.amount);
+                else Inventory.AddMaterial(s.itemId, s.amount); // Material / Food
+            }
+        }
+
+        /// <summary>跑尸找回：把待回收行囊并入库存并清空；无行囊返回 false。</summary>
+        public bool ReclaimCorpseBag()
+        {
+            if (!PendingCorpseBag.pending) return false;
+            GrantRewards(PendingCorpseBag.contents);
+            PendingCorpseBag.Clear();
+            return true;
         }
 
         /// <summary>伤害进入主角：先过融合减伤，再走替死/倒地判定。</summary>

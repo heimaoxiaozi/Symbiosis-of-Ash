@@ -62,6 +62,27 @@ namespace SOA.Core.Save
         public int prologuePhase;
         public double playSeconds;
         public Dictionary<string, int> flags = new Dictionary<string, int>();
+        public List<string> clearedEncounters = new List<string>();
+        public List<string> defeatedBosses = new List<string>();
+        public List<string> unlockedSafehouses = new List<string>();
+    }
+
+    /// <summary>主角资源库存快照（魂质 / 材料 / 未吞噬器官背包）。</summary>
+    public class InventorySave
+    {
+        public int soulEssences;
+        public Dictionary<string, int> materials = new Dictionary<string, int>();
+        public Dictionary<string, int> organs = new Dictionary<string, int>();
+    }
+
+    /// <summary>待跑尸找回的掉落行囊快照。</summary>
+    public class CorpseBagSave
+    {
+        public bool pending;
+        public string encounterId;
+        public int soulEssences;
+        public Dictionary<string, int> materials = new Dictionary<string, int>();
+        public Dictionary<string, int> organs = new Dictionary<string, int>();
     }
 
     /// <summary>一份完整存档。</summary>
@@ -73,5 +94,7 @@ namespace SOA.Core.Save
         public RosterSave roster = new RosterSave();
         public VitalsSave player = new VitalsSave();
         public WorldSave world = new WorldSave();
+        public InventorySave inventory = new InventorySave();
+        public CorpseBagSave pendingCorpseBag = new CorpseBagSave();
     }
 }

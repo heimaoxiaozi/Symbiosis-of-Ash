@@ -20,9 +20,11 @@ namespace SOA.Core.Data
                 bonding = rules?.bonding ?? new BondingRulesDef(),
                 settlement = rules?.settlement ?? new SettlementRulesDef(),
             };
+            if (rules?.zones != null) result.zones.AddRange(rules.zones);
             foreach (var p in contentParts)
             {
                 if (p == null) continue;
+                result.zones.AddRange(p.zones);
                 result.companions.AddRange(p.companions);
                 result.skills.AddRange(p.skills);
                 result.foods.AddRange(p.foods);

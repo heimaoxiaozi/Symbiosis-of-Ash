@@ -94,6 +94,19 @@ namespace SOA.Core.Data
         public string completionDropTableId; // 遭遇完成额外奖励掉落表（叠加在各波掉落之上），可空
     }
 
+    /// <summary>
+    /// 权威生态区定义（落在 rules.json 的 zones 段，覆盖五大分区）。
+    /// 伙伴/怪物/遭遇的 zoneId 一律以此为准校验，不再由伙伴 homeZone 反推。
+    /// </summary>
+    public class ZoneDef
+    {
+        public string zoneId;
+        public string nameZh;
+        public string nameEn;
+        public int recommendedCorruption;   // 推荐进入时的左臂侵蚀阶（难度提示）
+        public string unlockByEncounterId;   // 通关该前置遭遇后解锁；空 = 开局即解锁
+    }
+
     /// <summary>战斗结算数值规则（data-driven，落在 rules.json 的 settlement 段）。</summary>
     public class SettlementRulesDef
     {
