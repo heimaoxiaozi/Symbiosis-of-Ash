@@ -27,6 +27,26 @@ namespace SOA.Runtime
         void SetFacing(float dirX);
     }
 
+    /// <summary>角色动画语义状态（供 Spine 2D 等骨骼实现选择动画片段 / 状态机）。</summary>
+    public enum ActorAnimState { Idle, Move, Attack, Hit, Hover }
+
+    /// <summary>
+    /// 可选的只读动画意图接口（Spine 2D 对接预留的清晰接口）：
+    /// IActorView 负责“驱动”（加载 / 移动 / 攻击 / 受击 / 朝向），本接口负责“读态”——
+    /// 将来写 Spine 实现时，可据 CurrentAnimState / LocomotionBlend / IsHover 把语义状态映射到骨骼动画状态机，
+    /// 不依赖 BillboardSpriteView 的程序化细节。调用方按需 (view as IActorAnimationIntents)?.CurrentAnimState。
+    /// BillboardSpriteView 已提供一份把程序化动效映射到这些语义态的默认实现。
+    /// </summary>
+    public interface IActorAnimationIntents
+    {
+        /// <summary>当前语义动画态。</summary>
+        ActorAnimState CurrentAnimState { get; }
+        /// <summary>移动混合：0 待机 .. 1 满速，用于 Idle/Move 过渡。</summary>
+        float LocomotionBlend { get; }
+        /// <summary>是否悬浮姿态（决定使用 Hover 还是 Idle/Move 基础态）。</summary>
+        bool IsHover { get; }
+    }
+
     public static class ActorViews
     {
         /// <summary>在角色物体及其子物体上找表现组件。</summary>

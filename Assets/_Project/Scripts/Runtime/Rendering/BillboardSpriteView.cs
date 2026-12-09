@@ -19,6 +19,7 @@ namespace SOA.Runtime
         [Tooltip("行走颠簸（占身高比例）")] public float bobHeight = 0.03f;
         [Tooltip("满速时向移动方向的前倾（度）")] [Range(0f, 20f)] public float leanAngle = 9f;
         [Tooltip("行走摆臂（度）")] public float armSwing = 10f;
+        [Tooltip("移动时随步伐的整体侧倾摇摆（度）")] [Range(0f, 12f)] public float moveSideSway = 3.5f;
 
         [Header("待机 / 头部")]
         [Tooltip("呼吸频率（次/秒）")] public float breathFrequency = 0.35f;
@@ -35,6 +36,7 @@ namespace SOA.Runtime
         [Tooltip("手 / 前爪扬起蓄力角（度）")] public float attackWindupAngle = 35f;
         [Tooltip("手 / 前爪挥击角（度）")] public float attackStrikeAngle = 55f;
         [Tooltip("挥击前伸距离（占身高比例）")] public float attackReach = 0.06f;
+        [Tooltip("挥击 / 扑咬瞬间躯干前冲冲量（占身高比例）")] public float strikeLunge = 0.05f;
         [Tooltip("蓄力时头部后仰 / 挥击时压低（度）")] public float headWindupAngle = 10f;
         [Tooltip("蓄力时躯干后仰 / 挥击时前压（度）")] public float bodyWindupAngle = 6f;
 
@@ -74,7 +76,7 @@ namespace SOA.Runtime
     /// 以后换成拆件 Sprite 或 Spine 时，可以沿用这些挂点名，或者另写一个 IActorView 实现。
     /// </summary>
     [DisallowMultipleComponent]
-    public class BillboardSpriteView : MonoBehaviour, IActorView
+    public class BillboardSpriteView : MonoBehaviour, IActorView, IActorAnimationIntents
     {
         [Header("身份")]
         [SerializeField] string artKey = "ash";
@@ -128,7 +130,7 @@ namespace SOA.Runtime
         Vector3 _targetVel, _vel;
         float _velStamp = -1f;
         float _moveBlend, _phase, _facing = 1f, _flip = 1f;
-        float _attackT = -1f, _flashT, _jitter;
+        float _attackT = -1f, _flashT, _flashDur, _jitter;
         Color _flashColor = Color.white;
         Vector4 _jitterSigns;
         float _noiseSeed;
@@ -216,12 +218,31 @@ namespace SOA.Runtime
             if (Mathf.Abs(dirX) > 0.0001f) _facing = Mathf.Sign(dirX);
         }
 
+        // ======================= IActorAnimationIntents（接 Spine 2D 的只读预留） =======================
+        // 这些意图量描述“此刻该播什么”，不含任何 2.5D 立绘细节；换成 Spine 实现时读同样的量驱动状态机即可。
+
+        public ActorAnimState CurrentAnimState
+        {
+            get
+            {
+                if (_flashT > 0f) return ActorAnimState.Hit;
+                if (_attackT >= 0f) return ActorAnimState.Attack;
+                if (_built && _rig.locomotion == Locomotion.Hover) return ActorAnimState.Hover;
+                return _moveBlend > 0.1f ? ActorAnimState.Move : ActorAnimState.Idle;
+            }
+        }
+
+        public float LocomotionBlend => _moveBlend;
+
+        public bool IsHover => _built && _rig.locomotion == Locomotion.Hover;
+
         // ======================= 兼容 Billboard25D 的扩展 =======================
 
         /// <summary>受击泛白（可指定颜色，例如暴击泛红）。同时触发各部位错位回弹。</summary>
         public void Flash(Color color, float duration)
         {
             _flashT = Mathf.Max(0.01f, duration);
+            _flashDur = _flashT;
             _flashColor = color;
             _jitter = 1f;
             _jitterSigns = new Vector4(RandSign(), RandSign(), RandSign(), RandSign());
@@ -527,6 +548,10 @@ namespace SOA.Runtime
             _phase += dt * anim.stepFrequency * Mathf.PI * 2f * Mathf.Max(blend, 0f);
             float s = Mathf.Sin(_phase);
 
+            // 移动步伐整体侧倾摇摆（随 flip 自然镜像）
+            float sway = s * anim.moveSideSway * blend;
+            _rigRoot.localRotation = Quaternion.Euler(0f, 0f, -sway);
+
             // ---- 攻击曲线 ----
             float atkHand = 0f, atkHead = 0f, atkBody = 0f, atkReach = 0f;
             if (_attackT >= 0f)
@@ -562,7 +587,11 @@ namespace SOA.Runtime
             {
                 _flashT -= dt;
                 if (_mat != null && _mat.HasProperty(ActorMaterialFactory.EmissionColor))
-                    _mat.SetColor(ActorMaterialFactory.EmissionColor, _flashT > 0f ? _flashColor * hitFlashIntensity : Color.black);
+                {
+                    // 受击泛白随计时平滑衰减回弹，而非生硬开关
+                    float k = _flashT > 0f && _flashDur > 0.001f ? Mathf.Clamp01(_flashT / _flashDur) : 0f;
+                    _mat.SetColor(ActorMaterialFactory.EmissionColor, k > 0f ? _flashColor * (hitFlashIntensity * k) : Color.black);
+                }
             }
             _jitter = Mathf.MoveTowards(_jitter * Mathf.Exp(-anim.hitRecover * dt), 0f, dt * 0.5f);
             float jA = anim.hitJitterAngle * _jitter;
@@ -581,7 +610,10 @@ namespace SOA.Runtime
                 bob = Mathf.Abs(s) * anim.bobHeight * H * blend + breath * anim.breathAmount * H * idle;
                 bodyAngle = -anim.leanAngle * blend * fwd;
             }
-            _body.localPosition = _bodyRest + new Vector3(jO * _jitterSigns.x, bob + jO * _jitterSigns.y, 0f);
+            // 挥击 / 扑咬瞬间躯干顺着出招方向前冲（随挥击进度，回位时衰减）
+            float lungeT = anim.attackReach > 0.0001f ? atkReach / anim.attackReach : 0f;
+            float bodyLunge = lungeT * anim.strikeLunge * H * fwd;
+            _body.localPosition = _bodyRest + new Vector3(bodyLunge + jO * _jitterSigns.x, bob + jO * _jitterSigns.y, 0f);
             _body.localRotation = Quaternion.Euler(0f, 0f, bodyAngle + atkBody * fwd + jA * _jitterSigns.z);
 
             // ---- 头部：呼吸点头 + 警觉微转 + 移动时朝前注视 + 攻击后仰 / 压低 ----

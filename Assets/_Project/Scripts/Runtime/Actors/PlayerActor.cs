@@ -274,6 +274,9 @@ namespace SOA.Runtime
             if (s == null || IsRolling) return; // 翻滚短暂无敌帧
             LastHitTime = Time.time;
             _view?.TriggerHit();
+            // 主角受击镜头微震：幅度收敛，只给“挨了一下”的顿挫，不晃动竖屏视觉锁定
+            CombatFeedbackBus.RaiseCameraShake(0.18f, 0.16f);
+            CombatFeedbackBus.RaiseHitStop(0.03f);
             s.Fusion.AddGauge(damage * 0.5f);
             CombatFeedbackBus.RaiseDamagePopup(transform.position + Vector3.up * 1.8f, damage, false, true);
             var outcome = s.DamagePlayer(damage, out var sacrificed);

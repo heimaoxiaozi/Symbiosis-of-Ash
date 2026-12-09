@@ -168,9 +168,11 @@ namespace SOA.Runtime
             foreach (var wm in wave.monsters)
             {
                 var monDef = _session.Db.Monster(wm.monsterId);
+                if (monDef == null)
+                    Debug.LogWarning($"[SOA Encounter] 波次 {evt.waveId} 引用了缺失的怪物配置 '{wm.monsterId}'，使用安全回退外观与默认数值刷出（不再抛空引用）。");
                 for (int i = 0; i < wm.count; i++)
                 {
-                    SpawnMonster(monDef, wave.isElite, wave.isBoss, spawnIdx++, total);
+                    SpawnMonster(monDef, wm.monsterId, wave.isElite, wave.isBoss, spawnIdx++, total);
                 }
             }
         }
@@ -214,10 +216,15 @@ namespace SOA.Runtime
 
         // ======================= 刷怪与清理 =======================
 
-        void SpawnMonster(MonsterDef def, bool waveElite, bool waveBoss, int index, int total)
+        void SpawnMonster(MonsterDef def, string monsterId, bool waveElite, bool waveBoss, int index, int total)
         {
-            bool isBoss = def.rank == MonsterRank.Boss || waveBoss;
-            bool isElite = isBoss || def.rank == MonsterRank.Elite || waveElite;
+            // 安全回退：怪物配置缺失时，用波次标记推断体型、用 monsterId 作为立绘 key（找不到立绘再回退程序化剪影），
+            // 绝不解引用 null def，避免整波刷怪因一个缺表条目崩掉。
+            MonsterRank rank = def != null ? def.rank : (waveBoss ? MonsterRank.Boss : waveElite ? MonsterRank.Elite : MonsterRank.Normal);
+            string artKey = def != null && !string.IsNullOrEmpty(def.id) ? def.id
+                : !string.IsNullOrEmpty(monsterId) ? monsterId : "enemy_unknown";
+            bool isBoss = rank == MonsterRank.Boss || waveBoss;
+            bool isElite = isBoss || rank == MonsterRank.Elite || waveElite;
             float scale = isBoss ? 2.15f : (isElite ? 1.45f : 1.0f);
 
             // 扇形/错落分布在主角前方纵深区域
@@ -226,7 +233,7 @@ namespace SOA.Runtime
             float z = isBoss ? 15f : Mathf.Lerp(spawnAreaZ.x, spawnAreaZ.y, (index % 3) / 2f) + UnityEngine.Random.Range(-1.2f, 1.2f);
             Vector3 spawnPos = new Vector3(x, 0f, z);
 
-            var go = new GameObject($"{(isBoss ? "BOSS_" : isElite ? "ELITE_" : "MOB_")}{def.id}_{index}");
+            var go = new GameObject($"{(isBoss ? "BOSS_" : isElite ? "ELITE_" : "MOB_")}{artKey}_{index}");
             go.transform.position = spawnPos;
 
             var col = go.AddComponent<CapsuleCollider>();
@@ -246,10 +253,10 @@ namespace SOA.Runtime
                 : isElite ? new Color(0.85f, 0.38f, 0.95f)
                 : new Color(0.55f, 0.22f, 0.22f);
             Color eyeCol = isBoss ? new Color(1f, 0.18f, 0.10f) : new Color(0.95f, 0.82f, 0.22f);
-            view.Configure(def.id, ActorFaction.Enemy, scale,
+            view.Configure(artKey, ActorFaction.Enemy, scale,
                 isBoss ? Billboard25D.Archetype.BossTyrant : Billboard25D.Archetype.EnemyGhoul,
                 bodyCol, accentCol, eyeCol);
-            view.Initialize(def.id);
+            view.Initialize(artKey);
 
             // 弱点准星子物体
             var wp = new GameObject("WeakPoint");
