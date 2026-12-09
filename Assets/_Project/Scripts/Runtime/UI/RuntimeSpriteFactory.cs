@@ -17,7 +17,7 @@ namespace SOA.Runtime
             return GetOrCreate("solid", 4, 4, (x, y, w, h) => Color.white);
         }
 
-        public static Sprite GetCircleSprite(int size = 256, float ringThickness = 0f)
+        public static Sprite GetCircleSprite(int size = 512, float ringThickness = 0f)
         {
             string key = $"circle_{size}_{ringThickness:0.00}";
             return GetOrCreate(key, size, size, (x, y, w, h) =>
@@ -39,7 +39,7 @@ namespace SOA.Runtime
             });
         }
 
-        public static Sprite GetGothicReticleSprite(int size = 256)
+        public static Sprite GetGothicReticleSprite(int size = 512)
         {
             return GetOrCreate("gothic_reticle_" + size, size, size, (x, y, w, h) =>
             {
@@ -122,6 +122,56 @@ namespace SOA.Runtime
             return sp;
         }
 
+        /// <summary>
+        /// 九宫格按钮底板：深炭黑半透明内底 + 四角 45° 切角 + 1px 暗金/金属细描边 + 内侧顶部微高光。
+        /// 配合 <see cref="UnityEngine.UI.Image.Type.Sliced"/>，任意按钮尺寸都保持切角与描边锐利，消除纯色方框感。
+        /// </summary>
+        public static Sprite GetButtonFrameSprite(int size = 48, int border = 14, int chamfer = 10)
+        {
+            string key = $"btnframe_{size}_{border}_{chamfer}";
+            if (_spriteCache.TryGetValue(key, out var cached) && cached != null) return cached;
+
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "ProcBtn_" + key,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var fill = new Color(0.065f, 0.06f, 0.072f, 0.82f);  // 深炭黑半透明底
+            var edge = new Color(0.50f, 0.48f, 0.42f, 1f);       // 金属描边
+            var edgeHi = new Color(0.74f, 0.66f, 0.50f, 1f);     // 上/左暗金高光
+            var rim = new Color(0.02f, 0.02f, 0.03f, 1f);        // 最外暗线
+            var cols = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    int dl = x, dr = size - 1 - x, db = y, dt = size - 1 - y;
+                    int edgeDist = Mathf.Min(Mathf.Min(dl, dr), Mathf.Min(db, dt));
+                    int cmin = Mathf.Min(Mathf.Min(dl + db, dl + dt), Mathf.Min(dr + db, dr + dt)); // 到最近切角的曼哈顿距离
+                    Color col;
+                    if (cmin < chamfer) { cols[y * size + x] = Color.clear; continue; } // 切角外透明
+                    if (edgeDist == 0 || cmin == chamfer) col = rim;                     // 直边 / 斜切最外描边
+                    else if (edgeDist < 2 || cmin < chamfer + 2)
+                    {
+                        bool topLeft = Mathf.Min(dl, dt) <= Mathf.Min(dr, db);
+                        col = topLeft ? edgeHi : edge;                                   // 1px 金属描边斜面
+                    }
+                    else
+                    {
+                        col = fill;
+                        if (dt < border) col = Color.Lerp(col, edgeHi, (1f - (float)dt / border) * 0.12f); // 内侧顶部微高光
+                    }
+                    cols[y * size + x] = col;
+                }
+            tex.SetPixels(cols);
+            tex.Apply();
+            var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+            sp.name = "Sprite_" + key;
+            _spriteCache[key] = sp;
+            return sp;
+        }
+
         /// <summary>竖向渐变条填充：顶部亮、底部压暗，叠加 Image.color 后得到带高光的质感血条/状态条。</summary>
         public static Sprite GetBarFillSprite()
         {
@@ -134,7 +184,7 @@ namespace SOA.Runtime
         }
 
         /// <summary>摇杆刻度盘：外环 + 每 45° 一道刻度 + 内侧淡环，中心透明。边缘抗锯齿。</summary>
-        public static Sprite GetJoystickDialSprite(int size = 256)
+        public static Sprite GetJoystickDialSprite(int size = 512)
         {
             return GetOrCreate("joydial_" + size, size, size, (x, y, w, h) =>
             {

@@ -140,17 +140,17 @@ namespace SOA.Runtime
         void ApplyProceduralSprites()
         {
             if (weakPointReticleRing != null && weakPointReticleRing.sprite == null)
-                weakPointReticleRing.sprite = RuntimeSpriteFactory.GetGothicReticleSprite(256);
+                weakPointReticleRing.sprite = RuntimeSpriteFactory.GetGothicReticleSprite(512);
             if (fusionBtn != null)
             {
                 var baseImg = fusionBtn.GetComponent<Image>();
                 if (baseImg != null && baseImg.sprite == null)
-                    baseImg.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0f);
+                    baseImg.sprite = RuntimeSpriteFactory.GetCircleSprite(512, 0f);
             }
             if (fusionChargeFill != null && fusionChargeFill.sprite == null)
-                fusionChargeFill.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0f);
+                fusionChargeFill.sprite = RuntimeSpriteFactory.GetCircleSprite(512, 0f);
             if (fusionRingBorder != null && fusionRingBorder.sprite == null)
-                fusionRingBorder.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0.14f);
+                fusionRingBorder.sprite = RuntimeSpriteFactory.GetCircleSprite(512, 0.14f);
         }
 
         void OnEnable()
@@ -476,7 +476,7 @@ namespace SOA.Runtime
                 if (string.IsNullOrEmpty(skillId))
                 {
                     if (slot.titleText != null) slot.titleText.text = $"{def.nameZh} · 无自动招式";
-                    if (slot.statusText != null) slot.statusText.text = "IDLE";
+                    if (slot.statusText != null) slot.statusText.text = "待机";
                     if (slot.cooldownFill != null) slot.cooldownFill.fillAmount = 0f;
                     continue;
                 }
@@ -494,9 +494,9 @@ namespace SOA.Runtime
                 if (slot.statusText != null)
                 {
                     if (c.criticallyInjured) { slot.statusText.text = "重伤休眠"; slot.statusText.color = GothicUiTheme.ErrorCrimson; }
-                    else if (casting) { slot.statusText.text = "AUTO CAST"; slot.statusText.color = GothicUiTheme.FusionAmber; }
-                    else if (cd > 0.05f) { slot.statusText.text = $"CD {cd:0.0}s"; slot.statusText.color = GothicUiTheme.MutedText; }
-                    else { slot.statusText.text = "READY"; slot.statusText.color = GothicUiTheme.ReadyGreen; }
+                    else if (casting) { slot.statusText.text = "自动施放"; slot.statusText.color = GothicUiTheme.FusionAmber; }
+                    else if (cd > 0.05f) { slot.statusText.text = $"冷却 {cd:0.0}s"; slot.statusText.color = GothicUiTheme.MutedText; }
+                    else { slot.statusText.text = "就绪"; slot.statusText.color = GothicUiTheme.ReadyGreen; }
                 }
 
                 if (slot.cooldownFill != null)
@@ -552,7 +552,7 @@ namespace SOA.Runtime
             if (weakPointReticleRing != null)
                 weakPointReticleRing.transform.Rotate(0f, 0f, -55f * Time.unscaledDeltaTime);
             if (weakPointCritLabel != null)
-                weakPointCritLabel.text = $"TARGET_CRITICAL\n×{_session.WeakPoints.critMultiplier:0.0}";
+                weakPointCritLabel.text = $"弱点锁定 ×{_session.WeakPoints.critMultiplier:0.0}";
         }
 
         void UpdateCorpseBagBanner()
@@ -609,7 +609,8 @@ namespace SOA.Runtime
         {
             _weakPointPulseTimer = 0.45f;
             if (_alertAudio != null && _weakPointClip != null) _alertAudio.PlayOneShot(_weakPointClip);
-            ShowToast("弱点暴露！点击中央红色准星触发处决暴击", GothicUiTheme.ErrorCrimson);
+            // 紧凑战术提示，短促收起不长期遮挡战场
+            ShowToast("弱点暴露 · 点击准星处决", GothicUiTheme.ErrorCrimson, 1.6f);
         }
         void OnSkillEvolved(SkillEvolved evt) => ShowToast($"招式质变：{evt.skillId} → {evt.newStage}", GothicUiTheme.GoldTrim);
         void OnCompanionSacrificed(CompanionSacrificed evt) => ShowToast("伙伴舍命替死！已陷入重伤，请送入安全屋疗养岗", GothicUiTheme.ErrorCrimson);
@@ -661,7 +662,9 @@ namespace SOA.Runtime
             }
         }
 
-        public void ShowToast(string message, Color accentColor)
+        public void ShowToast(string message, Color accentColor) => ShowToast(message, accentColor, 3.2f);
+
+        public void ShowToast(string message, Color accentColor, float duration)
         {
             if (toastRoot == null || toastText == null) return;
             toastRoot.SetActive(true);
@@ -673,7 +676,7 @@ namespace SOA.Runtime
                 bg.a = 0.94f;
                 toastBg.color = bg;
             }
-            _toastTimer = 3.2f;
+            _toastTimer = duration;
         }
     }
 }

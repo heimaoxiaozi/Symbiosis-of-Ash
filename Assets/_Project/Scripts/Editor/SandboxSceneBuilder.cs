@@ -360,14 +360,14 @@ namespace SOA.EditorTools
                 new Vector2(-28f, -44f), new Vector2(360f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder);
             GothicUiTheme.ApplyEtchedFrame(currPanel);
 
-            var soulLabel = GothicUiTheme.CreateText("SoulHeader", currPanel.transform, "SOUL ESSENCES", 18, TextAnchor.UpperRight, GothicUiTheme.MutedText, true);
+            var soulLabel = GothicUiTheme.CreateText("SoulHeader", currPanel.transform, "魂质", 18, TextAnchor.UpperRight, GothicUiTheme.MutedText, true);
             soulLabel.rectTransform.offsetMin = new Vector2(16f, 118f);
             soulLabel.rectTransform.offsetMax = new Vector2(-18f, -10f);
             var soulVal = GothicUiTheme.CreateText("SoulValue", currPanel.transform, "1,420", 34, TextAnchor.UpperRight, GothicUiTheme.GoldTrim, true);
             soulVal.rectTransform.offsetMin = new Vector2(16f, 82f);
             soulVal.rectTransform.offsetMax = new Vector2(-18f, -32f);
 
-            var extLabel = GothicUiTheme.CreateText("ExtractHeader", currPanel.transform, "MUTAGENIC EXTRACTS:", 17, TextAnchor.MiddleLeft, GothicUiTheme.MutedText, true);
+            var extLabel = GothicUiTheme.CreateText("ExtractHeader", currPanel.transform, "变异提取物", 17, TextAnchor.MiddleLeft, GothicUiTheme.MutedText, true);
             extLabel.rectTransform.offsetMin = new Vector2(16f, 54f);
             extLabel.rectTransform.offsetMax = new Vector2(-90f, -86f);
             var extVal = GothicUiTheme.CreateText("ExtractValue", currPanel.transform, "12", 24, TextAnchor.MiddleRight, GothicUiTheme.BoneText, true);
@@ -385,7 +385,7 @@ namespace SOA.EditorTools
             var prologueTitle = GothicUiTheme.CreateText("PrologueTitle", prologuePanel.transform, "序章 I · 绝望逃亡", 24, TextAnchor.UpperLeft, GothicUiTheme.GoldTrim, true);
             prologueTitle.rectTransform.offsetMin = new Vector2(20f, 40f);
             prologueTitle.rectTransform.offsetMax = new Vector2(-210f, -10f);
-            var prologueSub = GothicUiTheme.CreateText("PrologueSub", prologuePanel.transform, "逃亡 → 铁颚伏击 → 荒野救援 → 共生融合 → 加油站营地", 18, TextAnchor.LowerLeft, GothicUiTheme.BoneText, false);
+            var prologueSub = GothicUiTheme.CreateText("PrologueSub", prologuePanel.transform, "逃亡 → 铁颚伏击 → 荒野救援 → 共生融合 → 加油站营地", 15, TextAnchor.LowerLeft, GothicUiTheme.MutedText, false);
             prologueSub.rectTransform.offsetMin = new Vector2(20f, 10f);
             prologueSub.rectTransform.offsetMax = new Vector2(-210f, -44f);
             var prologueNextBtn = GothicUiTheme.CreateButton("Btn_AdvancePrologue", prologuePanel.transform, "推进序章 ▸", 20,
@@ -432,7 +432,7 @@ namespace SOA.EditorTools
                 new Color(1f, 0.22f, 0.18f, 0.95f));
             reticleRing.raycastTarget = false;
 
-            var reticleLbl = GothicUiTheme.CreateText("CritLabel", reticleRoot, "TARGET_CRITICAL\n×3.0", 22, TextAnchor.LowerCenter, new Color(1f, 0.3f, 0.22f, 1f), true);
+            var reticleLbl = GothicUiTheme.CreateText("CritLabel", reticleRoot, "弱点锁定 ×3.0", 22, TextAnchor.LowerCenter, new Color(1f, 0.3f, 0.22f, 1f), true);
             reticleLbl.rectTransform.anchoredPosition = new Vector2(0f, -130f);
 
             // 5. UI-04 / UI-05 左下角：哨音指令 + 翻滚 + 虚拟摇杆
@@ -452,10 +452,10 @@ namespace SOA.EditorTools
             var stickOuter = GothicUiTheme.CreatePanel("UI05_VirtualJoystick", canvasGo.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                 new Vector2(48f, 64f), new Vector2(248f, 248f), new Color(0.12f, 0.11f, 0.11f, 0.80f), GothicUiTheme.IronBorder);
-            stickOuter.sprite = RuntimeSpriteFactory.GetCircleSprite(256, 0f); // 深色圆盘底座（预先赋值，摇杆组件便不再覆盖）
+            stickOuter.sprite = RuntimeSpriteFactory.GetCircleSprite(512, 0f); // 深色圆盘底座（预先赋值，摇杆组件便不再覆盖）
             var stickDial = GothicUiTheme.CreatePanel("JoystickDial", stickOuter.transform,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.MetalEdge);
-            stickDial.sprite = RuntimeSpriteFactory.GetJoystickDialSprite(256); // 外圈刻度 + 内侧暗纹
+            stickDial.sprite = RuntimeSpriteFactory.GetJoystickDialSprite(512); // 外圈刻度 + 内侧暗纹
             stickDial.raycastTarget = false;
             var stickKnob = GothicUiTheme.CreatePanel("JoystickKnob", stickOuter.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -484,6 +484,12 @@ namespace SOA.EditorTools
             fusionRing.raycastTarget = false;
             var fusionBtn = fusionBase.gameObject.AddComponent<Button>();
             fusionBtn.targetGraphic = fusionBase;
+            var fusionColors = fusionBtn.colors;
+            fusionColors.highlightedColor = new Color(1.12f, 1.08f, 1.0f, 1f);
+            fusionColors.pressedColor = new Color(0.82f, 0.78f, 0.74f, 1f);
+            fusionColors.fadeDuration = 0.08f;
+            fusionBtn.colors = fusionColors;
+            fusionBase.gameObject.AddComponent<UiButtonPress>(); // 融合键也走统一按压反馈
             var fusionLbl = GothicUiTheme.CreateText("FusionStateLabel", fusionBase.transform, "充能\n0%", 26, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
             var disengageBtn = GothicUiTheme.CreateButton("Btn_DisengageFusion", canvasGo.transform, "解除融合", 20,
@@ -498,7 +504,7 @@ namespace SOA.EditorTools
             monitorCg.interactable = false;
             monitorCg.blocksRaycasts = false;
 
-            var monitorHeader = GothicUiTheme.CreateText("AutoSkillsTag", autoMonitorRoot, "EQUIPPED AUTO-SKILLS (AI 自动)", 16, TextAnchor.UpperRight, GothicUiTheme.MutedText, true);
+            var monitorHeader = GothicUiTheme.CreateText("AutoSkillsTag", autoMonitorRoot, "自动招式 · AI", 16, TextAnchor.UpperRight, GothicUiTheme.MutedText, true);
             monitorHeader.rectTransform.anchorMin = new Vector2(0f, 1f);
             monitorHeader.rectTransform.anchorMax = new Vector2(1f, 1f);
             monitorHeader.rectTransform.pivot = new Vector2(1f, 1f);
@@ -535,10 +541,11 @@ namespace SOA.EditorTools
                 };
             }
 
-            // 7. 事件提示条（Toast，位于遗骸行囊提示条下方）
+            // 7. 事件提示条（Toast，紧凑切角战术提示条，宽度收窄，弱点暴露等短促收起）
             var toastImg = GothicUiTheme.CreatePanel("EventToastBanner", canvasGo.transform,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -458f), new Vector2(960f, 56f), GothicUiTheme.ObsidianBg, GothicUiTheme.GoldTrim);
+                new Vector2(0f, -452f), new Vector2(720f, 52f), GothicUiTheme.ObsidianBg, GothicUiTheme.GoldTrim);
+            GothicUiTheme.ApplyEtchedFrame(toastImg); // 锐角切边 + 金属描边的战术提示条质感
             var toastTxt = GothicUiTheme.CreateText("ToastText", toastImg.transform, "", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
             // 8. 安全屋面板（SQUAD + EVOLVE / MUTATE + MAP / BAG + 存读档校验反馈条）
