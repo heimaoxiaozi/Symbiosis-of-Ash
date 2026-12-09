@@ -1,0 +1,449 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a8b19f81e2d942e40a847b9bc5565004, type: 3}
+  m_Name: ConceptArtRegistry
+  m_EditorClassIdentifier: SOA.Runtime::SOA.Runtime.ConceptArtRegistry
+  entries:
+  - key: ash
+    texture: {fileID: 2800000, guid: 46aaee2b50f9aa84ba637ebcf00e5246, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.08
+      y: 0.04
+      width: 0.84
+      height: 0.92
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.26
+      y: 0.56
+      width: 0.48
+      height: 0.36
+  - key: ironjaw
+    texture: {fileID: 2800000, guid: 92b78b04b0453cf429cbb5d91070f59f, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.05
+      y: 0.08
+      width: 0.9
+      height: 0.84
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.12
+      y: 0.42
+      width: 0.48
+      height: 0.44
+  - key: weeping_halo
+    texture: {fileID: 2800000, guid: e86e9776cb9d5bb4c8721a181e6d40fa, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.06
+      y: 0.06
+      width: 0.88
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.28
+      y: 0.56
+      width: 0.44
+      height: 0.36
+  - key: abyssal_executioner
+    texture: {fileID: 2800000, guid: 4856370b0741ca946a9327903598a1c2, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.08
+      y: 0.06
+      width: 0.84
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.28
+      y: 0.56
+      width: 0.44
+      height: 0.36
+  - key: hellforge
+    texture: {fileID: 2800000, guid: 5f57a999f4c480b40af34b43cc32f6fb, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.06
+      y: 0.06
+      width: 0.88
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.26
+      y: 0.54
+      width: 0.48
+      height: 0.38
+  - key: void_eclipse
+    texture: {fileID: 2800000, guid: ce3dbaedf56415c45b6f010f98dace8f, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.06
+      y: 0.06
+      width: 0.88
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.26
+      y: 0.54
+      width: 0.48
+      height: 0.38
+  - key: fusion_ironjaw
+    texture: {fileID: 2800000, guid: ebf2ffb5396930f4ead470479778f960, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.08
+      y: 0.04
+      width: 0.84
+      height: 0.92
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.26
+      y: 0.56
+      width: 0.48
+      height: 0.36
+  - key: fusion_weeping_halo
+    texture: {fileID: 2800000, guid: 9097f4e8546d5214fa507de035adfe9a, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.06
+      y: 0.04
+      width: 0.88
+      height: 0.92
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.26
+      y: 0.56
+      width: 0.48
+      height: 0.36
+  - key: fusion_abyssal_executioner
+    texture: {fileID: 2800000, guid: 16b092cc78ee02a4ba5260a3193ddf63, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.06
+      y: 0.04
+      width: 0.88
+      height: 0.92
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.26
+      y: 0.56
+      width: 0.48
+      height: 0.36
+  - key: boss_rust_tyrant
+    texture: {fileID: 2800000, guid: 685a297bff2a33b469c83acb3027a502, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.02
+      y: 0.06
+      width: 0.47
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.08
+      y: 0.52
+      width: 0.35
+      height: 0.38
+  - key: boss_spore_bishop
+    texture: {fileID: 2800000, guid: e77e12019a7814c478cd117a25423ef2, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.06
+      y: 0.06
+      width: 0.88
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.25
+      y: 0.52
+      width: 0.5
+      height: 0.38
+  - key: boss_subway_warden
+    texture: {fileID: 2800000, guid: 685a297bff2a33b469c83acb3027a502, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.51
+      y: 0.06
+      width: 0.47
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.57
+      y: 0.52
+      width: 0.35
+      height: 0.38
+  - key: boss_foundry_colossus
+    texture: {fileID: 2800000, guid: b423302f44ece964dadb3d89bf62ef7f, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.06
+      y: 0.06
+      width: 0.88
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.25
+      y: 0.52
+      width: 0.5
+      height: 0.38
+  - key: boss_black_sun_herald
+    texture: {fileID: 2800000, guid: 5a3d7f183f544584d8b7dbf4a9ac0cfd, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.06
+      y: 0.06
+      width: 0.88
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.25
+      y: 0.52
+      width: 0.5
+      height: 0.38
+  - key: boss_mother_hive
+    texture: {fileID: 2800000, guid: b2a1bf4de5ec2cf46bcb0edd2c246545, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.06
+      y: 0.06
+      width: 0.88
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.25
+      y: 0.52
+      width: 0.5
+      height: 0.38
+  - key: mob_rust_ghoul
+    texture: {fileID: 2800000, guid: c589a17614ab8564d93eaad77e958148, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.02
+      y: 0.5
+      width: 0.32
+      height: 0.46
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.04
+      y: 0.58
+      width: 0.28
+      height: 0.34
+  - key: mob_rust_brute
+    texture: {fileID: 2800000, guid: 6e29a35a2baf5ba4aa42a541f89771dc, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.04
+      y: 0.14
+      width: 0.46
+      height: 0.74
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.1
+      y: 0.46
+      width: 0.34
+      height: 0.38
+  - key: mob_spore_wretch
+    texture: {fileID: 2800000, guid: c589a17614ab8564d93eaad77e958148, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.34
+      y: 0.5
+      width: 0.32
+      height: 0.46
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.36
+      y: 0.58
+      width: 0.28
+      height: 0.34
+  - key: mob_spore_zealot
+    texture: {fileID: 2800000, guid: c589a17614ab8564d93eaad77e958148, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.66
+      y: 0.5
+      width: 0.32
+      height: 0.46
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.68
+      y: 0.58
+      width: 0.28
+      height: 0.34
+  - key: mob_subway_shade
+    texture: {fileID: 2800000, guid: c589a17614ab8564d93eaad77e958148, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.02
+      y: 0.04
+      width: 0.32
+      height: 0.45
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.04
+      y: 0.12
+      width: 0.28
+      height: 0.34
+  - key: mob_subway_reaver
+    texture: {fileID: 2800000, guid: d2643cf50a5de0342b94bd3b301d8fb8, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.02
+      y: 0.5
+      width: 0.32
+      height: 0.46
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.04
+      y: 0.58
+      width: 0.28
+      height: 0.34
+  - key: mob_foundry_drone
+    texture: {fileID: 2800000, guid: c589a17614ab8564d93eaad77e958148, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.34
+      y: 0.04
+      width: 0.32
+      height: 0.45
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.36
+      y: 0.12
+      width: 0.28
+      height: 0.34
+  - key: mob_foundry_golem
+    texture: {fileID: 2800000, guid: d2643cf50a5de0342b94bd3b301d8fb8, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.34
+      y: 0.5
+      width: 0.32
+      height: 0.46
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.36
+      y: 0.58
+      width: 0.28
+      height: 0.34
+  - key: mob_spire_acolyte
+    texture: {fileID: 2800000, guid: c589a17614ab8564d93eaad77e958148, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.66
+      y: 0.04
+      width: 0.32
+      height: 0.45
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.68
+      y: 0.12
+      width: 0.28
+      height: 0.34
+  - key: mob_spire_herald
+    texture: {fileID: 2800000, guid: d2643cf50a5de0342b94bd3b301d8fb8, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.66
+      y: 0.5
+      width: 0.32
+      height: 0.46
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.68
+      y: 0.58
+      width: 0.28
+      height: 0.34
+  - key: zone1_rust_overpass
+    texture: {fileID: 2800000, guid: af88eefdc4317f6458d06eb500ff36b8, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+    portraitCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0.2
+      width: 1
+      height: 0.6
+  - key: zone2_spore_cathedral
+    texture: {fileID: 2800000, guid: 40fc328936d17404697455ffe9354af9, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+    portraitCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0.2
+      width: 1
+      height: 0.6
+  - key: zone3_subway_underworld
+    texture: {fileID: 2800000, guid: 4c163b50a11aa794988efbf86fa89ab0, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+    portraitCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0.2
+      width: 1
+      height: 0.6
+  - key: zone4_acid_foundry
+    texture: {fileID: 2800000, guid: d7d6f1ac714a0dc4c95fb41ef1baef9a, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+    portraitCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0.2
+      width: 1
+      height: 0.6
+  - key: zone5_black_sun_spire
+    texture: {fileID: 2800000, guid: 0d96a80a31f802249bf6f4af91cb5f62, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+    portraitCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0.2
+      width: 1
+      height: 0.6
+  - key: camp_gas_station
+    texture: {fileID: 2800000, guid: 9bea5b0a145f43145a6a76ca60531335, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1
+      height: 1
+    portraitCrop:
+      serializedVersion: 2
+      x: 0
+      y: 0.2
+      width: 1
+      height: 0.6
