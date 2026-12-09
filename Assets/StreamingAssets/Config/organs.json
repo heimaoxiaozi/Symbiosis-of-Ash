@@ -1,0 +1,27 @@
+{
+  "organs": [
+    {
+      "id": "rust_tyrant_furnace_heart",
+      "nameZh": "锈蚀暴君·熔炉心脏",
+      "sourceBossId": "boss_rust_tyrant",
+      "grantsSkillId": "organ_slag_breath",
+      "compatibleLineages": [
+        "AbyssBeast",
+        "MechaGraft"
+      ],
+      "stabilityCost": 18,
+      "requiredTier": 1,
+      "visualPartId": "part_furnace_chest"
+    },
+    {
+      "id": "cathedral_spore_lung",
+      "nameZh": "孢子主教·腐肺",
+      "sourceBossId": "boss_spore_bishop",
+      "grantsSkillId": "organ_spore_cloud",
+      "compatibleLineages": [],
+      "stabilityCost": 22,
+      "requiredTier": 2,
+      "visualPartId": "part_spore_sacs"
+    }
+  ]
+}

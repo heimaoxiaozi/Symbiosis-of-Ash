@@ -1,0 +1,97 @@
+{
+  "companions": [
+    {
+      "id": "ironjaw",
+      "nameZh": "铁颚",
+      "nameEn": "Ironjaw",
+      "lineage": "AbyssBeast",
+      "role": "Tank",
+      "dietGroup": "abyss_beast",
+      "homeZone": "zone1_rust_overpass",
+      "baseHp": 260,
+      "baseAttack": 18,
+      "moveSpeed": 5.5,
+      "defaultSkills": [
+        "ironjaw_armor_charge",
+        "ironjaw_throat_rip",
+        "ironjaw_bone_quake",
+        "ironjaw_flesh_devour"
+      ],
+      "fusion": {
+        "armorNameZh": "锯齿骨铠重装战士",
+        "overloadNameZh": "深渊狂犬暴君",
+        "gaugeMax": 100,
+        "armorDuration": 12,
+        "armorDamageReduction": 0.6,
+        "armorDamageMul": 1.4,
+        "overloadDamageMul": 3.0,
+        "overloadHpDrainPerSec": 0.035,
+        "overloadLifesteal": 0.3,
+        "overloadTriggerOwnerHp": 0.2,
+        "disengageCooldown": 20
+      }
+    },
+    {
+      "id": "weeping_halo",
+      "nameZh": "泣环",
+      "nameEn": "Weeping Halo",
+      "lineage": "FallenAngel",
+      "role": "Controller",
+      "dietGroup": "fallen_angel",
+      "homeZone": "zone2_spore_cathedral",
+      "baseHp": 150,
+      "baseAttack": 22,
+      "moveSpeed": 6.5,
+      "defaultSkills": [
+        "halo_profane_bolt",
+        "halo_thousand_eyes",
+        "halo_feather_rain",
+        "halo_thorn_aegis"
+      ],
+      "fusion": {
+        "armorNameZh": "浮空堕天代行者",
+        "overloadNameZh": "天罚神陨风暴",
+        "gaugeMax": 100,
+        "armorDuration": 10,
+        "armorDamageReduction": 0.35,
+        "armorDamageMul": 1.7,
+        "overloadDamageMul": 3.4,
+        "overloadHpDrainPerSec": 0.05,
+        "overloadLifesteal": 0.2,
+        "overloadTriggerOwnerHp": 0.2,
+        "disengageCooldown": 22
+      }
+    },
+    {
+      "id": "abyssal_executioner",
+      "nameZh": "无常煞",
+      "nameEn": "Abyssal Executioner",
+      "lineage": "Underworld",
+      "role": "Assassin",
+      "dietGroup": "underworld",
+      "homeZone": "zone3_subway_underworld",
+      "baseHp": 170,
+      "baseAttack": 26,
+      "moveSpeed": 7.0,
+      "defaultSkills": [
+        "wuchang_soul_chain",
+        "wuchang_ghost_lantern",
+        "wuchang_decapitate",
+        "wuchang_soul_seize"
+      ],
+      "fusion": {
+        "armorNameZh": "勾魂锁链巨镰",
+        "overloadNameZh": "幽冥鬼门关",
+        "gaugeMax": 100,
+        "armorDuration": 11,
+        "armorDamageReduction": 0.4,
+        "armorDamageMul": 1.8,
+        "overloadDamageMul": 3.6,
+        "overloadHpDrainPerSec": 0.045,
+        "overloadLifesteal": 0.35,
+        "overloadTriggerOwnerHp": 0.2,
+        "disengageCooldown": 20
+      }
+    }
+  ]
+}

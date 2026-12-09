@@ -1,0 +1,914 @@
+{
+  "skills": [
+    {
+      "id": "ironjaw_armor_charge",
+      "nameZh": "碎甲冲撞",
+      "nameEn": "Armor-Breaking Charge",
+      "category": "Engage",
+      "range": 10,
+      "aoeRadius": 0,
+      "weight": 1.0,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": true,
+      "considerations": [
+        {
+          "name": "中远距离突进",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 12,
+          "curve": {
+            "type": "Logistic",
+            "m": 10,
+            "k": 1,
+            "b": 0,
+            "invert": false,
+            "threshold": 0.3
+          }
+        },
+        {
+          "name": "精英优先",
+          "input": "TargetIsElite",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.4,
+            "k": 1,
+            "b": 0.6,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 6.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 5.1,
+          "usesToEvolve": 40,
+          "extraEffect": "knockdown"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 4.2,
+          "usesToEvolve": 0,
+          "extraEffect": "shockwave_trail"
+        }
+      ]
+    },
+    {
+      "id": "ironjaw_throat_rip",
+      "nameZh": "锁喉撕咬",
+      "nameEn": "Throat Rip",
+      "category": "Control",
+      "range": 2.5,
+      "aoeRadius": 0,
+      "weight": 1.0,
+      "exposesWeakPoint": true,
+      "weakPointDuration": 3.5,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "必须贴脸",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 4,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1,
+            "b": 0,
+            "invert": true,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "对精英暴露弱点",
+          "input": "TargetIsElite",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.6,
+            "k": 1,
+            "b": 0.4,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "弱点未暴露时才咬",
+          "input": "TargetWeakPointExposed",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1,
+            "b": 0.1,
+            "invert": true,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 8.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 6.8,
+          "usesToEvolve": 40,
+          "extraEffect": "bleed"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 5.6,
+          "usesToEvolve": 0,
+          "extraEffect": "pin_down"
+        }
+      ]
+    },
+    {
+      "id": "ironjaw_bone_quake",
+      "nameZh": "骨刺震荡",
+      "nameEn": "Bone-Spike Quake",
+      "category": "Control",
+      "range": 4,
+      "aoeRadius": 4,
+      "weight": 1.0,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "身边敌人多",
+          "input": "EnemiesNearSelf",
+          "min": 0,
+          "max": 6,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 1.5,
+            "b": 0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "主角被围也触发",
+          "input": "EnemiesNearOwner",
+          "min": 0,
+          "max": 6,
+          "curve": {
+            "type": "Linear",
+            "m": 0.7,
+            "k": 1,
+            "b": 0.3,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 10.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 8.5,
+          "usesToEvolve": 40,
+          "extraEffect": "stun"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 7.0,
+          "usesToEvolve": 0,
+          "extraEffect": "spike_field"
+        }
+      ]
+    },
+    {
+      "id": "ironjaw_flesh_devour",
+      "nameZh": "血肉吞噬",
+      "nameEn": "Flesh Devour",
+      "category": "Sustain",
+      "range": 2,
+      "aoeRadius": 0,
+      "weight": 1.0,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "目标残血",
+          "input": "TargetHpRatio",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 2,
+            "b": 0,
+            "invert": true,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "自身掉血时更想吃",
+          "input": "SelfHpRatio",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1,
+            "b": 0.3,
+            "invert": true,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 14.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 11.9,
+          "usesToEvolve": 40,
+          "extraEffect": "heal_owner"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 9.8,
+          "usesToEvolve": 0,
+          "extraEffect": "frenzy_buff"
+        }
+      ]
+    },
+    {
+      "id": "halo_profane_bolt",
+      "nameZh": "亵渎紫电",
+      "nameEn": "Profane Bolt",
+      "category": "Engage",
+      "range": 14,
+      "aoeRadius": 0,
+      "weight": 0.8,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "保持远程",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 14,
+          "curve": {
+            "type": "Logistic",
+            "m": 8,
+            "k": 1,
+            "b": 0,
+            "invert": false,
+            "threshold": 0.25
+          }
+        },
+        {
+          "name": "基础分",
+          "input": "Constant",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1,
+            "b": 0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 3.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 2.55,
+          "usesToEvolve": 40,
+          "extraEffect": "chain_2"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 2.1,
+          "usesToEvolve": 0,
+          "extraEffect": "chain_5"
+        }
+      ]
+    },
+    {
+      "id": "halo_thousand_eyes",
+      "nameZh": "千眼凝视",
+      "nameEn": "Gaze of a Thousand Eyes",
+      "category": "Control",
+      "range": 12,
+      "aoeRadius": 0,
+      "weight": 1.0,
+      "exposesWeakPoint": true,
+      "weakPointDuration": 4.0,
+      "comboStarter": true,
+      "considerations": [
+        {
+          "name": "精英/领主",
+          "input": "TargetIsElite",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.8,
+            "k": 1,
+            "b": 0.2,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "弱点未暴露",
+          "input": "TargetWeakPointExposed",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1,
+            "b": 0,
+            "invert": true,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 12.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 10.2,
+          "usesToEvolve": 40,
+          "extraEffect": "slow"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 8.4,
+          "usesToEvolve": 0,
+          "extraEffect": "petrify"
+        }
+      ]
+    },
+    {
+      "id": "halo_feather_rain",
+      "nameZh": "黑羽箭雨",
+      "nameEn": "Black Feather Rain",
+      "category": "Control",
+      "range": 10,
+      "aoeRadius": 3.5,
+      "weight": 1.0,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "主角周围成群",
+          "input": "EnemiesNearOwner",
+          "min": 0,
+          "max": 8,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 1.3,
+            "b": 0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 9.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 7.65,
+          "usesToEvolve": 40,
+          "extraEffect": "burning_ground"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 6.3,
+          "usesToEvolve": 0,
+          "extraEffect": "sanctum_rain"
+        }
+      ]
+    },
+    {
+      "id": "halo_thorn_aegis",
+      "nameZh": "荆棘庇护",
+      "nameEn": "Thorn Aegis",
+      "category": "Protect",
+      "range": 14,
+      "aoeRadius": 0,
+      "weight": 1.2,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "主角低血",
+          "input": "OwnerHpRatio",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 2,
+            "b": 0,
+            "invert": true,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "主角正在挨打",
+          "input": "OwnerUnderAttack",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.6,
+            "k": 1,
+            "b": 0.4,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 16.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 13.6,
+          "usesToEvolve": 40,
+          "extraEffect": "reflect"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 11.2,
+          "usesToEvolve": 0,
+          "extraEffect": "overheal_shield"
+        }
+      ]
+    },
+    {
+      "id": "wuchang_soul_chain",
+      "nameZh": "勾魂铁索",
+      "nameEn": "Soul-Hook Chain",
+      "category": "Engage",
+      "range": 9,
+      "aoeRadius": 0,
+      "weight": 1.0,
+      "exposesWeakPoint": true,
+      "weakPointDuration": 2.5,
+      "comboStarter": true,
+      "considerations": [
+        {
+          "name": "中距离拉拽",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 10,
+          "curve": {
+            "type": "Logistic",
+            "m": 10,
+            "k": 1,
+            "b": 0,
+            "invert": false,
+            "threshold": 0.35
+          }
+        },
+        {
+          "name": "精英",
+          "input": "TargetIsElite",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.5,
+            "k": 1,
+            "b": 0.5,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 7.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 5.95,
+          "usesToEvolve": 40,
+          "extraEffect": "pull_2"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 4.9,
+          "usesToEvolve": 0,
+          "extraEffect": "pull_all"
+        }
+      ]
+    },
+    {
+      "id": "wuchang_ghost_lantern",
+      "nameZh": "百鬼夜行灯",
+      "nameEn": "Night Parade Lantern",
+      "category": "Control",
+      "range": 6,
+      "aoeRadius": 4,
+      "weight": 1.0,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "主角被围",
+          "input": "EnemiesNearOwner",
+          "min": 0,
+          "max": 8,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 1.5,
+            "b": 0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "护主哨音时偏好",
+          "input": "CommandRecall",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.5,
+            "k": 1,
+            "b": 0.5,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 18.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 15.3,
+          "usesToEvolve": 40,
+          "extraEffect": "summon_3"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 12.6,
+          "usesToEvolve": 0,
+          "extraEffect": "summon_6"
+        }
+      ]
+    },
+    {
+      "id": "wuchang_decapitate",
+      "nameZh": "无常断头矛",
+      "nameEn": "Impermanence Beheading",
+      "category": "Execute",
+      "range": 3,
+      "aoeRadius": 0,
+      "weight": 1.4,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "斩杀线",
+          "input": "TargetHpRatio",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Logistic",
+            "m": -14,
+            "k": 1,
+            "b": 0,
+            "invert": false,
+            "threshold": 0.3
+          }
+        },
+        {
+          "name": "弱点或连携窗口加分",
+          "input": "TargetWeakPointExposed",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.5,
+            "k": 1,
+            "b": 0.5,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "贴近",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 5,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1,
+            "b": 0,
+            "invert": true,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 10.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 8.5,
+          "usesToEvolve": 40,
+          "extraEffect": "execute_threshold_up"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 7.0,
+          "usesToEvolve": 0,
+          "extraEffect": "soul_harvest"
+        }
+      ]
+    },
+    {
+      "id": "wuchang_soul_seize",
+      "nameZh": "拘魂夺魄",
+      "nameEn": "Soul Seizure",
+      "category": "Sustain",
+      "range": 7,
+      "aoeRadius": 0,
+      "weight": 1.0,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "精英",
+          "input": "TargetIsElite",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.7,
+            "k": 1,
+            "b": 0.3,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "队友连携窗口",
+          "input": "PartnerSkillJustUsed",
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "type": "Linear",
+            "m": 0.6,
+            "k": 1,
+            "b": 0.4,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 15.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 12.75,
+          "usesToEvolve": 40,
+          "extraEffect": "sanity_restore"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 10.5,
+          "usesToEvolve": 0,
+          "extraEffect": "bind_elite"
+        }
+      ]
+    },
+    {
+      "id": "organ_slag_breath",
+      "nameZh": "熔渣吐息",
+      "nameEn": "Slag Breath",
+      "category": "Control",
+      "range": 6,
+      "aoeRadius": 3,
+      "weight": 1.0,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "身边敌人多",
+          "input": "EnemiesNearSelf",
+          "min": 0,
+          "max": 6,
+          "curve": {
+            "type": "Quadratic",
+            "m": 1,
+            "k": 1.2,
+            "b": 0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        },
+        {
+          "name": "中近距离",
+          "input": "DistanceToTarget",
+          "min": 0,
+          "max": 8,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1,
+            "b": 0,
+            "invert": true,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 11.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 9.35,
+          "usesToEvolve": 40,
+          "extraEffect": "armor_melt"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 7.7,
+          "usesToEvolve": 0,
+          "extraEffect": "molten_pool"
+        }
+      ]
+    },
+    {
+      "id": "organ_spore_cloud",
+      "nameZh": "孢子瘴云",
+      "nameEn": "Spore Miasma",
+      "category": "Control",
+      "range": 8,
+      "aoeRadius": 4,
+      "weight": 1.0,
+      "exposesWeakPoint": false,
+      "weakPointDuration": 3.0,
+      "comboStarter": false,
+      "considerations": [
+        {
+          "name": "主角被围",
+          "input": "EnemiesNearOwner",
+          "min": 0,
+          "max": 8,
+          "curve": {
+            "type": "Linear",
+            "m": 1,
+            "k": 1,
+            "b": 0,
+            "invert": false,
+            "threshold": 0.5
+          }
+        }
+      ],
+      "stages": [
+        {
+          "stage": "Nascent",
+          "power": 1.0,
+          "cooldown": 14.0,
+          "usesToEvolve": 15,
+          "extraEffect": null
+        },
+        {
+          "stage": "Mature",
+          "power": 1.4,
+          "cooldown": 11.9,
+          "usesToEvolve": 40,
+          "extraEffect": "confuse"
+        },
+        {
+          "stage": "Calamity",
+          "power": 2.0,
+          "cooldown": 9.8,
+          "usesToEvolve": 0,
+          "extraEffect": "infect_spread"
+        }
+      ]
+    }
+  ]
+}

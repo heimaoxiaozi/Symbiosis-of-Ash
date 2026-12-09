@@ -1,0 +1,90 @@
+using System.Collections.Generic;
+using SOA.Core.Bonding;
+using SOA.Core.Combat;
+using SOA.Core.Combat.UtilityAI;
+using SOA.Core.Data;
+using SOA.Core.Roster;
+
+namespace SOA.Core
+{
+    /// <summary>
+    /// 一局游戏的纯逻辑根对象。Runtime 的 GameBootstrap 只持有它，
+    /// 所有 MonoBehaviour 通过它访问规则，不互相直接引用。
+    /// </summary>
+    public class GameSession
+    {
+        public readonly ConfigDatabase Db;
+        public readonly EventBus Bus = new EventBus();
+        public readonly CompanionRoster Roster;
+        public readonly PlayerVitals Player;
+        public readonly FusionStateMachine Fusion;
+        public readonly WeakPointTracker WeakPoints;
+        public readonly DeathRules Death;
+        public readonly BondingService Bonding;
+        public readonly FeedingService Feeding;
+        public readonly PartyCoordinator Party = new PartyCoordinator();
+
+        readonly Dictionary<string, UtilityBrain> _brains = new Dictionary<string, UtilityBrain>();
+        int _nextInstance = 1;
+
+        public GameSession(ConfigDatabase db, float playerMaxHp = 200f)
+        {
+            Db = db;
+            Roster = new CompanionRoster(db.Raw.roster, Bus);
+            Player = new PlayerVitals(playerMaxHp);
+            Fusion = new FusionStateMachine(Player, Bus);
+            WeakPoints = new WeakPointTracker(Bus);
+            Death = new DeathRules(Bus);
+            Bonding = new BondingService(db);
+            Feeding = new FeedingService(db, Bus);
+        }
+
+        public string NewInstanceId() => "cmp_" + (_nextInstance++).ToString("D4");
+
+        /// <summary>剧情/调试直接入队（序章【铁颚】走这里）。</summary>
+        public CompanionInstance GrantCompanion(string defId)
+        {
+            var c = CompanionInstance.Create(Db.Companion(defId), NewInstanceId());
+            return Roster.Add(c) == AddResult.RosterFull ? null : c;
+        }
+
+        public UtilityBrain BrainFor(CompanionInstance c)
+        {
+            if (!_brains.TryGetValue(c.instanceId, out var b)) _brains[c.instanceId] = b = new UtilityBrain(Db, c);
+            return b;
+        }
+
+        public void SelectFusionPartner(CompanionInstance c) => Fusion.SetPartner(c, Db.Companion(c.defId).fusion);
+
+        /// <summary>伙伴放招：统一入口，处理冷却、熟练度、连携、弱点暴露。</summary>
+        public void ExecuteCompanionSkill(CompanionInstance c, string skillId, int targetId)
+        {
+            var def = Db.Skill(skillId);
+            BrainFor(c).CommitSkill(skillId, Bus);
+            Party.NotifySkillUsed(c.instanceId, def, Roster.Active);
+            if (def.exposesWeakPoint && targetId >= 0) WeakPoints.Expose(targetId, def.weakPointDuration);
+        }
+
+        /// <summary>伙伴吞噬领主活性器官（营地操作）。成功时发布 OrganDevoured 供立绘换部件。</summary>
+        public DevourResult DevourOrgan(CompanionInstance c, string organId)
+        {
+            var organ = Db.Organ(organId);
+            var r = c.Devour(organ);
+            if (r == DevourResult.Ok)
+                Bus.Publish(new OrganDevoured { instanceId = c.instanceId, organId = organId, visualPartId = organ.visualPartId });
+            return r;
+        }
+
+        /// <summary>伤害进入主角：先过融合减伤，再走替死/倒地判定。</summary>
+        public LethalOutcome DamagePlayer(float rawDamage, out CompanionInstance sacrificed) =>
+            Death.ApplyDamageToPlayer(Player, rawDamage * Fusion.IncomingDamageMultiplier, Roster.Active, out sacrificed);
+
+        public void Tick(float dt)
+        {
+            foreach (var c in Roster.Active) BrainFor(c).Tick(dt);
+            Party.Tick(dt);
+            Fusion.Tick(dt);
+            WeakPoints.Tick(dt);
+        }
+    }
+}

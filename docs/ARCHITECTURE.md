@@ -1,0 +1,211 @@
+# 蚀日血契 Symbiosis of Ash — MVP 技术架构
+
+> 适用范围：GDD 第六节定义的最小可行原型（MVP）。
+> 引擎：Unity 2022.3 LTS 或 Unity 6（URP）；C# 语言版本锁定 9.0。
+> 分工：Claude 负责 `Scripts/Core`、配置表与测试；Antigravity 负责场景、美术管线、表现层与 `TODO(Antigravity)` 标注处。
+
+---
+
+## 1. 分层与依赖规则
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ Assets/StreamingAssets/Config/*.json   数据（策划改这里） │
+└──────────────┬───────────────────────────────────────────┘
+               │ 启动时加载、校验
+┌──────────────▼───────────────┐      ┌─────────────────────┐
+│ SOA.Runtime（MonoBehaviour）  │─────▶│ SOA.Core（纯 C#）    │
+│ 输入 / 镜头 / 感知 / 表现      │ 只读  │ 规则 / 状态机 / AI   │
+└──────────────▲───────────────┘ 调用  └──────────▲──────────┘
+               │                                  │
+┌──────────────┴───────────────┐      ┌───────────┴─────────┐
+│ SOA.Editor（菜单工具）         │      │ SOA.Tests.EditMode  │
+└──────────────────────────────┘      │ + tools/CoreTests   │
+                                      └─────────────────────┘
+```
+
+**硬性规则**
+
+1. `SOA.Core` 的 asmdef 设置了 `noEngineReferences: true`，**禁止引用 UnityEngine**。所有玩法规则、数值、状态机、AI 打分写在这里。
+2. `SOA.Runtime` 只做三件事：读输入、做空间查询（距离/射线/敌人计数）填进 Core、把 Core 的结果表现出来。不在 MonoBehaviour 里写规则判断。
+3. Runtime 之间不互相持有规则状态，统一通过 `GameBootstrap.Session`（`GameSession`）访问。
+4. 新增怪物 / 招式 / 食物 / 器官 → 只改 JSON；新增 *种类* 的输入信号 → 在 `ContextKey` 加枚举 + 在 `CompanionAgent.Fill()` 填值。
+5. Core 只发布事件（`EventBus`），剧情脚本、音效、演出订阅事件，不改战斗代码。
+
+---
+
+## 2. 目录结构
+
+```
+Assets/
+  _Project/
+    Scripts/
+      Core/                         SOA.Core（纯 C#）
+        GameSession.cs              一局游戏的逻辑根对象
+        Common/                     EventBus + 事件定义、IRandom
+        Data/                       Definitions（全部配置结构）、ConfigDatabase（索引+校验）、ConfigMerger
+        Roster/                     CompanionInstance（存档级伙伴数据）、CompanionRoster（2+3 编制、放归、传承）
+        Bonding/                    三步结缘、投喂与排异
+        Combat/UtilityAI/           ResponseCurve、CombatContext、UtilityBrain、PartyCoordinator
+        Combat/Fusion/              FusionStateMachine（双阶段共生融合）
+        Combat/Damage/              PlayerVitals、WeakPointTracker、DeathRules、Infirmary
+      Runtime/                      SOA.Runtime
+        Bootstrap/                  GameBootstrap、ConfigLoader（兼容 Android StreamingAssets）
+        Input/OneThumbInput.cs      单指：拖动移动 / 点射 / 上下划哨音 / 融合态划屏劈砍
+        Camera/PortraitCameraRig.cs 9:16 越肩镜头
+        Actors/                     PlayerActor、CompanionAgent、EnemyActor
+        Combat/WeakPointMarker.cs   红色弱点准星
+        UI/DebugHud.cs              调参 HUD（AI 得分、冷却、融合状态）
+      Editor/SandboxSceneBuilder.cs 菜单 SOA/Build Combat Sandbox
+    Tests/EditMode/                 NUnit，Unity Test Runner 与 dotnet 共用
+  StreamingAssets/Config/           rules / companions / skills / diets / organs .json
+tools/CoreTests/                    在 Unity 外运行 Core 测试的 csproj
+docs/ARCHITECTURE.md
+```
+
+---
+
+## 3. 核心模块
+
+### 3.1 GameSession
+
+逻辑根对象，持有：`ConfigDatabase`、`EventBus`、`CompanionRoster`、`PlayerVitals`、`FusionStateMachine`、`WeakPointTracker`、`DeathRules`、`BondingService`、`FeedingService`、`PartyCoordinator`，以及每只伙伴的 `UtilityBrain`。
+
+关键入口：
+
+| 方法 | 作用 |
+|---|---|
+| `Tick(dt)` | 推进冷却、连携窗口、融合计时、弱点计时（由 GameBootstrap.Update 调用） |
+| `GrantCompanion(defId)` | 剧情直接入队（序章铁颚） |
+| `ExecuteCompanionSkill(c, skillId, targetId)` | 伙伴出招统一入口：冷却 + 熟练度质变 + 连携窗口 + 弱点暴露 |
+| `DamagePlayer(raw, out sacrificed)` | 主角受伤统一入口：融合减伤 → 替死判定 → 倒地 |
+| `SelectFusionPartner(c)` | 指定融合对象 |
+| `DevourOrgan(c, organId)` | 吞噬领主器官：兼容性/阶位/稳定度检查 → 获得招式 → 换外观部件 |
+
+### 3.2 收容编制 CompanionRoster
+
+- 随行 `activeSlots = 2`，驻守 `baseSlotsMax = 3`，初始解锁 `baseSlotsUnlockedAtStart = 1`，`UnlockBaseSlot()` 对应营地扩建。
+- `Capacity = 2 + 已解锁驻守岗`，满员时 `Add()` 返回 `RosterFull`，结缘进度保留。
+- `Release(instanceId, currentZone, def, out LegacyCore)`：必须是**随行**伙伴、必须在其 `homeZone`、不能放归最后一只。成功后发布 `CompanionReleased`，世界系统据此生成游荡单位。
+- `LegacyCore`：按 `legacyInheritRatio` 折算熟练度，最高传到“成熟”段；`ApplyLegacy()` 只作用于新伙伴已掌握的同名招式。
+
+### 3.3 结缘与投喂
+
+- `BondingService`：救援 / 决斗各计一次，投喂可重复；喂禁忌食物会倒扣共鸣。达到 `resonanceRequired` 后 `Complete()` 入队。
+- `FeedingService`：喜好 → 好感+回血；接受 → 小幅好感；禁忌 → 好感与基因稳定度惩罚 + `FeedingRejected` 事件。
+- **禁忌优先**：食物任一标签命中禁忌即判排异（例：圣骸骨粉含 `holy`，铁颚拒食，泣环偏好）。
+
+### 3.4 Utility AI
+
+```
+招式得分 = weight × Π curve_i(normalize(ctx[input_i], min_i, max_i)) × 补偿 × 哨音修正
+补偿：score += (1 - score) × (1 - 1/n) × score        （Dave Mark 补偿，避免考量越多分越低）
+```
+
+- **CombatContext**：一只伙伴 × 一个候选目标的快照，按 `ContextKey` 数组索引，零 GC。
+- **决策流程**（`CompanionAgent`）：每 0.25s 对感知半径内每个敌人 `Fill()` → `BestScore()` 选目标 → `Decide()` 选招 → 走进射程 → 执行 → `ExecuteCompanionSkill()`。
+- 无招可放（全在冷却或分数 < `minScoreToAct`）时返回 `null`，Runtime 执行默认行为：回到三角站位跟随。
+- **哨音修正**：上划集火 Engage/Execute ×1.5、Protect ×0.5；下划护主 Protect ×2、Engage ×0.2。也可以在 JSON 里用 `CommandFocus` / `CommandRecall` 做更细的控制。
+- **双伙伴连携**：`comboStarter: true` 的招式放出后，另一只伙伴在 1.5s 内 `PartnerSkillJustUsed = 1`。
+- **招式三段质变**：`usesToEvolve` 次使用后 初生 → 成熟 → 灾厄，冷却与倍率取当前段，发布 `SkillEvolved`。
+
+可用曲线：`Linear (y=mx+b)`、`Quadratic (y=m·x^k+b)`、`Logistic (m=陡度, threshold=中点；m 取负数即反向)`、`Step (x≥threshold)`；任一曲线可 `invert`。
+
+**新增一个招式的步骤**：在 `skills.json` 加条目（3 个 stage + ≥1 consideration）→ 加到某伙伴 `defaultSkills` 或某器官 `grantsSkillId` → `dotnet test` 确认 `AllConfigFiles_LoadAndValidate` 通过 → 若需要特定表现，在 Animator 里加同名 Trigger。
+
+### 3.5 共生融合状态机
+
+```
+           能量满 + 按键              装甲中再按（强行二次引爆）
+Charging ───────────────▶ Armor ─────────────────────────▶ Overload
+   ▲  │                     │ 计时结束 / 解除                 │ 解除 / 主角倒下 / 伙伴重伤
+   │  │ 能量满 + 主角≤20%HP  ▼                                ▼
+   │  └──────────────────────────────────────────────────▶ Overload
+   │                     Cooldown ◀───────────────────────────┘
+   └──────── 冷却结束 ──────┘
+```
+
+| 状态 | 输出倍率 | 承伤倍率 | 其他 |
+|---|---|---|---|
+| Armor | `armorDamageMul` | `1 - armorDamageReduction` | 操作切换为划屏劈砍 |
+| Overload | `overloadDamageMul` | 1 | 每秒扣 `overloadHpDrainPerSec × maxHp`；造成伤害 × `overloadLifesteal` 回血 |
+
+能量来源：主角造成伤害 ×0.1、主角受伤 ×0.5、伙伴每次出招 +4（Runtime 中可调）。
+
+### 3.6 弱点、替死、复活
+
+- `WeakPointTracker`：`exposesWeakPoint` 招式命中后暴露 `weakPointDuration` 秒；玩家点中准星 → ×3 暴击并消耗弱点。
+- `DeathRules.ApplyDamageToPlayer`：致命伤时，好感 ≥ 40 且可战斗的随行伙伴中好感最高者替死 → 进入重伤（`criticallyInjured`），不可战斗、不可融合，需放进疗养岗 `Infirmary.Treat()`。
+- 无人替死 → 倒地 → `ReviveAtCampfire()`：侵蚀层数 +1、理智上限 −15、满血。行囊掉落与跑尸由 Runtime 实现。
+
+---
+
+## 4. 配置表
+
+| 文件 | 内容 |
+|---|---|
+| `rules.json` | `roster`（编制规则）、`bonding`（结缘阈值与各行为增量） |
+| `companions.json` | 伙伴定义：谱系、定位、食谱组、原生生态区、基础属性、默认招式、融合参数 |
+| `skills.json` | 招式：类别、射程、范围、权重、弱点暴露、连携起手、considerations、三段 stages |
+| `diets.json` | 食物（标签、营养）与食谱组（喜好/接受/禁忌标签与奖惩） |
+| `organs.json` | 领主活性器官：来源 Boss、授予招式、兼容谱系、所需阶位、稳定度消耗、外观部件 |
+
+约定：字段 camelCase，枚举写字符串（如 `"FallenAngel"`、`"Logistic"`）。启动时 `ConfigDatabase.Validate()` 会检查：招式数量 2~4、引用存在、三段齐全、min<max、编制 2+3。校验失败直接报错不进游戏。
+
+生态区 id：`zone1_rust_overpass`、`zone2_spore_cathedral`、`zone3_subway_underworld`、`zone4_acid_foundry`、`zone5_black_sun_spire`。
+
+---
+
+## 5. 事件（供剧情 / 演出 / 音效订阅）
+
+| 事件 | 触发时机 | 典型订阅者 |
+|---|---|---|
+| `CompanionBonded` | 伙伴入队 | 结缘演出、图鉴 |
+| `CompanionReleased` | 放归成功 | 世界系统生成游荡单位、放归仪式演出 |
+| `SkillEvolved` | 招式质变 | 立绘部件/特效升级提示 |
+| `OrganDevoured` | `GameSession.DevourOrgan()` 成功 | 立绘部件替换 |
+| `FeedingRejected` | 喂错食物 | 排异动画、好感 UI |
+| `FusionStateChanged` | 融合状态切换 | 变身/解体特写、镜头、BGM |
+| `WeakPointExposed` | 弱点暴露 | 准星、慢动作提示 |
+| `CompanionSacrificed` | 舍命替死 | 挡刀特写 |
+| `PlayerRevived` | 篝火重塑 | 左臂异变加深表现、记忆闪回 |
+
+---
+
+## 6. 运行与测试
+
+**Unity**
+1. Unity Hub → Add project from disk → 选本文件夹（首次打开会生成 `ProjectSettings/`、`Packages/`、`Library/`）。建议用 3D (URP) 模板版本。
+2. Package Manager → Add package by name：`com.unity.nuget.newtonsoft-json`（Runtime 与测试依赖它）。`com.unity.test-framework` 一般已内置。
+3. Project Settings → Player → Active Input Handling 设为 **Both**（MVP 用旧 Input API 做触屏/鼠标）。
+4. 菜单 **SOA → Build Combat Sandbox**，打开生成的 `Assets/_Project/Scenes/CombatSandbox.unity`，Game 视图设为 1080×1920，Play。
+5. 操作：鼠标按住慢拖=移动；点击=射击（点红球=弱点暴击）；快速上/下划=集火/护主哨音；右下按钮=融合 / 再按超载 / 解除。
+6. Window → General → Test Runner → EditMode → Run All。
+
+**Unity 外（CI / Antigravity 自动验证）**
+```
+cd tools/CoreTests
+dotnet test
+```
+需要 .NET 8 SDK 和 nuget.org 网络。测试直接读取真实的 `StreamingAssets/Config`，因此改 JSON 后跑一遍即可确认配置没坏。
+
+---
+
+## 7. 交给 Antigravity 的清单
+
+代码中所有 `TODO(Antigravity)` 处，以及：
+
+- [ ] 序章 3 分钟流程脚本（铁颚挣链 → 弱点处决 → 拔钢筋结缘 → 首次融合 → 加油站篝火），建议订阅事件驱动而不是写死在战斗代码里
+- [ ] 2.5D 管线：Spine/2D 骨骼立绘 + 法线贴图在 URP 3D 光照下的 Sprite 着色器；`visualParts` → 图层替换
+- [ ] 敌人模块化拼接（躯干/头/四肢/寄生器官 + 词缀），在 `EnemyActor` 上叠组件
+- [ ] 正式 uGUI：融合按钮、能量条、哨音提示、弱点准星 UI
+- [ ] 存档：`CompanionInstance`、`PlayerVitals`、Roster 槽位均为可序列化的纯字段类，可直接用 Newtonsoft 存
+- [ ] 安全屋场景与驻守岗功能（警戒 / 素材分泌 / 疗养）
+- [ ] 输入迁移到 Input System（EnhancedTouch）
+
+## 8. 已知限制（MVP 有意为之）
+
+- 伙伴移动用直线转向，没有 NavMesh；有遮挡的场景需要换 NavMeshAgent。
+- 护盾类招式暂以回血近似；`extraEffect`（击倒、流血、连锁等）只在数据中定义，尚未实现效果。
+- 拖动与划屏靠“按住时长”区分，移动起步约有 0.3s 判定延迟，可在 `OneThumbInput` 调 `swipeMaxTime`；后续可改为“屏幕下半区=摇杆、上半区=手势”。
+- `DebugHud` 的按钮点击也会被当作一次点射。

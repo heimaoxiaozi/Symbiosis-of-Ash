@@ -1,0 +1,126 @@
+{
+  "foods": [
+    {
+      "id": "raw_meat",
+      "nameZh": "新鲜生肉",
+      "tags": [
+        "raw_flesh"
+      ],
+      "nutrition": 20
+    },
+    {
+      "id": "demon_heart",
+      "nameZh": "魔物心脏",
+      "tags": [
+        "raw_flesh",
+        "demon_heart"
+      ],
+      "nutrition": 45
+    },
+    {
+      "id": "rotting_carcass",
+      "nameZh": "腐烂兽尸",
+      "tags": [
+        "carrion",
+        "rotten"
+      ],
+      "nutrition": 12
+    },
+    {
+      "id": "soul_crystal",
+      "nameZh": "灵魂结晶",
+      "tags": [
+        "soul_crystal"
+      ],
+      "nutrition": 30
+    },
+    {
+      "id": "saint_bone_powder",
+      "nameZh": "圣骸骨粉",
+      "tags": [
+        "relic_bone",
+        "holy"
+      ],
+      "nutrition": 25
+    },
+    {
+      "id": "abyss_core",
+      "nameZh": "高能深渊核心",
+      "tags": [
+        "energy_core"
+      ],
+      "nutrition": 40
+    },
+    {
+      "id": "funeral_incense",
+      "nameZh": "冥香纸钱",
+      "tags": [
+        "incense"
+      ],
+      "nutrition": 15
+    },
+    {
+      "id": "holy_water",
+      "nameZh": "残存圣水",
+      "tags": [
+        "holy"
+      ],
+      "nutrition": 5
+    }
+  ],
+  "dietGroups": [
+    {
+      "id": "abyss_beast",
+      "preferredTags": [
+        "demon_heart",
+        "raw_flesh"
+      ],
+      "acceptedTags": [
+        "carrion",
+        "energy_core"
+      ],
+      "forbiddenTags": [
+        "holy"
+      ],
+      "preferredAffinity": 8,
+      "acceptedAffinity": 3,
+      "forbiddenAffinityPenalty": -12,
+      "forbiddenStabilityPenalty": -10
+    },
+    {
+      "id": "fallen_angel",
+      "preferredTags": [
+        "soul_crystal",
+        "relic_bone",
+        "energy_core"
+      ],
+      "acceptedTags": [],
+      "forbiddenTags": [
+        "carrion",
+        "rotten"
+      ],
+      "preferredAffinity": 10,
+      "acceptedAffinity": 2,
+      "forbiddenAffinityPenalty": -15,
+      "forbiddenStabilityPenalty": -12
+    },
+    {
+      "id": "underworld",
+      "preferredTags": [
+        "incense",
+        "soul_crystal"
+      ],
+      "acceptedTags": [
+        "raw_flesh",
+        "rotten"
+      ],
+      "forbiddenTags": [
+        "holy"
+      ],
+      "preferredAffinity": 9,
+      "acceptedAffinity": 3,
+      "forbiddenAffinityPenalty": -12,
+      "forbiddenStabilityPenalty": -8
+    }
+  ]
+}

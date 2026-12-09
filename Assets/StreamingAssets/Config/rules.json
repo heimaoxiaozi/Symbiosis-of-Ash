@@ -1,0 +1,21 @@
+{
+  "roster": {
+    "activeSlots": 2,
+    "baseSlotsMax": 3,
+    "baseSlotsUnlockedAtStart": 1,
+    "baseSlotRoles": [
+      "perimeter",
+      "secretion",
+      "infirmary"
+    ],
+    "legacyInheritRatio": 0.3,
+    "maxLoadoutSlots": 4
+  },
+  "bonding": {
+    "resonanceRequired": 100,
+    "rescueGain": 45,
+    "feedGainPreferred": 25,
+    "feedGainAccepted": 10,
+    "duelGain": 60
+  }
+}

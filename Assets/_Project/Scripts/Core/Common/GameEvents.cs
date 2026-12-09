@@ -1,0 +1,42 @@
+using System;
+using System.Collections.Generic;
+
+namespace SOA.Core
+{
+    /// <summary>
+    /// 极简同步事件总线。Core 只发布事件，Runtime（表现层/音效/剧情脚本）订阅。
+    /// 这样剧情触发（篝火闪回、无线电提示）不需要改战斗代码。
+    /// </summary>
+    public class EventBus
+    {
+        readonly Dictionary<Type, List<Delegate>> _handlers = new Dictionary<Type, List<Delegate>>();
+
+        public void Subscribe<T>(Action<T> handler)
+        {
+            if (!_handlers.TryGetValue(typeof(T), out var list)) _handlers[typeof(T)] = list = new List<Delegate>();
+            list.Add(handler);
+        }
+
+        public void Unsubscribe<T>(Action<T> handler)
+        {
+            if (_handlers.TryGetValue(typeof(T), out var list)) list.Remove(handler);
+        }
+
+        public void Publish<T>(T evt)
+        {
+            if (!_handlers.TryGetValue(typeof(T), out var list)) return;
+            foreach (var d in list.ToArray()) ((Action<T>)d)(evt);
+        }
+    }
+
+    // ---- 事件定义（struct，零 GC） ----
+    public struct CompanionBonded { public string instanceId; public string defId; }
+    public struct CompanionReleased { public string instanceId; public string defId; public string zone; }
+    public struct SkillEvolved { public string instanceId; public string skillId; public Data.SkillStage newStage; }
+    public struct OrganDevoured { public string instanceId; public string organId; public string visualPartId; }
+    public struct FeedingRejected { public string instanceId; public string foodId; }
+    public struct FusionStateChanged { public Combat.FusionState from; public Combat.FusionState to; public string companionInstanceId; }
+    public struct WeakPointExposed { public int targetId; public float duration; }
+    public struct CompanionSacrificed { public string instanceId; }
+    public struct PlayerRevived { public string campfireId; public int corruptionLevel; }
+}

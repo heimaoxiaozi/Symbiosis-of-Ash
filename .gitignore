@@ -136,3 +136,26 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# ---------------------------------------------------------------
+# Symbiosis of Ash: .NET / IDE / project-specific rules
+# ---------------------------------------------------------------
+# dotnet build output at any depth (tools/CoreTests etc.)
+[Bb]in/
+[Oo]bj/
+TestResults/
+*.trx
+# Keep hand-written csproj for out-of-Unity Core tests (Unity-generated *.csproj at root stay ignored)
+!tools/**/*.csproj
+# IDEs / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+# Files staged for manual deletion (never commit)
+_to_delete/
+# Archives
+*.tgz
+*.zip
+*.7z
