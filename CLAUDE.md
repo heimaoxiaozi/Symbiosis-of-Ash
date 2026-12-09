@@ -47,3 +47,9 @@ docs/                              GDD.md、ARCHITECTURE.md
 
 - 主分支 `main`。Unity 首次打开后生成的 `.meta` 文件必须提交（`Assets/` 下每个文件和文件夹都要有）；`Library/`、`Temp/`、`Logs/`、`UserSettings/` 已被忽略。
 - 代码中标注 `TODO(Antigravity)` 的是交给 Antigravity 的表现层任务。
+
+## CI 与自动合并
+
+- `.github/workflows/auto-merge.yml`：目标分支为 `main` 的 PR 触发；先跑 `dotnet test tools/CoreTests`，全绿后用内置 `GITHUB_TOKEN` 执行 `gh pr review --approve` 并 `gh pr merge --auto --squash`（仓库未开启 Allow auto-merge 时回退为直接 squash 合并）。仅对本仓库分支的 PR 生效，fork PR 不自动合并。
+- **约定**：每次完成任务、本地 `dotnet test` 通过后，直接提交 PR 以触发该流水线——本地/有 porcelain 权限时用 `gh pr create --fill`；受限的云端会话改用 `gh api repos/{owner}/{repo}/pulls`（二者等价，都会触发自动合并）。
+- ⚠️ 该流水线在测试通过时**不经人工审查**即合并进 `main`。若日后需要强制人工 review，请在仓库 Branch protection 另行配置（会覆盖自动合并）。

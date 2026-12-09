@@ -1,0 +1,43 @@
+name: Auto Test and Merge
+
+# 目标分支为 main 的 PR 触发：Core 单元测试（规则层 + JSON 配置）全绿时，
+# 自动批准并 squash 合并进 main。
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-merge:
+    # 仅对本仓库分支发起的 PR 自动合并；fork 的 PR 拿不到写权限，也不应自动合并。
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run Core unit tests (rules + JSON config)
+        run: dotnet test tools/CoreTests --configuration Release
+
+      - name: Approve and auto-merge
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          gh pr review --approve "$PR_URL"
+          # 优先启用“检查通过后自动合并”；若仓库未开启 Allow auto-merge，
+          # 则回退为直接 squash 合并（测试已在上一步通过，作为合并前置条件）。
+          gh pr merge --auto --squash "$PR_URL" || gh pr merge --squash "$PR_URL"
