@@ -31,7 +31,8 @@ namespace SOA.Tests
             var map = (Dictionary<string, object>)o;
             var a = (List<object>)map["a"];
             Assert.That(a.Count, Is.EqualTo(3));
-            Assert.That((double)a[1], Is.EqualTo(2d));
+            Assert.That(a[1], Is.TypeOf<long>());            // 整数解析为 long
+            Assert.That(System.Convert.ToDouble(a[1]), Is.EqualTo(2d));
             var b = (Dictionary<string, object>)map["b"];
             Assert.That((bool)b["c"], Is.True);
             Assert.That(b["d"], Is.Null);
@@ -115,8 +116,9 @@ namespace SOA.Tests
         {
             var root = new Dictionary<string, object> { ["x"] = -2.25, ["y"] = -3.0 };
             var back = (Dictionary<string, object>)Json.Parse(Json.Write(root));
-            Assert.That((double)back["x"], Is.EqualTo(-2.25d));
-            Assert.That((double)back["y"], Is.EqualTo(-3d));
+            // -2.25 保留小数点→double；-3.0 为整数值会被写成 "-3"→long。统一用 Convert 读取。
+            Assert.That(System.Convert.ToDouble(back["x"]), Is.EqualTo(-2.25d));
+            Assert.That(System.Convert.ToDouble(back["y"]), Is.EqualTo(-3d));
         }
 
         [Test]
@@ -134,13 +136,73 @@ namespace SOA.Tests
         }
 
         [Test]
+        public void Parse_IntegerStoredAsLong_BigValueLossless()
+        {
+            // 9007199254740993 = 2^53 + 1，用 double 读入会丢精度变成 ...992。
+            var arr = (List<object>)Json.Parse("[9007199254740993, 1764979200]");
+            Assert.That(arr[0], Is.TypeOf<long>());
+            Assert.That((long)arr[0], Is.EqualTo(9007199254740993L));
+            Assert.That((long)arr[1], Is.EqualTo(1764979200L));
+            // 往返无损
+            var back = (List<object>)Json.Parse(Json.Write(arr));
+            Assert.That((long)back[0], Is.EqualTo(9007199254740993L));
+        }
+
+        [Test]
+        public void Parse_IntegerVsFloatTyping()
+        {
+            var arr = (List<object>)Json.Parse("[1, 1.0, 1e0, -5]");
+            Assert.That(arr[0], Is.TypeOf<long>());
+            Assert.That(arr[1], Is.TypeOf<double>());  // 带小数点
+            Assert.That(arr[2], Is.TypeOf<double>());  // 带指数
+            Assert.That(arr[3], Is.TypeOf<long>());
+        }
+
+        [Test]
+        public void Write_NaNAndInfinity_DegradeToZero_AndInvokeDiagnostic()
+        {
+            var map = new Dictionary<string, object>
+            {
+                ["a"] = double.NaN,
+                ["b"] = double.PositiveInfinity,
+                ["c"] = float.NegativeInfinity,
+            };
+            var diagnostics = new List<string>();
+            string s = Json.Write(map, false, diagnostics.Add);
+            Assert.That(diagnostics.Count, Is.EqualTo(3));          // 三个非法值都被告警
+            // 产物仍是合法可解析 JSON，非法值降级为 0
+            var back = (Dictionary<string, object>)Json.Parse(s);
+            Assert.That(System.Convert.ToDouble(back["a"]), Is.EqualTo(0d));
+            Assert.That(System.Convert.ToDouble(back["b"]), Is.EqualTo(0d));
+        }
+
+        [Test]
+        public void Parse_SurrogatePair_RoundTrips()
+        {
+            // 😀 = U+1F600 = UTF-16 代理对 D83D DE00
+            var parsed = (string)Json.Parse("\"\\uD83D\\uDE00\"");
+            Assert.That(parsed, Is.EqualTo("\uD83D\uDE00"));
+            // 写回再解析仍一致（代理对两个 char 原样写出）
+            var root = new Dictionary<string, object> { ["e"] = "a\uD83D\uDE00b" };
+            var back = (Dictionary<string, object>)Json.Parse(Json.Write(root));
+            Assert.That(back["e"], Is.EqualTo("a\uD83D\uDE00b"));
+        }
+
+        [Test]
+        public void Parse_BadUnicodeEscape_ThrowsJsonException()
+        {
+            Assert.Throws<JsonException>(() => Json.Parse("\"\\uZZZZ\""));
+            Assert.Throws<JsonException>(() => Json.Parse("\"\\uD83\""));  // 不足 4 位
+        }
+
+        [Test]
         public void Pretty_IsParseableBack()
         {
             var root = new Dictionary<string, object> { ["a"] = 1, ["b"] = new List<object> { 2, 3 } };
             string pretty = Json.Write(root, pretty: true);
             Assert.That(pretty, Does.Contain("\n"));
             var map = (Dictionary<string, object>)Json.Parse(pretty);
-            Assert.That((double)map["a"], Is.EqualTo(1d));
+            Assert.That(System.Convert.ToDouble(map["a"]), Is.EqualTo(1d));
         }
     }
 }

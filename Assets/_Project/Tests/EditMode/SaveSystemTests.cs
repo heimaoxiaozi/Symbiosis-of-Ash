@@ -352,5 +352,135 @@ namespace SOA.Tests
             Assert.That(session.InstanceSeq, Is.GreaterThan(9));
             Assert.That(session.NewInstanceId(), Is.Not.EqualTo("cmp_0009"));
         }
+
+        // ---------------- 严重度分级校验 + 分级加载 ----------------
+        [Test]
+        public void ValidateDetailed_GradesWarningVsError()
+        {
+            var db = TestConfig.Load();
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 3,
+                roster = new RosterSave
+                {
+                    unlockedBaseSlots = 1,
+                    active =
+                    {
+                        new CompanionSave { instanceId = "cmp_0001", defId = "ironjaw", lineage = "AbyssBeast", maxHp = 100, hp = 100, tier = 1 },
+                        new CompanionSave { instanceId = "cmp_0001", defId = "weeping_halo", lineage = "Nope", maxHp = 100, hp = 100, tier = 1 },
+                    },
+                },
+                player = new VitalsSave { maxHp = 200f },
+                world = new WorldSave { currentZone = "zone1_rust_overpass", prologuePhase = 0 },
+            };
+            var res = SaveSystem.ValidateDetailed(save, db);
+            Assert.That(res.HasErrors, Is.True);
+            Assert.That(res.Errors.Exists(i => i.Code == "companion.id.duplicate"), Is.True, "重复 id 应为 Error");
+            Assert.That(res.Warnings.Exists(i => i.Code == "companion.lineage"), Is.True, "未知谱系应为 Warning");
+            // 旧接口仍返回全部消息
+            Assert.That(SaveSystem.Validate(save, db), Is.Not.Empty);
+        }
+
+        [Test]
+        public void Load_RefusesOnError_DoesNotMutateSession()
+        {
+            var db = TestConfig.Load();
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 4,
+                roster = new RosterSave // 3 个随行 → 越界 (Error)
+                {
+                    unlockedBaseSlots = 1,
+                    active =
+                    {
+                        Comp("cmp_0001", "ironjaw", "AbyssBeast"),
+                        Comp("cmp_0002", "weeping_halo", "FallenAngel"),
+                        Comp("cmp_0003", "abyssal_executioner", "Underworld"),
+                    },
+                },
+                player = new VitalsSave { maxHp = 200f },
+                world = new WorldSave { currentZone = "zone1_rust_overpass", prologuePhase = 0 },
+            };
+            var session = new GameSession(db);
+            var res = SaveSystem.Load(save, session, db);
+            Assert.That(res.Loaded, Is.False);
+            Assert.That(res.HasErrors, Is.True);
+            Assert.That(res.Errors.Exists(i => i.Code == "roster.active.overflow"), Is.True);
+            Assert.That(session.Roster.Active.Count, Is.EqualTo(0), "出错时不得触碰会话");
+        }
+
+        [Test]
+        public void Load_AppliesWarnings_SkipsDirty_ButLoads()
+        {
+            var db = TestConfig.Load();
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 3,
+                roster = new RosterSave
+                {
+                    unlockedBaseSlots = 1,
+                    active = { Comp("cmp_0001", "ironjaw", "AbyssBeast"), Comp("cmp_0002", "weeping_halo", "BadLineage") },
+                },
+                player = new VitalsSave { maxHp = 200f, hp = 200f, baseSanityMax = 100f, sanity = 100f },
+                world = new WorldSave { currentZone = "zone1_rust_overpass", prologuePhase = 0 },
+            };
+            var session = new GameSession(db);
+            var res = SaveSystem.Load(save, session, db);
+            Assert.That(res.Loaded, Is.True);
+            Assert.That(res.HasErrors, Is.False);
+            Assert.That(res.Warnings.Count, Is.GreaterThan(0));
+            Assert.That(session.Roster.Active.Count, Is.EqualTo(1));
+            Assert.That(session.Roster.Active[0].defId, Is.EqualTo("ironjaw"));
+        }
+
+        [Test]
+        public void LoadFromJson_MalformedJson_ReturnsError_WithoutMutating()
+        {
+            var db = TestConfig.Load();
+            var session = new GameSession(db);
+            session.GrantCompanion("ironjaw"); // 预置 1 只
+            var res = SaveSystem.LoadFromJson("{ this is not valid json", session, db);
+            Assert.That(res.Loaded, Is.False);
+            Assert.That(res.Errors.Exists(i => i.Code == "json.malformed"), Is.True);
+            Assert.That(session.Roster.Active.Count, Is.EqualTo(1), "结构损坏时不得触碰会话");
+        }
+
+        [Test]
+        public void ValidateDetailed_NonStandardInstanceId_Warns()
+        {
+            var db = TestConfig.Load();
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 1,
+                roster = new RosterSave { unlockedBaseSlots = 1, active = { Comp("hero-1", "ironjaw", "AbyssBeast") } },
+                player = new VitalsSave { maxHp = 200f },
+                world = new WorldSave { currentZone = "zone1_rust_overpass", prologuePhase = 0 },
+            };
+            var res = SaveSystem.ValidateDetailed(save, db);
+            Assert.That(res.HasErrors, Is.False);
+            Assert.That(res.Warnings.Exists(i => i.Code == "companion.id.format"), Is.True);
+        }
+
+        [Test]
+        public void Restore_NonStandardInstanceId_WarnsAndStillBumpsSeq()
+        {
+            var db = TestConfig.Load();
+            var save = new SaveGame
+            {
+                version = 1,
+                instanceSeq = 1,
+                roster = new RosterSave { unlockedBaseSlots = 1, active = { Comp("weird", "ironjaw", "AbyssBeast") } },
+                player = new VitalsSave { maxHp = 200f },
+                world = new WorldSave { currentZone = "zone1_rust_overpass", prologuePhase = 0 },
+            };
+            var session = new GameSession(db);
+            SaveSystem.Restore(save, session, out var warnings);
+            Assert.That(string.Join("\n", warnings), Does.Contain("格式非标准"));
+            Assert.That(session.InstanceSeq, Is.EqualTo(1)); // max(1, 0+1)
+        }
     }
 }

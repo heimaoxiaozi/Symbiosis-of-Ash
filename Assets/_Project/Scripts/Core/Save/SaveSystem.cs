@@ -114,7 +114,7 @@ namespace SOA.Core.Save
                         warnings.Add($"随行伙伴超过 {activeCap} 个，跳过多余的 {cs?.instanceId}");
                         continue;
                     }
-                    if (TryRestoreCompanion(cs, warnings, out var c)) { active.Add(c); TrackSeq(c, ref maxSeq); }
+                    if (TryRestoreCompanion(cs, warnings, out var c)) { active.Add(c); TrackSeq(c, warnings, ref maxSeq); }
                 }
             }
 
@@ -137,7 +137,7 @@ namespace SOA.Core.Save
                     if (slot.companion != null && TryRestoreCompanion(slot.companion, warnings, out var c))
                     {
                         baseArr[slot.index] = c;
-                        TrackSeq(c, ref maxSeq);
+                        TrackSeq(c, warnings, ref maxSeq);
                     }
                 }
             }
@@ -203,25 +203,67 @@ namespace SOA.Core.Save
             return true;
         }
 
-        /// <summary>解析 NewInstanceId 的 "cmp_NNNN" 序号；不匹配则返回 0。</summary>
-        internal static int ParseInstanceSeq(string instanceId)
+        /// <summary>
+        /// 解析实例 id 序号。格式契约：<c>"cmp_" + 非负十进制整数</c>（<see cref="GameSession.NewInstanceId"/>
+        /// 用 D4 零填充，但解析不强制位数）。不符合契约返回 false，调用方据此告警而非静默当作 0。
+        /// </summary>
+        internal static bool TryParseInstanceSeq(string instanceId, out int seq)
         {
+            seq = 0;
             const string prefix = "cmp_";
-            if (string.IsNullOrEmpty(instanceId) || !instanceId.StartsWith(prefix)) return 0;
-            return int.TryParse(instanceId.Substring(prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
+            if (string.IsNullOrEmpty(instanceId) || !instanceId.StartsWith(prefix, StringComparison.Ordinal)) return false;
+            var rest = instanceId.Substring(prefix.Length);
+            if (rest.Length == 0) return false;
+            foreach (char ch in rest) if (ch < '0' || ch > '9') return false;
+            return int.TryParse(rest, NumberStyles.None, CultureInfo.InvariantCulture, out seq);
         }
 
-        static void TrackSeq(CompanionInstance c, ref int maxSeq)
+        static void TrackSeq(CompanionInstance c, List<string> warnings, ref int maxSeq)
         {
-            int n = ParseInstanceSeq(c.instanceId);
-            if (n > maxSeq) maxSeq = n;
+            if (TryParseInstanceSeq(c.instanceId, out var n)) { if (n > maxSeq) maxSeq = n; }
+            else warnings.Add($"instanceId 格式非标准（期望 cmp_数字），按 0 记序号: {c.instanceId}");
         }
 
-        /// <summary>一步到位：从 JSON 字符串恢复到一局会话。</summary>
+        /// <summary>一步到位：从 JSON 字符串恢复到一局会话（尽力而为，脏数据跳过）。</summary>
         public static void LoadInto(string json, GameSession session) => Restore(Deserialize(json), session);
 
         /// <summary>一步到位：把一局会话序列化为 JSON 字符串。</summary>
         public static string ToJson(GameSession session, bool pretty = false) => Serialize(Capture(session), pretty);
+
+        // ======================= 分级加载（Error 拒绝覆盖 / Warning 隔离恢复） =======================
+        /// <summary>
+        /// 先做分级校验：存在 <see cref="SaveIssueSeverity.Error"/> 则**不触碰会话**、返回 Loaded=false；
+        /// 否则执行尽力而为恢复，把被跳过的脏数据作为 Warning 汇总返回 Loaded=true。
+        /// </summary>
+        public static SaveLoadResult Load(SaveGame save, GameSession session, ConfigDatabase db = null)
+        {
+            if (session == null) throw new ArgumentNullException(nameof(session));
+            var result = new SaveLoadResult();
+            if (save == null) { result.Add(SaveIssueSeverity.Error, "save.null", "存档为 null"); return result; }
+
+            var validation = ValidateDetailed(save, db);
+            result.Issues.AddRange(validation.Issues);
+            if (validation.HasErrors) { result.Loaded = false; return result; }
+
+            Restore(save, session, out var restoreWarnings);
+            foreach (var w in restoreWarnings) result.Add(SaveIssueSeverity.Warning, "restore.skip", w);
+            result.Loaded = true;
+            return result;
+        }
+
+        /// <summary>从 JSON 字符串分级加载；JSON 顶层结构损坏视为致命 Error，不触碰会话。</summary>
+        public static SaveLoadResult LoadFromJson(string json, GameSession session, ConfigDatabase db = null)
+        {
+            SaveGame save;
+            try { save = Deserialize(json); }
+            catch (JsonException ex)
+            {
+                var r = new SaveLoadResult();
+                r.Add(SaveIssueSeverity.Error, "json.malformed", "存档 JSON 结构损坏: " + ex.Message);
+                return r;
+            }
+            return Load(save, session, db);
+        }
 
         // ======================= 序列化（model -> json） =======================
         public static string Serialize(SaveGame save, bool pretty = false)
@@ -404,59 +446,73 @@ namespace SOA.Core.Save
         }
 
         // ======================= 校验 =======================
-        /// <summary>返回全部问题；为空表示存档结构合法。传入 <paramref name="db"/> 可一并校验引用是否存在。</summary>
+        /// <summary>
+        /// 向后兼容接口：返回全部问题的文字消息（含 Warning 与 Error），为空表示无任何问题。
+        /// 需要区分严重度时请改用 <see cref="ValidateDetailed"/>。
+        /// </summary>
         public static List<string> Validate(SaveGame save, ConfigDatabase db = null)
+            => ValidateDetailed(save, db).Messages();
+
+        /// <summary>
+        /// 分级校验：收集结构化问题并区分 <see cref="SaveIssueSeverity.Error"/>（致命，破坏整档一致性）
+        /// 与 <see cref="SaveIssueSeverity.Warning"/>（局部脏数据，可单条隔离）。
+        /// </summary>
+        public static SaveValidationResult ValidateDetailed(SaveGame save, ConfigDatabase db = null)
         {
-            var errors = new List<string>();
-            if (save == null) { errors.Add("存档为 null"); return errors; }
+            var r = new SaveValidationResult();
+            if (save == null) { r.Add(SaveIssueSeverity.Error, "save.null", "存档为 null"); return r; }
+
             if (save.version <= 0 || save.version > CurrentVersion)
-                errors.Add($"存档版本不受支持: {save.version}（当前 {CurrentVersion}）");
-            if (save.roster == null) { errors.Add("缺少 roster"); return errors; }
+                r.Add(SaveIssueSeverity.Error, "version.unsupported", $"存档版本不受支持: {save.version}（当前 {CurrentVersion}）");
+            if (save.roster == null) { r.Add(SaveIssueSeverity.Error, "roster.missing", "缺少 roster"); return r; }
 
             int activeSlots = db?.Raw.roster.activeSlots ?? 2;
             int baseSlotsMax = db?.Raw.roster.baseSlotsMax ?? 3;
 
+            // Error：随行列表越界破坏整档一致性。
             if (save.roster.active.Count > activeSlots)
-                errors.Add($"随行伙伴 {save.roster.active.Count} 超过随行槽位 {activeSlots}");
+                r.Add(SaveIssueSeverity.Error, "roster.active.overflow", $"随行伙伴 {save.roster.active.Count} 超过随行槽位 {activeSlots}");
+            // Warning：驻守解锁数越界可在恢复时钳制。
             if (save.roster.unlockedBaseSlots < 0 || save.roster.unlockedBaseSlots > baseSlotsMax)
-                errors.Add($"已解锁驻守岗 {save.roster.unlockedBaseSlots} 越界（0~{baseSlotsMax}）");
+                r.Add(SaveIssueSeverity.Warning, "roster.unlockedBaseSlots", $"已解锁驻守岗 {save.roster.unlockedBaseSlots} 越界（0~{baseSlotsMax}），恢复时将钳制");
 
             var seenIds = new HashSet<string>();
             var seenIndex = new HashSet<int>();
-            foreach (var c in save.roster.active) ValidateCompanion(c, db, seenIds, errors);
-            foreach (var slot in save.roster.baseSlots)
-            {
-                if (slot.index < 0 || slot.index >= baseSlotsMax)
-                    errors.Add($"驻守槽位下标越界: {slot.index}");
-                else if (slot.index >= save.roster.unlockedBaseSlots)
-                    errors.Add($"驻守槽位 {slot.index} 尚未解锁");
-                if (!seenIndex.Add(slot.index))
-                    errors.Add($"驻守槽位下标重复: {slot.index}");
-                if (slot.companion != null) ValidateCompanion(slot.companion, db, seenIds, errors);
-            }
+            if (save.roster.active != null)
+                foreach (var c in save.roster.active) ValidateCompanion(c, db, seenIds, r);
+            if (save.roster.baseSlots != null)
+                foreach (var slot in save.roster.baseSlots)
+                {
+                    if (slot == null) continue;
+                    if (slot.index < 0 || slot.index >= baseSlotsMax)
+                        r.Add(SaveIssueSeverity.Warning, "baseSlot.index", $"驻守槽位下标越界: {slot.index}（恢复时跳过）");
+                    else if (slot.index >= save.roster.unlockedBaseSlots)
+                        r.Add(SaveIssueSeverity.Warning, "baseSlot.locked", $"驻守槽位 {slot.index} 尚未解锁");
+                    if (!seenIndex.Add(slot.index))
+                        r.Add(SaveIssueSeverity.Warning, "baseSlot.duplicate", $"驻守槽位下标重复: {slot.index}");
+                    if (slot.companion != null) ValidateCompanion(slot.companion, db, seenIds, r);
+                }
 
-            // InstanceSeq 必须大于所有已存在实例的序号，否则读档后 NewInstanceId 会撞已有 id。
+            // InstanceSeq 必须大于所有已存在实例的序号，否则读档后 NewInstanceId 会撞 id（恢复时会自动兜底提升）。
             int maxSeq = 0;
             foreach (var c in AllCompanions(save.roster))
-            {
-                int n = ParseInstanceSeq(c.instanceId);
-                if (n > maxSeq) maxSeq = n;
-            }
+                if (TryParseInstanceSeq(c.instanceId, out var n) && n > maxSeq) maxSeq = n;
             if (save.instanceSeq <= maxSeq)
-                errors.Add($"InstanceSeq {save.instanceSeq} 不大于已有实例最大序号 {maxSeq}，读档后新建伙伴会 ID 碰撞");
+                r.Add(SaveIssueSeverity.Warning, "instanceSeq.low",
+                    $"InstanceSeq {save.instanceSeq} 不大于已有实例最大序号 {maxSeq}，恢复时会自动提升以防 ID 碰撞");
 
-            if (save.player == null) errors.Add("缺少 player");
-            else if (save.player.maxHp <= 0f) errors.Add("主角 maxHp 必须为正");
+            if (save.player == null) r.Add(SaveIssueSeverity.Error, "player.missing", "缺少 player");
+            else if (save.player.maxHp <= 0f) r.Add(SaveIssueSeverity.Error, "player.maxHp", "主角 maxHp 必须为正");
 
-            if (save.world == null) errors.Add("缺少 world");
+            if (save.world == null) r.Add(SaveIssueSeverity.Error, "world.missing", "缺少 world");
             else
             {
                 if (!Enum.IsDefined(typeof(ProloguePhase), save.world.prologuePhase))
-                    errors.Add($"非法序章阶段: {save.world.prologuePhase}");
+                    r.Add(SaveIssueSeverity.Warning, "prologuePhase.invalid", $"非法序章阶段: {save.world.prologuePhase}（恢复时保持默认）");
                 if (db != null && !string.IsNullOrEmpty(save.world.currentZone) && !KnownZones(db).Contains(save.world.currentZone))
-                    errors.Add($"当前生态区在配置表中不存在: {save.world.currentZone}");
+                    r.Add(SaveIssueSeverity.Warning, "world.currentZone", $"当前生态区在配置表中不存在: {save.world.currentZone}");
             }
-            return errors;
+            return r;
         }
 
         static IEnumerable<CompanionSave> AllCompanions(RosterSave r)
@@ -477,27 +533,37 @@ namespace SOA.Core.Save
             return zones;
         }
 
-        static void ValidateCompanion(CompanionSave c, ConfigDatabase db, HashSet<string> seenIds, List<string> errors)
+        static void ValidateCompanion(CompanionSave c, ConfigDatabase db, HashSet<string> seenIds, SaveValidationResult r)
         {
-            if (c == null) { errors.Add("遇到空的伙伴条目"); return; }
-            if (string.IsNullOrEmpty(c.instanceId)) errors.Add("伙伴缺少 instanceId");
-            else if (!seenIds.Add(c.instanceId)) errors.Add($"instanceId 重复: {c.instanceId}");
+            if (c == null) { r.Add(SaveIssueSeverity.Warning, "companion.null", "遇到空的伙伴条目"); return; }
+            if (string.IsNullOrEmpty(c.instanceId))
+                r.Add(SaveIssueSeverity.Warning, "companion.id.empty", "伙伴缺少 instanceId");
+            else if (!seenIds.Add(c.instanceId))
+                // Error：instanceId 冲突破坏整档一致性（放归/传承/疗养都按 id 寻址）。
+                r.Add(SaveIssueSeverity.Error, "companion.id.duplicate", $"instanceId 重复: {c.instanceId}");
+            else if (!TryParseInstanceSeq(c.instanceId, out _))
+                r.Add(SaveIssueSeverity.Warning, "companion.id.format", $"instanceId 格式非标准（期望 cmp_数字）: {c.instanceId}");
+
             if (c.tier < 1 || c.tier > CompanionInstance.MaxTier)
-                errors.Add($"{c.instanceId}: 异变阶位越界 {c.tier}（1~{CompanionInstance.MaxTier}）");
+                r.Add(SaveIssueSeverity.Warning, "companion.tier", $"{c.instanceId}: 异变阶位越界 {c.tier}（1~{CompanionInstance.MaxTier}）");
             if (!Enum.TryParse(c.lineage, out Lineage _))
-                errors.Add($"{c.instanceId}: 未知谱系 {c.lineage}");
+                r.Add(SaveIssueSeverity.Warning, "companion.lineage", $"{c.instanceId}: 未知谱系 {c.lineage}");
             if (db != null)
             {
-                if (!DbHas(() => db.Companion(c.defId))) errors.Add($"{c.instanceId}: 引用了不存在的伙伴定义 {c.defId}");
+                if (!DbHas(() => db.Companion(c.defId)))
+                    r.Add(SaveIssueSeverity.Warning, "companion.defId", $"{c.instanceId}: 引用了不存在的伙伴定义 {c.defId}");
                 if (c.skills != null)
                     foreach (var s in c.skills)
-                        if (s != null && !db.HasSkill(s.skillId)) errors.Add($"{c.instanceId}: 引用了不存在的招式 {s.skillId}");
+                        if (s != null && !db.HasSkill(s.skillId))
+                            r.Add(SaveIssueSeverity.Warning, "skill.unknown", $"{c.instanceId}: 引用了不存在的招式 {s.skillId}");
                 if (c.loadout != null)
                     foreach (var s in c.loadout)
-                        if (!db.HasSkill(s)) errors.Add($"{c.instanceId}: 招式链引用了不存在的招式 {s}");
+                        if (!db.HasSkill(s))
+                            r.Add(SaveIssueSeverity.Warning, "skill.unknown", $"{c.instanceId}: 招式链引用了不存在的招式 {s}");
                 if (c.devouredOrgans != null)
                     foreach (var o in c.devouredOrgans)
-                        if (!DbHas(() => db.Organ(o))) errors.Add($"{c.instanceId}: 吞噬记录引用了不存在的器官 {o}");
+                        if (!DbHas(() => db.Organ(o)))
+                            r.Add(SaveIssueSeverity.Warning, "organ.unknown", $"{c.instanceId}: 吞噬记录引用了不存在的器官 {o}");
             }
         }
 
@@ -533,8 +599,18 @@ namespace SOA.Core.Save
             => m.TryGetValue(key, out var v) && v != null ? Convert.ToDouble(v, CultureInfo.InvariantCulture) : 0d;
 
         static float F(Dictionary<string, object> m, string key) => (float)D(m, key);
-        static int I(Dictionary<string, object> m, string key) => (int)Math.Round(D(m, key));
-        static long L(Dictionary<string, object> m, string key) => (long)Math.Round(D(m, key));
+
+        // 整数读取：解析器把整数存为 long，直接取用以保全 64 位精度（不经 double），
+        // 仅当值恰好是浮点时才回退四舍五入。
+        static long L(Dictionary<string, object> m, string key)
+        {
+            if (!m.TryGetValue(key, out var v) || v == null) return 0;
+            if (v is long l) return l;
+            if (v is int i) return i;
+            return (long)Math.Round(Convert.ToDouble(v, CultureInfo.InvariantCulture));
+        }
+
+        static int I(Dictionary<string, object> m, string key) => (int)L(m, key);
 
         static List<string> StrListFrom(List<object> src)
         {
