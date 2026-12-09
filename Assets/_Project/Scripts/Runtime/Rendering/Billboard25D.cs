@@ -183,9 +183,7 @@ namespace SOA.Runtime
                     spriteId, bodyColor, accentColor, eyeColor, quad, winged, out normalMap);
             }
 
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit")
-                            ?? Shader.Find("Universal Render Pipeline/Simple Lit")
-                            ?? Shader.Find("Standard");
+            Shader shader = ShaderLibrary.Lit;
             if (_mat != null) Destroy(_mat);
             _mat = new Material(shader) { name = "Mat25D_" + spriteId };
 
@@ -282,8 +280,7 @@ namespace SOA.Runtime
             var r = go.GetComponent<Renderer>();
             if (r != null)
             {
-                var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
-                var m = new Material(shader);
+                var m = new Material(ShaderLibrary.Unlit);
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", partColor);
                 if (m.HasProperty("_Color")) m.SetColor("_Color", partColor);
                 r.sharedMaterial = m;

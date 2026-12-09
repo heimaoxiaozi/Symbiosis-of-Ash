@@ -18,6 +18,9 @@ namespace SOA.Runtime
         [Header("视觉资产注册表（可选，无图时自动回退程序化占位）")]
         [SerializeField] ConceptArtRegistry conceptArtRegistry;
 
+        [Header("渲染（运行时创建材质用的 Shader，被引用才会进包）")]
+        [SerializeField] RenderingShaders renderingShaders;
+
         [Header("主角")]
         [SerializeField] float playerMaxHp = 1200f;
 
@@ -29,9 +32,21 @@ namespace SOA.Runtime
         [SerializeField] int initialSoulEssences = 1420;
         [SerializeField] int targetFrameRate = 60;
 
+#if UNITY_EDITOR
+        public const string RenderingShadersPath = "Assets/_Project/Data/RenderingShaders.asset";
+
+        // 编辑器里自动把 RenderingShaders.asset 挂上，避免场景漏配导致打包后 Shader 被剔除。
+        void OnValidate()
+        {
+            if (renderingShaders == null)
+                renderingShaders = UnityEditor.AssetDatabase.LoadAssetAtPath<RenderingShaders>(RenderingShadersPath);
+        }
+#endif
+
         void Awake()
         {
             if (conceptArtRegistry != null) ConceptArtRegistry.Current = conceptArtRegistry;
+            if (renderingShaders != null) RenderingShaders.Current = renderingShaders;
             Application.targetFrameRate = targetFrameRate;
             Screen.orientation = ScreenOrientation.Portrait;
             StartCoroutine(ConfigLoader.LoadAll(OnLoaded, err => Debug.LogError("[SOA] " + err)));

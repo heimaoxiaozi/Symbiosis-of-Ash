@@ -267,7 +267,7 @@ namespace SOA.Runtime
             var vr = vis.GetComponent<Renderer>();
             if (vr != null)
             {
-                var sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+                var sh = ShaderLibrary.Unlit;
                 var m = new Material(sh);
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1f, 0.14f, 0.14f, 1f));
                 if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(1f, 0.14f, 0.14f, 1f));

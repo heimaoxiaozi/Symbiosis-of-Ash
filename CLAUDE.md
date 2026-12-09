@@ -11,6 +11,7 @@
 
 1. **`Assets/_Project/Scripts/Core` 是纯 C#**：`SOA.Core.asmdef` 设置了 `noEngineReferences: true`，禁止 `using UnityEngine` / `UnityEditor`。所有玩法规则、数值、状态机、AI 打分只写在 Core。
 2. **Runtime 只做三件事**：读输入、做空间查询（距离、射线、敌人计数）并填进 Core、把 Core 的结果表现出来。不在 MonoBehaviour 里写规则判断或硬编码数值。
+   - 运行时动态创建材质一律用 `ShaderLibrary.Lit / Unlit / Sprite`（来自 `Data/RenderingShaders.asset`），**不要用 `Shader.Find`**：没被引用的 Shader 打包时会被剔除，真机上显示成粉色。
 3. **统一入口**：Runtime 脚本之间不互相持有规则状态，一律通过 `GameBootstrap.Session`（`GameSession`）访问。伙伴出招走 `GameSession.ExecuteCompanionSkill`，主角受伤走 `GameSession.DamagePlayer`，吞噬器官走 `GameSession.DevourOrgan`。
 4. **数据驱动**：伙伴、招式、食物、食谱、器官、编制规则都在 `Assets/StreamingAssets/Config/*.json`。新增内容只改 JSON；新增一种 AI 输入信号，就在 `ContextKey` 加枚举，并在 `CompanionAgent.Fill()` 填值。JSON 字段用 camelCase，枚举写字符串。
    - **图片资产 ↔ 配置 id** 只在 `art.json` 维护（key、概念图路径、裁切）；**显示名**只在各配置的 `nameZh` / `nameEn`；**`id` 一旦进了存档就不能改**，改名只改显示名。改 art.json 后在 Unity 里点 SOA → Rebuild Concept Art Registry。

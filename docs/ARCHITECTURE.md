@@ -268,3 +268,20 @@ dotnet run --project tools/CoreTests -c Release
 - **Development Build 保留，正式包剔除**：`StripConceptArtOnRelease` 在打包处理场景时清空 `GameBootstrap.conceptArtRegistry`，打包后检查包内若仍有 `Art/Concept/` 资源则打包失败。正式包确需保留时加脚本宏 `SOA_KEEP_CONCEPT_ART`。
 - 不要把概念图放进 `Resources/`，也不要在其它地方直接引用这些贴图。
 
+## 10. 单指输入分区
+
+`OneThumbInput` 按屏幕分区，不再用按住时长区分移动和划屏：
+
+- **摇杆区**（安全区下方 `joystickZoneRatio`，默认 40%）：按下即出现浮动摇杆，超过死区立刻移动，零判定延迟。短按不移动的话，抬起时仍算一次点击。
+- **手势区**（上方）：点击 = 射击 / 点弱点；划屏按位移和平均速度判断（`swipeMinDistance`、`swipeMinSpeed`），上划集火、下划护主，融合态下任意方向 = 劈砍。本区不产生移动。
+- 一根手指按下时落在哪个区，整个按住期间都归那个区。支持两根手指：一根移动，一根点射或划屏。
+- 落在 uGUI 上（`EventSystem`）或 `DebugHud` 按钮上（`DebugHud.BlocksPointer`）的触点一律忽略。`DebugHud` 只在编辑器和 Development Build 中绘制。
+- 仍使用旧版 Input API；以后迁移到 Input System（EnhancedTouch）时只需替换触点读取部分。
+
+## 11. 渲染管线与 Shader
+
+- 目标管线是 URP（Universal Renderer、Forward+）。工程里还没装 URP 时自动回退内置管线。
+- 菜单 **SOA → Setup Render Pipeline (URP)**：检查 URP 是否安装 → 把工程里的 URP Asset 指定给 Graphics 和全部 Quality 等级 → 按当前管线填写 `Data/RenderingShaders.asset` → 挂到场景里的 `GameBootstrap`。
+- 运行时创建材质用 `ShaderLibrary`，Shader 由 `RenderingShaders.asset` 引用，打包一定会带上。打包时 `RenderPipelineSetup.OnProcessScene` 会再检查一遍，漏挂时自动补上。
+- Spine 立绘接入时使用 Spine 官方的 URP Shader 包（Universal Renderer 下的 Sprite 光照 Shader，开启 Normal Map 和 Fixed Normal）。不要使用 URP 2D Renderer，因为它不接受 3D 灯光。
+
