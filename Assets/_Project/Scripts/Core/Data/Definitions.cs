@@ -180,5 +180,6 @@ namespace SOA.Core.Data
         public List<MonsterDef> monsters = new List<MonsterDef>();
         public List<DropTableDef> dropTables = new List<DropTableDef>();
         public List<EncounterDef> encounters = new List<EncounterDef>();
+        public List<ArtEntryDef> art = new List<ArtEntryDef>();
     }
 }

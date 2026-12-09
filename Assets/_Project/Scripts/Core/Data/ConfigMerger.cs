@@ -10,7 +10,7 @@ namespace SOA.Core.Data
     public static class ConfigMerger
     {
         public const string RulesFile = "rules.json";
-        public static readonly string[] ContentFiles = { "companions.json", "skills.json", "diets.json", "organs.json", "encounters.json" };
+        public static readonly string[] ContentFiles = { "companions.json", "skills.json", "diets.json", "organs.json", "encounters.json", "art.json" };
 
         public static GameConfig Merge(GameConfig rules, IEnumerable<GameConfig> contentParts)
         {
@@ -34,6 +34,7 @@ namespace SOA.Core.Data
                 result.monsters.AddRange(p.monsters);
                 result.dropTables.AddRange(p.dropTables);
                 result.encounters.AddRange(p.encounters);
+                result.art.AddRange(p.art);
             }
             return result;
         }

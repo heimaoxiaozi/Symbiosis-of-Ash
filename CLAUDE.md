@@ -1,6 +1,6 @@
 # CLAUDE.md — 蚀日血契 Symbiosis of Ash
 
-9:16 竖屏开放世界 × 异变伙伴协同与血肉融合 ARPG。Unity 2022.3 LTS / Unity 6（URP），C# 语言版本锁定 **9.0**。
+9:16 竖屏开放世界 × 异变伙伴协同与血肉融合 ARPG。当前工程版本 **Unity 6000.6.12f1**（见 `ProjectSettings/ProjectVersion.txt`），C# 语言版本锁定 **9.0**。
 与 Google Antigravity 协同开发：Claude 负责核心系统架构、Utility AI、状态机、数值/规则代码、事件与剧情脚本结构；Antigravity 负责场景、资产管线、表现层与联调。
 
 - 设计总纲：`docs/GDD.md`
@@ -13,9 +13,10 @@
 2. **Runtime 只做三件事**：读输入、做空间查询（距离、射线、敌人计数）并填进 Core、把 Core 的结果表现出来。不在 MonoBehaviour 里写规则判断或硬编码数值。
 3. **统一入口**：Runtime 脚本之间不互相持有规则状态，一律通过 `GameBootstrap.Session`（`GameSession`）访问。伙伴出招走 `GameSession.ExecuteCompanionSkill`，主角受伤走 `GameSession.DamagePlayer`，吞噬器官走 `GameSession.DevourOrgan`。
 4. **数据驱动**：伙伴、招式、食物、食谱、器官、编制规则都在 `Assets/StreamingAssets/Config/*.json`。新增内容只改 JSON；新增一种 AI 输入信号，就在 `ContextKey` 加枚举，并在 `CompanionAgent.Fill()` 填值。JSON 字段用 camelCase，枚举写字符串。
+   - **图片资产 ↔ 配置 id** 只在 `art.json` 维护（key、概念图路径、裁切）；**显示名**只在各配置的 `nameZh` / `nameEn`；**`id` 一旦进了存档就不能改**，改名只改显示名。改 art.json 后在 Unity 里点 SOA → Rebuild Concept Art Registry。
 5. **事件解耦**：剧情、演出、音效订阅 `EventBus` 事件（`Core/Common/GameEvents.cs`），不改战斗代码。
 6. **GDD 硬约束**：随行 1 主角 + 最多 2 伙伴；总持有上限 5（随行 2 + 驻守 3）；每只伙伴 2~4 个自动招式；招式分初生、成熟、灾厄三段；不用捕捉概率；不用等级经验条（改用异变阶位 I~V + 基因稳定度）。`ConfigDatabase.Validate()` 会检查其中一部分。
-7. **C# 9 兼容**：不用 file-scoped namespace、record、global using 等 C# 10+ 特性（Unity 2022.3 编译不过）。
+7. **C# 9 兼容**：不用 file-scoped namespace、record、global using 等 C# 10+ 特性（保持与 Unity 2022.3 / Unity 6 都兼容）。
 8. **文件删除**：不要直接删除用户的文件，要删的移进 `_to_delete/`（已被 .gitignore 忽略），让用户自己确认后删除。
 
 ## 验证命令
@@ -40,12 +41,15 @@ Assets/_Project/Scripts/Core/      纯 C# 规则层（Data / Roster / Bonding / 
 Assets/_Project/Scripts/Runtime/   MonoBehaviour 表现层（Bootstrap / Input / Camera / Actors / Combat / UI）
 Assets/_Project/Scripts/Editor/    菜单 SOA → Build Combat Sandbox
 Assets/_Project/Tests/EditMode/    NUnit 测试
-Assets/StreamingAssets/Config/     rules / companions / skills / diets / organs .json
-tools/CoreTests/                   Unity 外跑测试的 csproj
+Assets/StreamingAssets/Config/     rules / companions / skills / diets / organs / encounters / art .json
+Assets/_Project/Art/Concept/       概念设定图（参考 + 开发包占位；正式包由 StripConceptArtOnRelease 剔除）
+tools/CoreTests/                   Unity 外跑测试的 NUnitLite 控制台程序
 docs/                              GDD.md、ARCHITECTURE.md
 ```
 
 ## Git
+
+- **新建 Assets 下的文件或文件夹必须同时提交 `.meta`**。云端会话跑不了 Unity，要自己写：脚本 / 普通文件用 `fileFormatVersion: 2` + `guid: <32 位十六进制，python -c "import uuid;print(uuid.uuid4().hex)">`；文件夹再加 `folderAsset: yes`；StreamingAssets 里的 JSON 加 `DefaultImporter` 段（参照同目录已有的 .meta）。`MetaFilesTests` 会检查缺失、孤儿和重复 GUID。
 
 - 主分支 `main`。Unity 首次打开后生成的 `.meta` 文件必须提交（`Assets/` 下每个文件和文件夹都要有）；`Library/`、`Temp/`、`Logs/`、`UserSettings/` 已被忽略。
 - 代码中标注 `TODO(Antigravity)` 的是交给 Antigravity 的表现层任务。

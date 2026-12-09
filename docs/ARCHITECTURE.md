@@ -1,7 +1,7 @@
 # 蚀日血契 Symbiosis of Ash — MVP 技术架构
 
 > 适用范围：GDD 第六节定义的最小可行原型（MVP）。
-> 引擎：Unity 2022.3 LTS 或 Unity 6（URP）；C# 语言版本锁定 9.0。
+> 引擎：当前工程为 Unity 6000.6.12f1（代码保持与 Unity 2022.3 兼容）；C# 语言版本锁定 9.0。
 > 分工：Claude 负责 `Scripts/Core`、配置表与测试；Antigravity 负责场景、美术管线、表现层与 `TODO(Antigravity)` 标注处。
 
 ---
@@ -191,6 +191,7 @@ Charging ───────────────▶ Armor ─────�
 | `diets.json` | 食物（标签、营养）与食谱组（喜好/接受/禁忌标签与奖惩） |
 | `organs.json` | 领主活性器官：来源 Boss、授予招式、兼容谱系、所需阶位、稳定度消耗、外观部件 |
 | `encounters.json` | 怪物/首领、掉落表（固定+权重）、遭遇（生态区、波次、通关条件、完成奖励） |
+| `art.json` | 图片资产 ↔ 配置 id 的唯一映射：key、类型（Protagonist / Companion / Fusion / Monster / Zone / Safehouse）、概念图路径、Billboard 与头像裁切。`ConfigDatabase.Validate()` 校验 key 与裁切，并要求每只伙伴、每个首领、每个生态区都有图；Editor 按它生成 `ConceptArtRegistry.asset` |
 
 约定：字段 camelCase，枚举写字符串（如 `"FallenAngel"`、`"Logistic"`）。启动时 `ConfigDatabase.Validate()` 会检查：招式数量 2~4、引用存在、三段齐全、min<max、编制 2+3；并交叉校验遭遇的 `zoneId` 合法、怪物/首领/掉落引用存在、掉落 `chance∈[0,1]` 与数量区间、BossDefeated 条件须有首领波。校验失败直接报错不进游戏。
 
@@ -259,3 +260,11 @@ dotnet run --project tools/CoreTests -c Release
 - 护盾类招式暂以回血近似；`extraEffect`（击倒、流血、连锁等）只在数据中定义，尚未实现效果。
 - 拖动与划屏靠“按住时长”区分，移动起步约有 0.3s 判定延迟，可在 `OneThumbInput` 调 `swipeMaxTime`；后续可改为“屏幕下半区=摇杆、上半区=手势”。
 - `DebugHud` 的按钮点击也会被当作一次点射。
+
+## 9. 概念图与包体
+
+- `Art/Concept/` 下的贴图由 `ConceptArtImportPolicy` 统一导入：最大边 1024、无 mipmap、不可读、移动端 ASTC 6x6。
+- 运行时通过 `ConceptArtRegistry`（`GameBootstrap` 引用）给 Billboard 和头像当占位图；缺图时自动回退到程序生成的剪影。
+- **Development Build 保留，正式包剔除**：`StripConceptArtOnRelease` 在打包处理场景时清空 `GameBootstrap.conceptArtRegistry`，打包后检查包内若仍有 `Art/Concept/` 资源则打包失败。正式包确需保留时加脚本宏 `SOA_KEEP_CONCEPT_ART`。
+- 不要把概念图放进 `Resources/`，也不要在其它地方直接引用这些贴图。
+
