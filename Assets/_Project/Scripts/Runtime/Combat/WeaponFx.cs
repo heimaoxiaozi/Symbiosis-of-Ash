@@ -1,11 +1,12 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SOA.Runtime
 {
     /// <summary>
-    /// 武器特效（纯表现）：枪口焰、抛壳、贴地熔岩冲击波、命中爆闪。
+    /// 武器特效（纯表现）：枪口焰、抛壳、贴地熔岩冲击波、命中爆闪、贴图爆裂。
     /// 全部用 SpriteRenderer + RuntimeSpriteFactory 程序化 Sprite（默认 Sprite 材质），不新建 Shader / 不用 Shader.Find。
     /// 通过一个场景内的隐藏 Runner 跑协程；特效对象用完即销毁（沙盒量级足够，正式包可换对象池）。
     /// </summary>
@@ -164,6 +165,50 @@ namespace SOA.Runtime
                 sr.transform.position += rise * Time.deltaTime;
                 sr.transform.localScale = Vector3.one * size * Mathf.Lerp(0.5f, 1.3f, k);
                 sr.color = new Color(c.r, c.g, c.b, c.a * (1f - k));
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(sr.gameObject);
+        }
+
+        static readonly Dictionary<Texture2D, Sprite> s_texSprites = new Dictionary<Texture2D, Sprite>();
+
+        /// <summary>贴图 → 1 单位边长的居中 Sprite（按贴图缓存，不重复创建）。</summary>
+        static Sprite UnitSprite(Texture2D tex)
+        {
+            if (s_texSprites.TryGetValue(tex, out var sp) && sp != null) return sp;
+            sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f),
+                Mathf.Max(tex.width, tex.height), 0, SpriteMeshType.FullRect);
+            sp.name = "Fx_" + tex.name;
+            RuntimeSpriteFactory.Protect(sp);
+            s_texSprites[tex] = sp;
+            return sp;
+        }
+
+        /// <summary>
+        /// 贴图爆裂特效（如泣环命中的 vfx_purple_lightning_burst）：面向镜头，快速炸开 → 随机旋转 → 淡出。
+        /// tex 为空时回退到程序化柔光爆闪 HitBurst。
+        /// </summary>
+        public static void SpriteBurst(Vector3 pos, Texture2D tex, Color fallback, float size, float life = 0.32f)
+        {
+            if (tex == null) { HitBurst(pos, fallback, size, life * 0.7f); return; }
+            Runner.StartCoroutine(SpriteBurstRoutine(pos, UnitSprite(tex), size, life));
+        }
+
+        static IEnumerator SpriteBurstRoutine(Vector3 pos, Sprite sprite, float size, float life)
+        {
+            var sr = NewSprite("SpriteBurst", sprite, Color.white, 32);
+            sr.transform.position = pos;
+            float roll = UnityEngine.Random.Range(0f, 360f), spin = UnityEngine.Random.Range(-90f, 90f);
+            float t = 0f;
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / life);
+                float pop = 1f - (1f - Mathf.Min(1f, k * 3f)) * (1f - Mathf.Min(1f, k * 3f)); // 前 1/3 迅速炸开
+                FaceCamera(sr.transform);
+                sr.transform.rotation *= Quaternion.Euler(0f, 0f, roll + spin * t);
+                sr.transform.localScale = Vector3.one * size * Mathf.Lerp(0.35f, 1.1f, pop);
+                sr.color = new Color(1f, 1f, 1f, k < 0.45f ? 1f : 1f - (k - 0.45f) / 0.55f);
                 yield return null;
             }
             UnityEngine.Object.Destroy(sr.gameObject);

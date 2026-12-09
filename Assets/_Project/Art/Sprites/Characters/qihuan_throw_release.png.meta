@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 59ba3e588b7a4fa2b14e68692d99b6e1
+guid: c50191ee662f4df28a1731824a1f6037
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 3275173014961235674
-    second: comp_weeping_halo_ots_body_0
+      213: 2733708415010169739
+    second: qihuan_throw_release_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -115,7 +115,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: comp_weeping_halo_ots_body_0
+      name: qihuan_throw_release_0
       rect:
         serializedVersion: 2
         x: 0
@@ -130,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: dea9ba558d1345c3812f1b44b122b239
-      internalID: 3275173014961235674
+      spriteID: 82964fb46a764f34bfa931d9ee002ea2
+      internalID: 2733708415010169739
       vertices: []
       indices: 
       edges: []
@@ -140,7 +140,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: b0a30ca8213d4429a02df580233cc111
+    spriteID: e31e51f7ab7845c1855382bf651dc9d9
     internalID: 0
     vertices: []
     indices: 

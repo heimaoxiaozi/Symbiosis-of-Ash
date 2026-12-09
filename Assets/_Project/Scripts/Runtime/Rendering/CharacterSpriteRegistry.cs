@@ -41,6 +41,12 @@ namespace SOA.Runtime
             public Texture2D weaponTexture;
             [Tooltip("可选：飞行物拆件（如泣环的荆棘环刃）")]
             public Texture2D projectileTexture;
+            [Tooltip("可选：Cover 掩体防御姿态整图（与本体同尺寸同对齐，如 qihuan_cover_hide）")]
+            public Texture2D coverTexture;
+            [Tooltip("可选：出手 / 空手姿态整图（与本体同尺寸同对齐，如 qihuan_throw_release）")]
+            public Texture2D attackTexture;
+            [Tooltip("可选：命中爆裂特效贴图（如 vfx_purple_lightning_burst）")]
+            public Texture2D hitVfxTexture;
             [Tooltip("MuzzlePoint（UV）：枪口 / 挥击 / 抛掷起点")]
             public Vector2 muzzle = new Vector2(-1f, -1f); // x < 0 = 未配置，取 hand 部位框远端
         }

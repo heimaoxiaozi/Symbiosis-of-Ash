@@ -58,6 +58,13 @@ namespace SOA.Runtime
         float AttackImpactDelay { get; }
         /// <summary>武器后坐位移（米，弹簧阻尼的当前值），沿枪管反向挫动 WeaponPivot 并略微上挑。</summary>
         void SetWeaponRecoil(float kick);
+        /// <summary>命中爆裂特效贴图（如 vfx_purple_lightning_burst），未配置时为 null。</summary>
+        Texture2D HitVfxTexture { get; }
+        /// <summary>
+        /// 投掷类：武器已离手（飞行物在空中）。true → 本体切到空手出手姿态（attackSprite）；false → 恢复持械待机（sprite）。
+        /// Cover 姿态优先级更高；没有对应姿态图时只记录状态、不换图。
+        /// </summary>
+        void SetHandEmpty(bool empty);
     }
 
     /// <summary>角色动画语义状态（供 Spine 2D 等骨骼实现选择动画片段 / 状态机）。</summary>

@@ -191,6 +191,15 @@ namespace SOA.Core.Data
         public float fullBurstDuration = 10f;    // Full Burst 持续时间（秒）
         public float fullBurstDamageMul = 1.5f;  // Full Burst 期间全队增伤
         public float fullBurstAttackSpeedMul = 1.5f; // Full Burst 期间全队攻速（攻击间隔 ÷ 该值）
+
+        // 分段技能（BurstSkillRules）：倍率均乘担当者武器基础伤害
+        public float stageIDamageMul = 4f;         // I 铁证 破盾重击倍率
+        public float stageIExposeSeconds = 4f;     // I 破盾后暴露弱点时长（秒）
+        public float stageIIDamageMul = 2.5f;      // II 泣环 紫电环刃群控爆裂：范围内每个敌人的倍率
+        public float stageIIRadius = 3.5f;         // II 爆裂半径（米）
+        public float stageIIIShotDamageMul = 1.2f; // III 烬 全速爆发：每发倍率
+        public int stageIIIShots = 8;              // III 连射发数
+        public float stageIIIShotInterval = 0.06f; // III 连射间隔（秒）
     }
 
     /// <summary>单档后坐力/弹簧阻尼参数，供 Runtime 每部位每轴复用。</summary>

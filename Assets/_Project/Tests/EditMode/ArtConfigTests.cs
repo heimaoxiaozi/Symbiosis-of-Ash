@@ -145,8 +145,13 @@ namespace SOA.Tests
             Assert.That(db.Art("ash").sprite, Is.EqualTo("Characters/hero_ash_ots.png"));
             Assert.That(db.Art("ironjaw").sprite, Is.EqualTo("Characters/comp_ironjaw_ots.png"));
             // 泣环：本体为空手图（不得残留悬浮环刃），环刃作为独立飞行物拆件
-            Assert.That(db.Art("weeping_halo").sprite, Is.EqualTo("Characters/comp_weeping_halo_ots_body.png"));
-            Assert.That(db.Art("weeping_halo").projectileSprite, Is.EqualTo("Characters/comp_weeping_halo_chakram.png"));
+            // 泣环 5 件套：持刃待机 / 掩体防御 / 空手出手 三张姿态整图 + 独立环刃 + 命中爆裂
+            var halo = db.Art("weeping_halo");
+            Assert.That(halo.sprite, Is.EqualTo("Characters/qihuan_idle_ready.png"));
+            Assert.That(halo.coverSprite, Is.EqualTo("Characters/qihuan_cover_hide.png"));
+            Assert.That(halo.attackSprite, Is.EqualTo("Characters/qihuan_throw_release.png"));
+            Assert.That(halo.projectileSprite, Is.EqualTo("Characters/qihuan_chakram_blade.png"));
+            Assert.That(halo.hitVfxSprite, Is.EqualTo("VFX/vfx_purple_lightning_burst.png"));
             foreach (var key in new[] { "ash", "ironjaw", "weeping_halo" })
                 Assert.That(db.Art(key).rig.muzzle, Is.Not.Null.And.Length.EqualTo(2), key + " 需要 MuzzlePoint");
             Assert.That(db.Art("ash").rig.head.pivot.Length, Is.EqualTo(2));
@@ -190,8 +195,34 @@ namespace SOA.Tests
             {
                 if (!string.IsNullOrEmpty(a.weaponSprite))
                     Assert.That(File.Exists(Path.Combine(root, a.weaponSprite)), Is.True, $"{a.key} weaponSprite 不存在：{a.weaponSprite}");
-                if (!string.IsNullOrEmpty(a.projectileSprite))
-                    Assert.That(File.Exists(Path.Combine(root, a.projectileSprite)), Is.True, $"{a.key} projectileSprite 不存在：{a.projectileSprite}");
+                foreach (var (field, rel) in new[] { ("projectileSprite", a.projectileSprite), ("coverSprite", a.coverSprite),
+                                                      ("attackSprite", a.attackSprite), ("hitVfxSprite", a.hitVfxSprite) })
+                    if (!string.IsNullOrEmpty(rel))
+                        Assert.That(File.Exists(Path.Combine(root, rel)), Is.True, $"{a.key} {field} 不存在：{rel}");
+            }
+        }
+
+        [Test]
+        public void PoseSprites_MatchBodySize()
+        {
+            // 姿态整图共用本体的蒙皮网格与 rig，必须与本体同尺寸（同一裁切框对齐），否则换图时会错位 / 拉伸
+            var db = TestConfig.Load();
+            var root = FindSpritesRoot();
+            foreach (var a in db.Raw.art)
+                foreach (var rel in new[] { a.coverSprite, a.attackSprite })
+                {
+                    if (string.IsNullOrEmpty(rel)) continue;
+                    Assert.That(PngSize(Path.Combine(root, rel)), Is.EqualTo(PngSize(Path.Combine(root, a.sprite))), $"{a.key}: {rel} 与本体 {a.sprite} 尺寸不一致");
+                }
+        }
+
+        static (int, int) PngSize(string path)
+        {
+            using (var fs = File.OpenRead(path))
+            {
+                var b = new byte[24];
+                fs.Read(b, 0, 24); // PNG IHDR：宽高在第 16..23 字节（大端）
+                return ((b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19], (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23]);
             }
         }
 
@@ -201,15 +232,17 @@ namespace SOA.Tests
             var cfg = new GameConfig();
             cfg.art.Add(new ArtEntryDef { key = "x", concept = "c.png", weaponSprite = "Characters/w.png" });
             var errors = new ConfigDatabase(cfg).Validate();
-            Assert.That(errors, Has.Some.Contains("配了 weaponSprite / projectileSprite 却没有本体 sprite"));
+            Assert.That(errors, Has.Some.Contains("却没有本体 sprite"));
+            var cfg2 = new GameConfig();
+            cfg2.art.Add(new ArtEntryDef { key = "y", concept = "c.png", coverSprite = "Characters/c.png" });
+            Assert.That(new ConfigDatabase(cfg2).Validate(), Has.Some.Contains("却没有本体 sprite"));
         }
 
         [Test]
         public void SpriteMetas_AreTexture2D()
         {
             // 回归：极简 .meta 被 Unity 6 升级后曾变成 Cube（textureShape: 2），立绘全部读不到
-            var dir = Path.Combine(FindSpritesRoot(), "Characters");
-            foreach (var meta in Directory.GetFiles(dir, "*.png.meta"))
+            foreach (var meta in Directory.GetFiles(FindSpritesRoot(), "*.png.meta", SearchOption.AllDirectories))
                 StringAssert.DoesNotContain("textureShape: 2", File.ReadAllText(meta), meta);
         }
             [Test]

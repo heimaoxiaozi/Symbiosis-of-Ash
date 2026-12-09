@@ -159,5 +159,41 @@ namespace SOA.Tests
             Assert.That(errors, Has.Some.Contains("companion y 担当 Burst 1 却没有配置 weapon"));
             Assert.That(errors, Has.Some.Contains("没有任何角色担当 Burst 2"));
         }
+    
+
+        [Test]
+        public void BurstStageSkills_FollowConfig()
+        {
+            var db = TestConfig.Load();
+            var b = db.Combat.burst;
+            const float baseDmg = 10f;
+            var p1 = BurstSkillRules.Plan(BurstStage.I, b, baseDmg);
+            Assert.That(p1.hits, Is.EqualTo(1));
+            Assert.That(p1.damagePerHit, Is.EqualTo(baseDmg * b.stageIDamageMul).Within(1e-4));
+            Assert.That(p1.exposeSeconds, Is.GreaterThan(0f), "铁证破盾必须暴露弱点");
+
+            var p2 = BurstSkillRules.Plan(BurstStage.II, b, baseDmg);
+            Assert.That(p2.radius, Is.EqualTo(b.stageIIRadius), "泣环 Burst II 是范围群控");
+            Assert.That(BurstSkillRules.InRadius(1f, 1f, p2.radius), Is.True);
+            Assert.That(BurstSkillRules.InRadius(p2.radius, 1f, p2.radius), Is.False);
+
+            var p3 = BurstSkillRules.Plan(BurstStage.III, b, baseDmg);
+            Assert.That(p3.hits, Is.EqualTo(b.stageIIIShots));
+            Assert.That(p3.interval, Is.EqualTo(b.stageIIIShotInterval));
+
+            Assert.That(BurstSkillRules.Plan(BurstStage.Full, b, baseDmg).IsValid, Is.False, "Full Burst 不放分段技能");
+            Assert.That(BurstSkillRules.Plan(BurstStage.None, b, baseDmg).IsValid, Is.False);
+        }
+
+        [Test]
+        public void BurstStageSkills_InvalidConfig_IsRejected()
+        {
+            var cfg = new GameConfig();
+            cfg.combat.burst.stageIIRadius = 0f;
+            cfg.combat.burst.stageIIIShots = 0;
+            var all = string.Join("\n", new ConfigDatabase(cfg).Validate());
+            Assert.That(all, Does.Contain("stageIIRadius"));
+            Assert.That(all, Does.Contain("stageIIIShots"));
+        }
     }
 }

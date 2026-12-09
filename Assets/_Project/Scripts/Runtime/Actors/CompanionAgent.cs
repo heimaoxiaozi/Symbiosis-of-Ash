@@ -1,3 +1,4 @@
+using SOA.Core;
 using SOA.Core.Combat;
 using SOA.Core.Combat.UtilityAI;
 using SOA.Core.Data;
@@ -65,6 +66,7 @@ namespace SOA.Runtime
         {
             var s = GameBootstrap.Session;
             if (s == null || _owner == null) return;
+            _burstSkill.Bind(s, OnBurstStage);
             bool bound = Bind(s);
             SetVisible(bound); // 随行槽为空时隐藏（不禁用物体，否则之后无法重新绑定）
             if (!bound) return;
@@ -104,6 +106,22 @@ namespace SOA.Runtime
             bool fired = presenter.Attack(target, s.Burst.IsFullBurst, false,
                 hit => { if (hit != null && _owner != null) _owner.DealDamage(hit, dmg); });
             if (fired) _weaponTimer = _weapon.attackInterval * s.Burst.AttackIntervalScale; // Full Burst 攻速提升
+        }
+
+        readonly BurstStageListener _burstSkill = new BurstStageListener();
+
+        void OnDisable() => _burstSkill.Unbind();
+
+        /// <summary>伙伴担当的 Burst 段（铁证 I 破盾重击 / 泣环 II 紫电环刃群控爆裂）：数值走 Core BurstSkillRules。</summary>
+        void OnBurstStage(BurstStageAdvanced evt)
+        {
+            var s = GameBootstrap.Session;
+            if (s == null || _owner == null || _data == null || _weapon == null || !_data.CanFight || s.Stance.InCover) return;
+            if (s.BurstStageOf(_data.defId) != evt.to) return;
+            var target = _owner.NearestEnemy(s.CombatTuning.fire.autoAimRadius);
+            if (target == null) return;
+            var plan = BurstSkillRules.Plan(evt.to, s.CombatTuning.burst, WeaponRules.BaseShotDamage(s.CombatTuning.fire, _weapon));
+            Presenter.BurstStrike(plan, target, e => { if (_owner != null) _owner.ApplyBurstHit(e, plan); });
         }
 
         WeaponPresenter _presenter;

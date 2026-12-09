@@ -43,6 +43,16 @@ namespace SOA.Core.Data
         /// <summary>可选：飞行物拆件图（如泣环的荆棘环刃），由 ChakramProjectile 等飞行物使用；为空则用程序化回退。</summary>
         public string projectileSprite;
 
+        /// <summary>
+        /// 可选姿态整图（与 sprite 同尺寸、同裁切对齐，rig 共用）：coverSprite = Cover 掩体防御姿态；
+        /// attackSprite = 出手 / 空手姿态（投掷类出手后、飞行物在空中时显示，本体不再画武器）。为空则一直用 sprite。
+        /// </summary>
+        public string coverSprite;
+        public string attackSprite;
+
+        /// <summary>可选：命中爆裂特效贴图（如泣环的 VFX/vfx_purple_lightning_burst.png）；为空用程序化爆闪。</summary>
+        public string hitVfxSprite;
+
         /// <summary>立绘的分部位绑定（头 / 手 / 左右脚）。为空时使用通用人形默认值。</summary>
         public SpriteRigDef rig;
     }

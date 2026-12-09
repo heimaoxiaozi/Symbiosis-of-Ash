@@ -147,6 +147,8 @@ namespace SOA.Runtime
         SkinnedMeshRenderer _smr;
         Mesh _mesh;
         Material _mat;
+        Texture2D _texIdle, _shownTex;   // 姿态整图：待机（sprite）/ 当前显示
+        bool _handEmpty;
         Camera _cam;
         CharacterSpriteRegistry.Entry _rig;
         float _height, _width, _hover;
@@ -404,6 +406,7 @@ namespace SOA.Runtime
             _smr.shadowCastingMode = ShadowCastingMode.On;
             _smr.receiveShadows = true;
             _mat = ActorMaterialFactory.CreateCutout(tex, "MatSprite_" + artKey);
+            _texIdle = _shownTex = tex;
             _appliedBrightness = 1f; // 新材质主色为白，压暗状态需重新应用
             _smr.sharedMaterial = _mat;
 
@@ -471,6 +474,30 @@ namespace SOA.Runtime
         public float WorldHeight => _height;
         public float AttackImpactDelay => anim.attackWindup + anim.attackStrike;
         public void SetWeaponRecoil(float kick) => _weaponKick = kick;
+        public Texture2D HitVfxTexture => _rig != null ? _rig.hitVfxTexture : null;
+        public void SetHandEmpty(bool empty) => _handEmpty = empty;
+
+        static readonly int s_baseMap = Shader.PropertyToID("_BaseMap");
+        static readonly int s_mainTex = Shader.PropertyToID("_MainTex");
+
+        /// <summary>
+        /// 姿态整图切换（同尺寸同对齐，共用蒙皮网格与 rig，只换材质贴图）：
+        ///   Cover（蹲伏过半）→ coverTexture；武器离手 → attackTexture；否则 → 待机 sprite。缺图则保持待机图。
+        /// </summary>
+        void UpdatePoseTexture()
+        {
+            if (_mat == null || _rig == null || _texIdle == null) return;
+            Texture2D want = _texIdle;
+            if (_coverBlend > 0.45f && _rig.coverTexture != null) want = _rig.coverTexture;
+            else if (_handEmpty && _rig.attackTexture != null) want = _rig.attackTexture;
+            if (want == _shownTex) return;
+            _shownTex = want;
+            if (_mat.HasProperty(s_baseMap)) _mat.SetTexture(s_baseMap, want);
+            if (_mat.HasProperty(s_mainTex)) _mat.SetTexture(s_mainTex, want);
+        }
+
+        /// <summary>有整图出手姿态时，手部骨骼挥击角收小（动作主要由换图表达，避免撕扯）。</summary>
+        float HandSwingScale => _rig != null && _rig.attackTexture != null ? 0.35f : 1f;
 
         static Transform NewPivot(string name, Transform parent, Vector3 localPos)
         {
@@ -657,6 +684,7 @@ namespace SOA.Runtime
                 -coverSinkRatio * _height * _coverBlend + _aimY * aimLiftRatio * _height * aimFree,
                 0f);
             ApplyBrightness(Mathf.Lerp(1f, coverBrightness, _coverBlend));
+            UpdatePoseTexture();
 
             float fwd = _rig.baseFacing;          // 立绘空间里的“向前”
             float blend = _moveBlend;
@@ -697,6 +725,7 @@ namespace SOA.Runtime
                     atkReach = Mathf.Lerp(anim.attackReach, 0f, e);
                 }
                 else _attackT = -1f;
+                atkHand *= HandSwingScale;
             }
 
             // ---- 受击：泛白 + 错位回弹 ----

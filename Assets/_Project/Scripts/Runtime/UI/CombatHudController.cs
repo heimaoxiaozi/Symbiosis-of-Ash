@@ -822,7 +822,7 @@ namespace SOA.Runtime
             _weakPointPulseTimer = 0.45f;
             if (_alertAudio != null && _weakPointClip != null) _alertAudio.PlayOneShot(_weakPointClip);
             // 紧凑战术提示，短促收起不长期遮挡战场
-            ShowToast("弱点暴露 · 点击准星处决", GothicUiTheme.ErrorCrimson, 1.6f);
+            ShowToast("弱点暴露 · 锁定射击 / AUTO AIM", GothicUiTheme.ErrorCrimson, 1.6f);
         }
         void OnSkillEvolved(SkillEvolved evt) => ShowToast($"招式质变：{evt.skillId} → {evt.newStage}", GothicUiTheme.GoldTrim);
         void OnCompanionSacrificed(CompanionSacrificed evt) => ShowToast("伙伴舍命替死！已陷入重伤，请送入安全屋疗养岗", GothicUiTheme.ErrorCrimson);

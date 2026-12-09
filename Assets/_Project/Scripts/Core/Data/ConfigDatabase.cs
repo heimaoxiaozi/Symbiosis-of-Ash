@@ -173,6 +173,12 @@ namespace SOA.Core.Data
             if (burst.fullBurstDuration <= 0f) errors.Add("combat.burst.fullBurstDuration 必须为正");
             if (burst.fullBurstDamageMul < 1f) errors.Add("combat.burst.fullBurstDamageMul 不能小于 1");
             if (burst.fullBurstAttackSpeedMul < 1f) errors.Add("combat.burst.fullBurstAttackSpeedMul 不能小于 1");
+            if (burst.stageIDamageMul <= 0f || burst.stageIIDamageMul <= 0f || burst.stageIIIShotDamageMul <= 0f)
+                errors.Add("combat.burst 分段技能倍率（stageIDamageMul / stageIIDamageMul / stageIIIShotDamageMul）必须为正");
+            if (burst.stageIExposeSeconds < 0f) errors.Add("combat.burst.stageIExposeSeconds 不能为负");
+            if (burst.stageIIRadius <= 0f || burst.stageIIRadius > 12f) errors.Add("combat.burst.stageIIRadius 必须在 (0, 12] 米");
+            if (burst.stageIIIShots < 1 || burst.stageIIIShots > 30) errors.Add("combat.burst.stageIIIShots 必须在 1..30");
+            if (burst.stageIIIShotInterval < 0.02f || burst.stageIIIShotInterval > 0.5f) errors.Add("combat.burst.stageIIIShotInterval 必须在 0.02..0.5 秒");
 
             var fire = combat.fire ?? new FireTuningDef();
             if (fire.shotDamage <= 0f) errors.Add("combat.fire.shotDamage 必须为正");
@@ -361,8 +367,10 @@ namespace SOA.Core.Data
                 if (a.rig != null) ValidateRig(errors, a.key, a.rig);
                 if (a.rig != null && string.IsNullOrEmpty(a.sprite))
                     errors.Add($"art {a.key}: 配了 rig 却没有 sprite（rig 只对游戏内立绘生效）");
-                if ((!string.IsNullOrEmpty(a.weaponSprite) || !string.IsNullOrEmpty(a.projectileSprite)) && string.IsNullOrEmpty(a.sprite))
-                    errors.Add($"art {a.key}: 配了 weaponSprite / projectileSprite 却没有本体 sprite");
+                if ((!string.IsNullOrEmpty(a.weaponSprite) || !string.IsNullOrEmpty(a.projectileSprite)
+                     || !string.IsNullOrEmpty(a.coverSprite) || !string.IsNullOrEmpty(a.attackSprite) || !string.IsNullOrEmpty(a.hitVfxSprite))
+                    && string.IsNullOrEmpty(a.sprite))
+                    errors.Add($"art {a.key}: 配了拆件 / 姿态图（weaponSprite / projectileSprite / coverSprite / attackSprite / hitVfxSprite）却没有本体 sprite");
             }
             if (Raw.art.Count == 0) return; // 未提供 art.json 时不强制（便于最小化测试配置）
             foreach (var c in Raw.companions)

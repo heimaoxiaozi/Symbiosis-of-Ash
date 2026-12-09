@@ -1,3 +1,4 @@
+using SOA.Core;
 using SOA.Core.Combat;
 using SOA.Core.Data;
 using UnityEngine;
@@ -62,6 +63,7 @@ namespace SOA.Runtime
 
         void OnDisable()
         {
+            _burstSkill.Unbind();
             if (input == null) return;
             input.Tapped -= OnTap;
             input.CoverToggleRequested -= ToggleCover;
@@ -72,6 +74,7 @@ namespace SOA.Runtime
         {
             var s = GameBootstrap.Session;
             if (s == null) return;
+            _burstSkill.Bind(s, OnBurstStage);
 
             // 准星拖拽 → 安全扇形内偏转朝向（不做横向翻转）。
             UpdateAim(s, Time.deltaTime);
@@ -199,6 +202,29 @@ namespace SOA.Runtime
                 CombatFeedbackBus.RaiseHitStop(0.045f);
                 Debug.Log($"[SOA] 弱点暴击 {dmg:0}");
             }
+        }
+
+        readonly BurstStageListener _burstSkill = new BurstStageListener();
+
+        /// <summary>烬担当的 Burst 段（默认 III 全速爆发）：按 Core 计划连射，伤害经 DealDamage 统一结算。</summary>
+        void OnBurstStage(BurstStageAdvanced evt)
+        {
+            var s = GameBootstrap.Session;
+            if (s == null || s.Stance.InCover || s.BurstStageOf(Core.GameSession.HeroBurstOwnerId) != evt.to) return;
+            var target = NearestEnemy(Fire.autoAimRadius);
+            if (target == null) return;
+            if (_weapon.Weapon == null) _weapon.Bind(HeroWeapon);
+            var plan = BurstSkillRules.Plan(evt.to, s.CombatTuning.burst, WeaponRules.BaseShotDamage(Fire, HeroWeapon));
+            _weapon.BurstStrike(plan, target, e => ApplyBurstHit(e, plan));
+        }
+
+        /// <summary>Burst 分段技能命中结算（三名担当者共用）：伤害 + 破盾暴露弱点。</summary>
+        public void ApplyBurstHit(EnemyActor e, BurstStrikePlan plan)
+        {
+            var s = GameBootstrap.Session;
+            if (e == null || !e.IsAlive || s == null) return;
+            if (plan.exposeSeconds > 0f) s.WeakPoints.Expose(e.Id, plan.exposeSeconds);
+            DealDamage(e, plan.damagePerHit, plan.stage == BurstStage.I);
         }
 
         public void DealDamage(EnemyActor e, float baseDamage, bool isCritical = false)

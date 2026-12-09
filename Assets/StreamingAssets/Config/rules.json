@@ -70,7 +70,14 @@
       "stageWindowSeconds": 3.0,
       "fullBurstDuration": 10.0,
       "fullBurstDamageMul": 1.5,
-      "fullBurstAttackSpeedMul": 1.5
+      "fullBurstAttackSpeedMul": 1.5,
+      "stageIDamageMul": 4.0,
+      "stageIExposeSeconds": 4.0,
+      "stageIIDamageMul": 2.5,
+      "stageIIRadius": 3.5,
+      "stageIIIShotDamageMul": 1.2,
+      "stageIIIShots": 8,
+      "stageIIIShotInterval": 0.06
     },
     "recoil": {
       "burstFire": {

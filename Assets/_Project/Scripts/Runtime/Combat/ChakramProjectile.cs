@@ -9,8 +9,10 @@ namespace SOA.Runtime
     ///   命中：回调 onHit（伤害 / 控场由调用方结算）+ 紫电爆闪；
     ///   回旋：按镜像弧线飞回“此刻”的手部位置，抵达后隐藏回收。
     /// 每名投掷者只持有一把：在空中时 InFlight = true，调用方不得再次出手 —— 杜绝“空中悬着一把、又飞出一把”。
-    /// 本体立绘必须是空手图（comp_weeping_halo_ots_body.png），环刃只在这里出现。
-    /// 贴图来自 art.json 的 projectileSprite；缺失时回退程序化紫色圆环，不报错。
+    /// 环刃在空中时，本体由 IWeaponMountView.SetHandEmpty 切到空手姿态（qihuan_throw_release），飞回后恢复持刃待机（qihuan_idle_ready），
+    /// 场上永远只有一把环刃。
+    /// 贴图来自 art.json 的 projectileSprite（qihuan_chakram_blade），命中爆裂来自 hitVfxSprite（vfx_purple_lightning_burst）；
+    /// 缺失时分别回退程序化紫色圆环 / 程序化柔光爆闪，不报错。
     /// </summary>
     public class ChakramProjectile : MonoBehaviour
     {
@@ -27,6 +29,8 @@ namespace SOA.Runtime
         Func<Vector3> _handPos;
         EnemyActor _target;
         Action<EnemyActor> _onHit;
+        Action _onReturned;
+        Texture2D _hitVfx;
         Vector3 _p0, _p1, _p2;
         float _t, _dur, _spin, _speedScale = 1f;
         enum Phase { Idle, Out, Back }
@@ -35,12 +39,13 @@ namespace SOA.Runtime
         public bool InFlight => _phase != Phase.Idle;
 
         /// <summary>为投掷者创建（或复用）一把环刃。贴图为空时用程序化圆环。</summary>
-        public static ChakramProjectile CreateFor(Transform owner, Texture2D tex, float worldSize)
+        public static ChakramProjectile CreateFor(Transform owner, Texture2D tex, float worldSize, Texture2D hitVfx = null)
         {
             var go = new GameObject(owner.name + "_ChakramProjectile");
             go.hideFlags = HideFlags.DontSave;
             var p = go.AddComponent<ChakramProjectile>();
             p.size = worldSize;
+            p._hitVfx = hitVfx;
             p.Setup(tex);
             go.SetActive(false);
             return p;
@@ -81,13 +86,14 @@ namespace SOA.Runtime
             _trail.emitting = false;
         }
 
-        /// <summary>出手。在空中时返回 false（同一把环刃不会同时出现两次）。</summary>
-        public bool Throw(Func<Vector3> handPos, EnemyActor target, Action<EnemyActor> onHit, float speedScale = 1f)
+        /// <summary>出手。onReturned：环刃飞回手部隐藏时回调（用于恢复持刃姿态）。在空中时返回 false。</summary>
+        public bool Throw(Func<Vector3> handPos, EnemyActor target, Action<EnemyActor> onHit, float speedScale = 1f, Action onReturned = null)
         {
             if (InFlight || target == null || handPos == null) return false;
             _handPos = handPos;
             _target = target;
             _onHit = onHit;
+            _onReturned = onReturned;
             _speedScale = Mathf.Max(0.1f, speedScale);
 
             _p0 = handPos();
@@ -131,7 +137,9 @@ namespace SOA.Runtime
                 if (k >= 1f)
                 {
                     var hit = _target != null && _target.IsAlive ? _target : null;
-                    WeaponFx.HitBurst(transform.position, new Color(0.78f, 0.45f, 1f, 1f), size * 1.4f, 0.2f);
+                    // 命中爆裂：贴图特效（vfx_purple_lightning_burst）+ 受击火花；伤害 / 跳字由 onHit 结算
+                    WeaponFx.SpriteBurst(transform.position, _hitVfx, new Color(0.78f, 0.45f, 1f, 1f), size * 2.4f * Mathf.Sqrt(_speedScale));
+                    WeaponFx.HitBurst(transform.position, new Color(0.9f, 0.7f, 1f, 1f), size * 0.9f, 0.14f);
                     _onHit?.Invoke(hit);
                     _onHit = null;
                     // 回旋：从命中点按反向侧弧飞回手部
@@ -161,7 +169,16 @@ namespace SOA.Runtime
             _phase = Phase.Idle;
             _trail.emitting = false;
             _trail.Clear();
-            gameObject.SetActive(false);   // 回到手部即隐藏：本体图是空手，场上永远只有这一把
+            gameObject.SetActive(false);   // 回到手部即隐藏，本体切回持刃待机；场上永远只有这一把
+            var cb = _onReturned;
+            _onReturned = null;
+            cb?.Invoke();
+        }
+
+        void OnDisable()
+        {
+            // 被外部强制关闭（角色销毁 / 场景卸载）时也要让本体恢复持刃姿态
+            if (_phase != Phase.Idle) { _phase = Phase.Idle; var cb = _onReturned; _onReturned = null; cb?.Invoke(); }
         }
 
         void OnDestroy()

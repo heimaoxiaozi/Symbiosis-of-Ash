@@ -93,10 +93,15 @@ no text, no labels, no watermark, no frame, no concept sheet layout, no multiple
 |---|---|---|---|
 | 本体 | `Characters/<base>_ots_body.png` | `sprite` | 越肩背身，透明底；**有独立武器 / 飞行物时，本体里不得再画它**（泣环必须空手） |
 | 武器 | `Characters/<base>_weapon.png` | `weaponSprite` | 朝右水平绘制，握把在左中、枪口 / 锤头在右端；运行时按“握点 → MuzzlePoint”长度缩放，挂 HandPivot |
-| 飞行物 | `Characters/<base>_<name>.png`（如 `comp_weeping_halo_chakram.png`） | `projectileSprite` | 物体居中、四周留边、正面朝镜头；运行时直径由 ChakramProjectile.size 决定，自旋绕屏幕法线 |
+| 飞行物 | `Characters/<base>_<name>.png`（如 `qihuan_chakram_blade.png`） | `projectileSprite` | 物体居中、四周留边、正面朝镜头；运行时直径由 ChakramProjectile.size 决定，自旋绕屏幕法线 |
+| 姿态·掩体 | `Characters/<base>_cover_hide.png` | `coverSprite` | 与本体**同尺寸、同裁切框**（脚底对齐），Cover 蹲伏过半时整图切换 |
+| 姿态·出手 | `Characters/<base>_throw_release.png` | `attackSprite` | 同上；投掷类武器离手（飞行物在空中）时显示，必须空手 |
+| 命中爆裂 | `VFX/vfx_<name>.png`（如 `vfx_purple_lightning_burst.png`） | `hitVfxSprite` | 居中、正方形、透明底；运行时面向镜头炸开淡出 |
 | 发射点 | — | `rig.muzzle` `[u, v]` | 本体图 UV（原点左下）：枪口 / 锤头触地点 / 投掷手掌；缺省 = rig.hand 框远端 |
 
 - 缺任何拆件都不报错：没有 weaponSprite → 武器视为画在本体里（rig.hand 区域跟随 WeaponPivot）；没有 projectileSprite → 环刃回退为程序化紫色圆环。
 - 新拆件放进目录后：`SOA → Art → Process Character Sprites` → `SOA → Build Combat Sandbox`（会重建立绘注册表，带上 weaponTexture / projectileTexture / muzzle）。
-- 现有：`comp_weeping_halo_ots_body.png`（空手本体，由原图擦除环刃与拖尾得到）、`comp_weeping_halo_chakram.png`（独立环刃，椭圆截取）。正式美术到位后同名覆盖即可。
+- 泣环 5 件套（现行）：`qihuan_idle_ready.png`（本体 / 持刃待机）、`qihuan_cover_hide.png`（掩体防御）、`qihuan_throw_release.png`（空手出手）、`qihuan_chakram_blade.png`（独立环刃）、`VFX/vfx_purple_lightning_burst.png`（命中爆裂）。三张姿态图统一裁成 1661×1981、脚底贴底边，`PoseSprites_MatchBodySize` 测试会检查尺寸一致。
+- 姿态切换优先级：Cover > 武器离手 > 待机；有出手姿态图时手部骨骼挥击角自动收小到 35%（动作靠换图表达）。
+- 正式美术到位后同名覆盖即可（保持同尺寸同对齐）。
 
