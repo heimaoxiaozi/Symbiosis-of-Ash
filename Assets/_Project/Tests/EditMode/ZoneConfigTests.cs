@@ -54,6 +54,55 @@ namespace SOA.Tests
                 string.Join("\n", errors));
         }
 
+        [Test]
+        public void Validate_RejectsEmptyAuthoritativeZones_NoSilentFallback()
+        {
+            var cfg = Minimal();
+            cfg.zones.Clear();                 // 取消隐式回退：空 zones 必须报错
+            cfg.companions[0].homeZone = null; // 避免伙伴 homeZone 噪声干扰断言
+            var errors = new ConfigDatabase(cfg).Validate();
+            Assert.That(errors.Exists(e => e.Contains("zones 未配置")), Is.True,
+                string.Join("\n", errors));
+        }
+
+        [Test]
+        public void Validate_RejectsRequiredClearedEncounterMissing()
+        {
+            var cfg = Minimal();
+            cfg.zones.Add(new ZoneDef { zoneId = "zoneB", requiredClearedEncounters = { "enc_ghost" } });
+            var errors = new ConfigDatabase(cfg).Validate();
+            Assert.That(errors.Exists(e => e.Contains("requiredClearedEncounters 前置遭遇不存在")), Is.True,
+                string.Join("\n", errors));
+        }
+
+        [Test]
+        public void ZonesUnlockedBy_RequiresAllPrerequisiteEncounters()
+        {
+            // zoneP 需同时通关 encA + encB（encA 作主前置，encB 作多前置）。
+            var db = new ConfigDatabase(MinimalWithGatedZone(
+                new ZoneDef { zoneId = "zoneP", unlockByEncounterId = "encA", requiredClearedEncounters = { "encB" } }));
+
+            var onlyA = db.ZonesUnlockedBy(new HashSet<string> { "encA" }, 0);
+            Assert.That(onlyA.Contains("zoneP"), Is.False, "仅满足一个前置不应解锁");
+
+            var both = db.ZonesUnlockedBy(new HashSet<string> { "encA", "encB" }, 0);
+            Assert.That(both.Contains("zoneP"), Is.True);
+        }
+
+        [Test]
+        public void ZonesUnlockedBy_GatesOnMinCorruptionLevel()
+        {
+            var db = new ConfigDatabase(MinimalWithGatedZone(
+                new ZoneDef { zoneId = "zoneP", unlockByEncounterId = "encA", minCorruptionLevel = 3 }));
+            var cleared = new HashSet<string> { "encA" };
+
+            Assert.That(db.ZonesUnlockedBy(cleared, 2).Contains("zoneP"), Is.False, "腐蚀阶不足不解锁");
+            Assert.That(db.ZonesUnlockedBy(cleared, 3).Contains("zoneP"), Is.True, "达到门槛解锁");
+
+            // 向后兼容单参重载：忽略腐蚀门槛（视玩家腐蚀阶无限高）。
+            Assert.That(db.ZonesUnlockedBy(cleared).Contains("zoneP"), Is.True);
+        }
+
         // 最小但合法：一个权威生态区 zoneA + 一只落在其中的伙伴。
         static GameConfig Minimal()
         {
@@ -68,6 +117,14 @@ namespace SOA.Tests
             cfg.skills.Add(StubSkill("s0"));
             cfg.skills.Add(StubSkill("s1"));
             cfg.dietGroups.Add(new DietGroupDef { id = "d0" });
+            return cfg;
+        }
+
+        // 最小配置 + 一个带解锁门槛的生态区（ZonesUnlockedBy 仅读 zones 与已通关集合，无需真实遭遇）。
+        static GameConfig MinimalWithGatedZone(ZoneDef gated)
+        {
+            var cfg = Minimal();
+            cfg.zones.Add(gated);
             return cfg;
         }
 

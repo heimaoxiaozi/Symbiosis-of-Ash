@@ -119,7 +119,19 @@ namespace SOA.Core.Combat
                     sanityMaxPenaltyDelta = s.wipeSanityMaxPenalty;
                     break;
             }
-            var granted = rolled.Scale(retain);
+            // 器官保留走概率判定（传入确定性 rng，固定种子可复现）。
+            var granted = rolled.Scale(retain, rng);
+
+            // 区域腐蚀难度修正：高腐蚀区（玩家越级）放大魂质 / 材料收益（器官不受影响，保留概率已单独判定）。
+            // 对位或碾压时 rewardMul=1，不改变既有数值。团灭不入账，无需放大。
+            float rewardMul = session.ZoneDifficulty(enc.zoneId).rewardMul;
+            if (outcome != EncounterOutcome.Wipe && rewardMul > 1f)
+            {
+                granted.soulEssence = (int)Math.Floor(granted.soulEssence * rewardMul);
+                foreach (var it in granted.items)
+                    if (it.kind != DropKind.Organ)
+                        it.amount = (int)Math.Floor(it.amount * rewardMul);
+            }
 
             var p = session.Player;
             if (sanityMaxPenaltyDelta != 0f) p.sanityMaxPenalty = Math.Max(0f, p.sanityMaxPenalty + sanityMaxPenaltyDelta);
@@ -128,7 +140,7 @@ namespace SOA.Core.Combat
 
             // 奖励正式入账：非团灭入账 grantedRewards；团灭不入账、整包记入待跑尸行囊（可被下次团灭覆盖）。
             if (outcome == EncounterOutcome.Wipe)
-                session.PendingCorpseBag.SetFrom(enc.encounterId, rolled);
+                session.StashCorpseBag(enc.encounterId, rolled); // 覆盖旧行囊时内部广播 CorpseBagOverwritten
             else
                 session.GrantRewards(granted);
 
@@ -140,7 +152,7 @@ namespace SOA.Core.Combat
                     if (w.isBoss)
                         foreach (var wm in w.monsters)
                             session.World.MarkBossDefeated(wm.monsterId);
-                foreach (var zid in _db.ZonesUnlockedBy(session.World.clearedEncounters))
+                foreach (var zid in _db.ZonesUnlockedBy(session.World.clearedEncounters, session.Player.corruptionLevel))
                     session.World.UnlockZone(zid);
             }
 

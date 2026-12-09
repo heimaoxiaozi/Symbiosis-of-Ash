@@ -140,6 +140,31 @@ namespace SOA.Core
             }
         }
 
+        /// <summary>
+        /// 团灭时把整包掉落记入待跑尸行囊。若此前已有未找回的行囊，则旧包被覆盖（永久丢失），
+        /// 并广播 <see cref="CorpseBagOverwritten"/> 供 UI 提示。统一入口，结算层只调此方法。
+        /// </summary>
+        public void StashCorpseBag(string encounterId, RewardBundle bundle)
+        {
+            if (PendingCorpseBag.pending)
+                Bus.Publish(new CorpseBagOverwritten
+                {
+                    oldEncounterId = PendingCorpseBag.encounterId,
+                    newEncounterId = encounterId,
+                });
+            PendingCorpseBag.SetFrom(encounterId, bundle);
+        }
+
+        /// <summary>
+        /// 查询某生态区对当前主角的腐蚀难度修正系数（受伤倍率 / 奖励倍率）。
+        /// 战斗层据 incomingDamageMul 放大来袭伤害，结算层据 rewardMul 放大魂质/材料收益。
+        /// </summary>
+        public CorruptionModifier ZoneDifficulty(string zoneId)
+        {
+            int rec = (zoneId != null && Db.HasZone(zoneId)) ? Db.Zone(zoneId).recommendedCorruption : 0;
+            return CorruptionScaling.Evaluate(rec, Player.corruptionLevel, Db.Raw.corruption);
+        }
+
         /// <summary>跑尸找回：把待回收行囊并入库存并清空；无行囊返回 false。</summary>
         public bool ReclaimCorpseBag()
         {

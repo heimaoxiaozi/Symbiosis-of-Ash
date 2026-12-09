@@ -67,6 +67,36 @@ namespace SOA.Tests
         }
 
         [Test]
+        public void NegativeInventory_IsError_RefusesLoad()
+        {
+            var db = TestConfig.Load();
+            var s = new GameSession(db, 200f);
+            var save = SaveSystem.Capture(s);
+            save.inventory.soulEssences = -5;                                  // 负魂质：结构损坏 → Error
+            save.inventory.organs["rust_tyrant_furnace_heart"] = -1;           // 负器官数量 → Error
+
+            var vr = SaveSystem.ValidateDetailed(save, db);
+            Assert.That(vr.HasErrors, Is.True);
+            Assert.That(vr.Messages().Exists(m => m.Contains("魂质数量为负")), Is.True);
+            Assert.That(vr.Messages().Exists(m => m.Contains("器官数量为负")), Is.True);
+
+            var restored = new GameSession(db, 1f);
+            var lr = SaveSystem.Load(save, restored, db);
+            Assert.That(lr.Loaded, Is.False, "存在 Error 必须拒绝覆盖会话");
+        }
+
+        [Test]
+        public void NegativeInstanceSeq_IsError()
+        {
+            var db = TestConfig.Load();
+            var save = SaveSystem.Capture(new GameSession(db, 200f));
+            save.instanceSeq = -1;
+            var vr = SaveSystem.ValidateDetailed(save, db);
+            Assert.That(vr.HasErrors, Is.True);
+            Assert.That(vr.Messages().Exists(m => m.Contains("InstanceSeq 不能为负")), Is.True);
+        }
+
+        [Test]
         public void DirtyRefs_AreWarnings_NotErrors_AndSkippedOnRestore()
         {
             var db = TestConfig.Load();

@@ -54,22 +54,49 @@ namespace SOA.Core.Combat
         }
 
         /// <summary>
-        /// 按比例折算返回新包；比例 ≤0 返回空包，≥1 原样复制，其余向下取整。
-        /// 稀有活性器官（<see cref="DropKind.Organ"/>）在比例 &gt;0 时**保底至少 1 个**，
-        /// 避免撤退（0.5 倍）等情况下稀有器官因向下取整直接清零的恶劣体验。
+        /// 按比例折算返回新包；比例 ≤0 返回空包，≥1 原样复制。
+        /// 魂质与普通材料/食物一律按比例向下取整。
+        /// 稀有活性器官（<see cref="DropKind.Organ"/>）**逐个按保留比例独立概率判定**：
+        /// 传入 <paramref name="rng"/> 时每个器官以 <c>rng.Value() &lt; ratio</c> 决定是否保留
+        /// （撤退 0.5 ≈ 期望留一半，不再确定性保底 1 个）；比例 ≥1 必留。
+        /// 未传 rng（<c>null</c>）时器官退化为与材料一致的向下取整——仅供无随机源的内部折算，
+        /// 正式结算（<see cref="CombatRewardResolver.Settle"/>）必定传入确定性 rng。
+        ///
+        /// 掉落源头约定：活性器官应配置在**首领掉落表或遭遇完成奖励表 completionDropTableId**，
+        /// 确保其进入 rolled 包后再由本方法做保留概率判定；普通杂兵掉落表不应直接产出稀有器官。
         /// </summary>
-        public RewardBundle Scale(float ratio)
+        public RewardBundle Scale(float ratio) => Scale(ratio, null);
+
+        public RewardBundle Scale(float ratio, IRandom rng)
         {
             var r = new RewardBundle();
             if (ratio <= 0f) return r;
             r.soulEssence = (int)System.Math.Floor(soulEssence * ratio);
             foreach (var s in items)
             {
-                int amt = (int)System.Math.Floor(s.amount * ratio);
-                if (s.kind == DropKind.Organ && amt < 1 && s.amount >= 1) amt = 1; // 器官保底
-                if (amt > 0) r.items.Add(new DropStack(s.kind, s.itemId, amt));
+                if (s.kind == DropKind.Organ)
+                {
+                    int kept = RetainOrgans(s.amount, ratio, rng);
+                    if (kept > 0) r.items.Add(new DropStack(s.kind, s.itemId, kept));
+                }
+                else
+                {
+                    int amt = (int)System.Math.Floor(s.amount * ratio);
+                    if (amt > 0) r.items.Add(new DropStack(s.kind, s.itemId, amt));
+                }
             }
             return r;
+        }
+
+        /// <summary>器官逐个保留判定：ratio≥1 全留；无 rng 退化为向下取整；否则每个独立 rng&lt;ratio。</summary>
+        static int RetainOrgans(int amount, float ratio, IRandom rng)
+        {
+            if (amount <= 0) return 0;
+            if (ratio >= 1f) return amount;
+            if (rng == null) return (int)System.Math.Floor(amount * ratio);
+            int kept = 0;
+            for (int i = 0; i < amount; i++) if (rng.Value() < ratio) kept++;
+            return kept;
         }
 
         public int CountOf(DropKind kind, string itemId)
