@@ -72,6 +72,7 @@ namespace SOA.EditorTools
             var pa = playerGo.AddComponent<PlayerActor>();
             AttachBillboard(playerGo.transform, "ash", ActorFaction.Hero, Billboard25D.Archetype.HumanoidAsh,
                 new Color(0.28f, 0.32f, 0.38f), new Color(0.75f, 0.22f, 0.24f), new Color(1f, 0.72f, 0.35f), new Vector2(1.7f, 2.2f));
+            playerGo.AddComponent<RecoilShaker>(); // 后坐力挫动（连射/重击档，参数来自 combat.recoil；TODO(Antigravity) 可改挂枪口骨骼）
 
             var camGo = Camera.main.gameObject;
             camGo.transform.position = new Vector3(0f, 9f, -7.5f);
@@ -551,6 +552,56 @@ namespace SOA.EditorTools
             GothicUiTheme.ApplyEtchedFrame(toastImg); // 锐角切边 + 金属描边的战术提示条质感
             var toastTxt = GothicUiTheme.CreateText("ToastText", toastImg.transform, "", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
+            // 7.3 首领 / 精英敌人血条（上半屏纵深威胁，默认隐藏）
+            var bossBar = GothicUiTheme.CreatePanel("Top_BossHpBar", canvasGo.transform,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -150f), new Vector2(760f, 58f), GothicUiTheme.ObsidianBg, GothicUiTheme.ErrorCrimson);
+            GothicUiTheme.ApplyEtchedFrame(bossBar);
+            var bossName = GothicUiTheme.CreateText("BossName", bossBar.transform, "◆ 首领", 20, TextAnchor.UpperLeft, GothicUiTheme.ErrorCrimson, true);
+            bossName.rectTransform.offsetMin = new Vector2(16f, 28f);
+            bossName.rectTransform.offsetMax = new Vector2(-16f, -6f);
+            var bossHpBg = GothicUiTheme.CreatePanel("BossHpBg", bossBar.transform,
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 8f), new Vector2(-24f, 20f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder);
+            var bossFill = GothicUiTheme.CreatePanel("BossHpFill", bossHpBg.transform,
+                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.ErrorCrimson);
+            bossFill.type = Image.Type.Filled;
+            bossFill.fillMethod = Image.FillMethod.Horizontal;
+            GothicUiTheme.ApplyBarFill(bossFill);
+            bossBar.gameObject.SetActive(false);
+
+            // 7.4 全队共享掩体血条（CoverState）：下半屏偏上，默认隐藏，蹲伏/受损时亮起
+            var coverBar = GothicUiTheme.CreatePanel("Mid_CoverDurabilityBar", canvasGo.transform,
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 560f), new Vector2(620f, 46f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder);
+            GothicUiTheme.ApplyEtchedFrame(coverBar);
+            var coverFill = GothicUiTheme.CreatePanel("CoverFill", coverBar.transform,
+                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
+            coverFill.type = Image.Type.Filled;
+            coverFill.fillMethod = Image.FillMethod.Horizontal;
+            GothicUiTheme.ApplyBarFill(coverFill);
+            var coverLbl = GothicUiTheme.CreateText("CoverLabel", coverBar.transform, "掩体 300/300", 20, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            coverBar.gameObject.SetActive(false);
+
+            // 7.6 Burst 分阶指示灯 I/II/III（Burst 按钮上方）+ Full Burst 增伤横幅（默认隐藏）
+            var burstPips = new Image[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var pip = GothicUiTheme.CreatePanel($"BurstPip_{i}", canvasGo.transform,
+                    new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
+                    new Vector2(-190f + i * 46f, 300f), new Vector2(36f, 36f), GothicUiTheme.IronBorder, GothicUiTheme.GoldTrim);
+                ProceduralSpriteBinding.Bind(pip, ProceduralSpriteKind.Circle, 128);
+                pip.raycastTarget = false;
+                GothicUiTheme.CreateText($"PipLbl_{i}", pip.transform, (i == 0 ? "I" : i == 1 ? "II" : "III"), 16, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+                burstPips[i] = pip;
+            }
+            var fullBurst = GothicUiTheme.CreatePanel("FullBurstBanner", canvasGo.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 300f), new Vector2(780f, 64f), GothicUiTheme.ObsidianBg, GothicUiTheme.OverloadViolet);
+            GothicUiTheme.ApplyEtchedFrame(fullBurst);
+            var fullBurstTxt = GothicUiTheme.CreateText("FullBurstText", fullBurst.transform, "FULL BURST", 26, TextAnchor.MiddleCenter, GothicUiTheme.OverloadViolet, true);
+            fullBurst.gameObject.SetActive(false);
+
             // 8. 安全屋面板（SQUAD + EVOLVE / MUTATE + MAP / BAG + 存读档校验反馈条）
             BuildSafehousePanel(canvasGo.transform, safehouse, input, hud, encounterRunner);
 
@@ -609,6 +660,19 @@ namespace SOA.EditorTools
             hso.FindProperty("burstGaugeFill").objectReferenceValue = burstFill;
             hso.FindProperty("burstRingBorder").objectReferenceValue = burstRing;
             hso.FindProperty("burstStageLabel").objectReferenceValue = burstLbl;
+
+            var pipsProp = hso.FindProperty("burstStagePips");
+            pipsProp.arraySize = burstPips.Length;
+            for (int i = 0; i < burstPips.Length; i++) pipsProp.GetArrayElementAtIndex(i).objectReferenceValue = burstPips[i];
+            hso.FindProperty("fullBurstBanner").objectReferenceValue = fullBurst.gameObject;
+            hso.FindProperty("fullBurstBannerText").objectReferenceValue = fullBurstTxt;
+
+            hso.FindProperty("coverBarRoot").objectReferenceValue = coverBar.gameObject;
+            hso.FindProperty("coverBarFill").objectReferenceValue = coverFill;
+            hso.FindProperty("coverBarLabel").objectReferenceValue = coverLbl;
+            hso.FindProperty("bossBarRoot").objectReferenceValue = bossBar.gameObject;
+            hso.FindProperty("bossBarFill").objectReferenceValue = bossFill;
+            hso.FindProperty("bossBarNameText").objectReferenceValue = bossName;
 
             var slotsProp = hso.FindProperty("companionAutoSkillSlots");
             slotsProp.arraySize = monitorSlots.Length;

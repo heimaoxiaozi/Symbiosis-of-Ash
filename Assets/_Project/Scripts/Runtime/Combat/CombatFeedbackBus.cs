@@ -28,6 +28,8 @@ namespace SOA.Runtime
         public static event Action<float, float> CameraShakeRequested;
         public static event Action<float> HitStopRequested;
         public static event Action CurrencyChanged;
+        /// <summary>后坐力请求：heavy=true 用重击/冲击档，false 用连射档（参数来自 Core combat.recoil）。</summary>
+        public static event Action<bool> RecoilRequested;
 
         public static void RaiseDamagePopup(Vector3 worldPos, float amount, bool isCritical, bool isPlayerTarget = false)
         {
@@ -63,6 +65,11 @@ namespace SOA.Runtime
         public static void RaiseCurrencyChanged()
         {
             CurrencyChanged?.Invoke();
+        }
+
+        public static void RaiseRecoil(bool heavy)
+        {
+            RecoilRequested?.Invoke(heavy);
         }
     }
 }

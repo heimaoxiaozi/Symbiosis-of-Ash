@@ -86,7 +86,20 @@ namespace SOA.Runtime
         [SerializeField] Image burstGaugeFill;
         [SerializeField] Image burstRingBorder;
         [SerializeField] Text burstStageLabel;
+        [SerializeField] Image[] burstStagePips;       // I / II / III 分阶指示灯（点亮=已触发该段）
+        [SerializeField] GameObject fullBurstBanner;    // Full Burst 增伤状态横幅
+        [SerializeField] Text fullBurstBannerText;
         [SerializeField] AutoSkillMonitorSlot[] companionAutoSkillSlots;
+
+        [Header("全队共享掩体血条（CoverState）")]
+        [SerializeField] GameObject coverBarRoot;
+        [SerializeField] Image coverBarFill;
+        [SerializeField] Text coverBarLabel;
+
+        [Header("首领 / 精英敌人血条（上半屏纵深）")]
+        [SerializeField] GameObject bossBarRoot;
+        [SerializeField] Image bossBarFill;
+        [SerializeField] Text bossBarNameText;
 
         [Header("事件提示条与预警脉冲")]
         [SerializeField] GameObject toastRoot;
@@ -261,6 +274,8 @@ namespace SOA.Runtime
             UpdateCorpseBagBanner();
             UpdateWhistleAndCover();
             UpdateBurst();
+            UpdateCoverBar();
+            UpdateBossBar();
             UpdateCompanionAutoSkillMonitors();
             UpdateWeakPointReticle();
 
@@ -441,6 +456,73 @@ namespace SOA.Runtime
                 else burstRingBorder.color = ringColor;
             }
             if (burstStageLabel != null) burstStageLabel.text = label;
+
+            // I/II/III 分阶指示灯：已达到的阶位点亮（Full 时三段全亮）。
+            if (burstStagePips != null)
+            {
+                int reached = b.Stage == BurstStage.Full ? 3 : (int)b.Stage; // None=0, I=1, II=2, III=3
+                for (int i = 0; i < burstStagePips.Length; i++)
+                {
+                    if (burstStagePips[i] == null) continue;
+                    bool lit = i < reached;
+                    burstStagePips[i].color = lit
+                        ? (b.Stage == BurstStage.Full ? GothicUiTheme.OverloadViolet : GothicUiTheme.FusionAmber)
+                        : GothicUiTheme.IronBorder;
+                }
+            }
+
+            if (fullBurstBanner != null && fullBurstBanner.activeSelf != b.IsFullBurst)
+                fullBurstBanner.SetActive(b.IsFullBurst);
+            if (b.IsFullBurst && fullBurstBannerText != null)
+                fullBurstBannerText.text = $"FULL BURST · 全队增伤 ×{_session.CombatTuning.burst.fullBurstDamageMul:0.0} · {b.FullBurstRemaining:0.0}s";
+        }
+
+        void UpdateCoverBar()
+        {
+            if (coverBarRoot == null) return;
+            var cover = _session.Cover;
+            // 只在 Cover 架势或掩体未满/已碎时展示，避免常驻遮挡。
+            bool show = _session.Stance.InCover || cover.Ratio < 0.999f;
+            if (coverBarRoot.activeSelf != show) coverBarRoot.SetActive(show);
+            if (!show) return;
+
+            if (coverBarFill != null)
+            {
+                coverBarFill.fillAmount = cover.Ratio;
+                coverBarFill.color = cover.Shattered ? GothicUiTheme.ErrorCrimson
+                    : Color.Lerp(GothicUiTheme.ErrorCrimson, GothicUiTheme.SanityCyan, cover.Ratio);
+            }
+            if (coverBarLabel != null)
+                coverBarLabel.text = cover.Shattered
+                    ? "掩体碎裂 · 保护失效"
+                    : $"掩体 {cover.Durability:0}/{cover.Max:0}";
+        }
+
+        void UpdateBossBar()
+        {
+            if (bossBarRoot == null) return;
+            // 优先首领，其次精英，取血量最高者作为纵深威胁目标。
+            EnemyActor target = null;
+            foreach (var e in EnemyActor.All)
+            {
+                if (e == null || !e.IsAlive || !(e.IsBoss || e.IsElite)) continue;
+                if (target == null || (e.IsBoss && !target.IsBoss) || e.Hp > target.Hp) target = e;
+            }
+            bool show = target != null;
+            if (bossBarRoot.activeSelf != show) bossBarRoot.SetActive(show);
+            if (!show) return;
+
+            if (bossBarFill != null)
+            {
+                bossBarFill.fillAmount = target.HpRatio;
+                bossBarFill.color = target.IsBoss ? GothicUiTheme.ErrorCrimson : GothicUiTheme.FusionAmber;
+            }
+            if (bossBarNameText != null)
+            {
+                string name = (!string.IsNullOrEmpty(target.MonsterId) && _session.Db.HasMonster(target.MonsterId))
+                    ? _session.Db.Monster(target.MonsterId).nameZh : (target.IsBoss ? "首领" : "精英");
+                bossBarNameText.text = $"{(target.IsBoss ? "◆ 首领 " : "◇ 精英 ")}{name}";
+            }
         }
 
         void UpdateCompanionAutoSkillMonitors()

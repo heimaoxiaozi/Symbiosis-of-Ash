@@ -65,7 +65,7 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 
 - 结构体字段：`kickAmplitude`、`stiffness`（回正刚度 / 衰减率）、`delay`（多部位相位延迟）、`damping`（阻尼系数）。
 - 分 `burstFire`（连射：小幅高频）与 `heavy`（重击 / 冲击波：大幅低频 + 长回弹 + 镜头微震）两档，来自 `rules.json` 的 `combat.recoil`。
-- Core 只持有参数与校验；逐帧弹簧求解由 Runtime 的 `SpringDamperShaker` 应用到各部位（阶段 B）。
+- Core 只持有参数、`SpringDamper`（纯逻辑半隐式欧拉积分器）与 `RecoilProfile.Pick`；逐帧弹簧求解由 Runtime 的 `RecoilShaker` 应用到部位（阶段 B 已落地：经 `CombatFeedbackBus.RecoilRequested(heavy)` 触发，连射/重击分档，支持 `delay`）。
 
 ### 2.6 弱点 WeakPointTracker（`Core/Combat/Damage`，沿用）
 
@@ -145,10 +145,17 @@ dotnet run --project tools/CoreTests -c Release
 - **机位**：9:16 越肩正背身，镜头近静态在小队正后方略高处，看向纵深远景；受击 / 爆发 / 处决仅做收敛程序化微震。
 - **朝向**：准星拖动时角色上半身 / 武器在安全扇形角内平滑偏转；弹道 / 冲击波斜向屏幕上方远景，**非横向侧射**。
 - **资产**：纯透明底去底 PNG，**无写死掩体、无写死地面阴影**；掩体与阴影运行时程序化生成，支持切层。
-- **物理震动**：后坐力挫动 + 多部位弹簧阻尼（幅度 / 衰减率 / 延迟 / 阻尼系数可配置，连射 vs 重击分档）。
+- **物理震动**：后坐力挫动 + 弹簧阻尼（幅度 / 衰减率 / 延迟 / 阻尼系数可配置，连射 vs 重击分档）。**阶段 B 已落地**：开火时 `PlayerActor.FireAt` 发 `CombatFeedbackBus.RaiseRecoil(IsFullBurst)`，Runtime 的 `RecoilShaker` 订阅 `RecoilRequested(heavy)`，用 Core 的 `SpringDamper` + `RecoilProfile.Pick(combat, heavy)` 逐帧求解并挫动挂点（`kickAxisLocal`，支持 `delay`）。
 - **接入 Spine / 拆件**：表现层通过 `IActorView` 驱动，新写实现即可替换，挂点名沿用。
 
-## 8. 退役与迁移（阶段 B 清理）
+### 7.1 竖屏 9:16 战斗 HUD（阶段 B 已落地）
 
-- `Core/Combat/Fusion/FusionStateMachine.cs` 及其在 `GameSession.DamagePlayer` / `DeathRules` / HUD / 输入 / `FusionAndDeathTests` 中的引用，统一退役，由 Burst 连携与掩体承伤替代。
-- Runtime 的跟随式镜头、摇杆 + 哨音 + 划屏劈砍输入、横向 `baseFacing` 立绘朝向，改写为越肩纵深机位、准星拖拽 + 一键蹲伏 + Burst 输入、背身纵深朝向。
+- **顶部区**：`bossBarRoot/bossBarFill/bossBarNameText` —— 扫描 `EnemyActor.All` 取 Boss/精英，显示 `HpRatio` 与 `Db.Monster(id).nameZh`；波次/关卡与倒计时信息分区不遮挡战场。
+- **中部战场**：上半屏敌人与纵深弹道轨迹；下半屏小队越肩背身站位、准星安全扇形偏转；`coverBarRoot/coverBarFill/coverBarLabel` 展示全队共享 `CoverState` 的 `Ratio`，碎裂（`Shattered`）给出失保护反馈。
+- **底部操作与爆裂栏**：`coverBtn`→`ToggleCover()`（Aiming/Cover 一键切）；`burstBtn`→`PressBurst()` 依 `None→I→II→III` 推进；`burstStagePips`（3 颗）按已达阶位点亮；`fullBurstBanner/fullBurstBannerText` 在 Full Burst（10s、全队 1.5× 增伤）期间提示。
+- HUD 字段名与 `Editor/SandboxSceneBuilder.cs` 的 `FindProperty` 布线一一对应，改名需同步。
+
+## 8. 退役与迁移（阶段 B 清理，已完成）
+
+- `Core/Combat/Fusion/FusionStateMachine.cs` 已移入 `_to_delete/`（.gitignore 忽略），其在 `GameSession.DamagePlayer` / `DeathRules` / HUD / 输入 / 测试中的引用统一退役，由 Burst 连携与掩体承伤替代；`GameEvents` 的 `FusionStateChanged` 已移除。Fusion **数据**（`FusionDef` / `CompanionDef.fusion` / `ArtKind.Fusion` / `fusion_*` 美术）作为冻结数据保留不动。
+- Runtime 的跟随式镜头、摇杆 + 哨音 + 划屏劈砍输入、横向 `baseFacing` 立绘朝向，已改写为越肩纵深机位、准星拖拽 + 一键蹲伏 + Burst 输入、背身纵深朝向。

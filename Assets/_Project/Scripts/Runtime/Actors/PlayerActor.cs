@@ -173,6 +173,8 @@ namespace SOA.Runtime
             if (s == null || target == null || !target.IsAlive) return;
 
             _view?.TriggerAttack(target.transform.position);
+            // 后坐力挫动：Full Burst 期间用重击档，否则连射档（参数来自 combat.recoil）。
+            CombatFeedbackBus.RaiseRecoil(s.Burst.IsFullBurst);
 
             float dmg = s.WeakPoints.ResolvePlayerShot(target.Id, shotDamage, tappedWeakPoint, out bool crit);
             DealDamage(target, dmg, crit);
