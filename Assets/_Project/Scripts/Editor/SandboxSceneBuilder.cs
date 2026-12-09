@@ -42,6 +42,7 @@ namespace SOA.EditorTools
 
             // 2. 场景环境：地面、废墟立柱、暗黑体积雾占位、冷暖双光源
             BuildEnvironmentAndDualLights();
+            BuildCoverLine();
 
             // 3. 系统根：GameBootstrap + OneThumbInput + EncounterRunner
             var root = new GameObject("_Game");
@@ -85,7 +86,7 @@ namespace SOA.EditorTools
             var rig = camGo.AddComponent<PortraitCameraRig>();
             SetRef(rig, "target", playerGo.transform);
 
-            // 4. 两只随行伙伴（三角站位 + 2.5D Billboard）
+            // 4. 两只随行伙伴：越肩横排站位（烬居中视觉核心，铁证左翼、泣环右翼，同依托前排掩体线）
             var c0 = MakeCompanion("Companion_Slot0_Ironjaw", 0, CompanionAgent.FormationSide.Left,
                 "ironjaw", Billboard25D.Archetype.QuadrupedIronjaw,
                 new Color(0.36f, 0.26f, 0.24f), new Color(0.78f, 0.28f, 0.16f), new Color(1f, 0.22f, 0.16f), new Vector2(2.1f, 1.65f));
@@ -214,11 +215,45 @@ namespace SOA.EditorTools
             for (int i = 0; i < values.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
         }
 
+        // 越肩横排站位：伙伴在主角左右两侧、略靠后，三人共用身前的掩体线
+        const float FlankOffsetX = 2.2f;
+        const float FlankOffsetZ = -0.35f;
+        const float CoverLineZ = 1.2f;
+
+        /// <summary>
+        /// 前排掩体线：三段低矮混凝土 / 沙袋掩体，分别挡在铁证、烬、泣环身前（纵深 +Z 方向，敌人在更远处）。
+        /// Cover 态立绘下沉缩到它后方；不带碰撞体，避免挡住点击纵深敌人的射线。
+        /// TODO(Antigravity): 换成正式掩体模型 / 立绘，并接掩体耐久碎裂表现（CoverShattered）。
+        /// </summary>
+        static void BuildCoverLine()
+        {
+            var root = new GameObject("_CoverLine");
+            float[] xs = { -FlankOffsetX, 0f, FlankOffsetX };
+            for (int i = 0; i < xs.Length; i++)
+            {
+                var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                block.name = "CoverBlock_" + i;
+                Object.DestroyImmediate(block.GetComponent<Collider>());
+                block.transform.SetParent(root.transform, false);
+                block.transform.position = new Vector3(xs[i], 0.38f, CoverLineZ);
+                block.transform.localScale = new Vector3(1.9f, 0.76f, 0.45f);
+                ApplyLitColor(block, new Color(0.24f, 0.22f, 0.21f, 1f), true, true);
+
+                var lip = GameObject.CreatePrimitive(PrimitiveType.Cube); // 顶沿：铁锈色压条，读得出“掩体线”
+                lip.name = "CoverLip_" + i;
+                Object.DestroyImmediate(lip.GetComponent<Collider>());
+                lip.transform.SetParent(block.transform, false);
+                lip.transform.localPosition = new Vector3(0f, 0.55f, 0f);
+                lip.transform.localScale = new Vector3(1.04f, 0.12f, 1.1f);
+                ApplyLitColor(lip, new Color(0.42f, 0.24f, 0.16f, 1f), true, true);
+            }
+        }
+
         static CompanionAgent MakeCompanion(string name, int slot, CompanionAgent.FormationSide side,
             string spriteId, Billboard25D.Archetype arch, Color body, Color accent, Color eye, Vector2 size)
         {
             var go = new GameObject(name);
-            go.transform.position = new Vector3((int)side * 1.9f, 0f, -1.3f);
+            go.transform.position = new Vector3((int)side * FlankOffsetX, 0f, FlankOffsetZ);
             AttachBillboard(go.transform, spriteId, ActorFaction.Companion, arch, body, accent, eye, size);
 
             var agent = go.AddComponent<CompanionAgent>();
@@ -226,6 +261,7 @@ namespace SOA.EditorTools
             var so = new SerializedObject(agent);
             so.FindProperty("activeSlotIndex").intValue = slot;
             so.FindProperty("side").enumValueIndex = side == CompanionAgent.FormationSide.Left ? 0 : 1;
+            so.FindProperty("formationOffset").vector2Value = new Vector2(FlankOffsetX, FlankOffsetZ); // 侧翼与主角基本齐平
             so.ApplyModifiedPropertiesWithoutUndo();
             return agent;
         }

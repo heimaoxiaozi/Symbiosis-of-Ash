@@ -40,6 +40,8 @@ namespace SOA.Runtime
         public bool InCover => GameBootstrap.Session != null && GameBootstrap.Session.Stance.InCover;
         public float AimYaw => _aimYaw;
         public float AimPitch => _aimPitch;
+        /// <summary>准星偏移（yaw/maxYaw, pitch/maxPitch，-1..1，已平滑）：伙伴立绘共用同一准星跟随。</summary>
+        public Vector2 AimNormalized { get; private set; }
 
         void Awake()
         {
@@ -97,6 +99,11 @@ namespace SOA.Runtime
             // 基础朝向为屏幕纵深上方（世界 +Z），在安全扇形内绕竖轴偏转；pitch 作为抬枪角由表现层读取。
             transform.rotation = Quaternion.Euler(0f, _aimYaw, 0f);
             _view?.SetMoveVelocity(Vector3.zero);
+            AimNormalized = new Vector2(
+                aim.maxYawDeg > 0f ? _aimYaw / aim.maxYawDeg : 0f,
+                aim.maxPitchDeg > 0f ? _aimPitch / aim.maxPitchDeg : 0f);
+            // 越肩姿态：Cover 下沉压暗 / Aiming 探身，立绘随准星水平位移与微倾（表现层可选接口）
+            (_view as ICombatPoseView)?.SetCombatPose(s.Stance.InCover, AimNormalized.x, AimNormalized.y);
         }
 
         // ---------------- 输入与 UI 按钮接口 ----------------

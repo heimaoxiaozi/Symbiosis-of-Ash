@@ -78,6 +78,14 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 - 烬：战损突击步枪（0.5s、×1.0、连射档）；泣环：紫电荆棘环刃（1.1s、×1.6、连射档）；铁证：熔渣动力战锤（1.8s、×2.8、重击档）。
 - Runtime：`CompanionAgent.UpdateWeapon` 站桩向纵深最近敌人自动攻击，伤害经 `PlayerActor.DealDamage`（统一 Full Burst 增伤与 Burst 充能）；`CombatFeedbackBus.RaiseRecoil(source, heavy)` 只让开火者自己的 `RecoilShaker` 挫动。Cover 态全员不攻击、不放招。
 
+### 2.5.3 越肩战斗姿态表现（Runtime，`ICombatPoseView`）
+
+- 可选接口 `ICombatPoseView.SetCombatPose(inCover, aimX, aimY)`（`Runtime/Rendering/IActorView.cs`），`BillboardSpriteView` 实现；`PlayerActor.UpdateAim` 与 `CompanionAgent` 每帧推送同一份 Stance 与 `PlayerActor.AimNormalized`（yaw/maxYaw、pitch/maxPitch）。
+- Cover：`RigRoot` 平滑下沉 `coverSinkRatio`（默认 0.30×立绘高）、缩放 `coverScale` 0.92、主色压暗 `coverBrightness` 0.72，过渡 `coverBlendTime` 0.16s；Aiming 探身复位。
+- 准星跟随：`RigRoot` 水平位移 `aimShiftRatio`、微倾 `aimTiltDegrees`、上抬 `aimLiftRatio`；蹲伏时跟随减弱。挂点名（Ground/RigRoot/BodyRoot/HeadPivot/HandPivot/FootPivot）不变。
+- 沙盒站位：烬 (0,0)，铁证左翼 / 泣环右翼 (±2.2, −0.35)；身前 z=1.2 三段无碰撞体前排掩体线 `_CoverLine`（TODO(Antigravity) 换正式掩体模型 + 碎裂表现）。
+- 小队立绘：`Art/Sprites/Characters/hero_ash_ots.png`、`comp_ironjaw_ots.png`、`comp_weeping_halo_ots.png`（越肩背身半蹲，art.json 的 ash / ironjaw / weeping_halo 指向它们）；旧侧身立绘保留未引用。
+
 ### 2.6 弱点 WeakPointTracker（`Core/Combat/Damage`，沿用）
 
 - `exposesWeakPoint` 条件命中后暴露 `weakPointDuration` 秒；玩家点中准星 → ×N 暴击并消耗弱点。接入越肩纵深准星判定。

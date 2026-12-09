@@ -76,7 +76,7 @@ namespace SOA.Runtime
     /// 以后换成拆件 Sprite 或 Spine 时，可以沿用这些挂点名，或者另写一个 IActorView 实现。
     /// </summary>
     [DisallowMultipleComponent]
-    public class BillboardSpriteView : MonoBehaviour, IActorView, IActorAnimationIntents
+    public class BillboardSpriteView : MonoBehaviour, IActorView, IActorAnimationIntents, ICombatPoseView
     {
         [Header("身份")]
         [SerializeField] string artKey = "ash";
@@ -97,6 +97,22 @@ namespace SOA.Runtime
         [Range(0f, 30f)] [SerializeField] float backTiltDegrees = 15f;
         [Tooltip("左右翻转所用时间（秒）")]
         [SerializeField] float flipTime = 0.12f;
+
+        [Header("越肩战斗姿态（Cover 下沉 / 准星跟随）")]
+        [Tooltip("Cover 时整张立绘下沉的高度（相对立绘高度），缩到前排掩体线后方")]
+        [Range(0f, 0.6f)] [SerializeField] float coverSinkRatio = 0.30f;
+        [Tooltip("Cover 时的整体缩放")]
+        [Range(0.7f, 1f)] [SerializeField] float coverScale = 0.92f;
+        [Tooltip("Cover 时的亮度（1 = 不压暗）")]
+        [Range(0.3f, 1f)] [SerializeField] float coverBrightness = 0.72f;
+        [Tooltip("Aiming ↔ Cover 过渡时间（秒），指数平滑")]
+        [SerializeField] float coverBlendTime = 0.16f;
+        [Tooltip("准星满偏时立绘水平位移（相对立绘高度）")]
+        [Range(0f, 0.3f)] [SerializeField] float aimShiftRatio = 0.08f;
+        [Tooltip("准星满偏时立绘微倾角（度）")]
+        [Range(0f, 15f)] [SerializeField] float aimTiltDegrees = 5f;
+        [Tooltip("准星上抬时立绘上提（相对立绘高度），探身瞄高处")]
+        [Range(0f, 0.15f)] [SerializeField] float aimLiftRatio = 0.03f;
 
         [Header("地面")]
         [SerializeField] bool blobShadow = true;
@@ -132,6 +148,10 @@ namespace SOA.Runtime
         float _velStamp = -1f;
         float _moveBlend, _phase, _facing = 1f, _flip = 1f;
         bool _facingExplicit; // 只有显式 SetFacing 过才按 baseFacing 翻转；否则保持原图朝向
+        bool _inCover;
+        float _coverBlend;            // 0 = Aiming，1 = Cover（平滑后）
+        float _aimX, _aimY;           // 准星偏移 -1..1（Actor 推送，已由 Core 平滑）
+        float _appliedBrightness = 1f;
         float _attackT = -1f, _flashT, _flashDur, _jitter;
         Color _flashColor = Color.white;
         Vector4 _jitterSigns;
@@ -199,6 +219,16 @@ namespace SOA.Runtime
             Build();
         }
 
+        /// <summary>整体明暗（Cover 压暗）：改材质主色，只在变化时写，避免每帧 SetColor。</summary>
+        void ApplyBrightness(float b)
+        {
+            if (_mat == null || Mathf.Abs(b - _appliedBrightness) < 0.004f) return;
+            _appliedBrightness = b;
+            var c = new Color(b, b, b, 1f);
+            if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", c);
+            if (_mat.HasProperty("_Color")) _mat.SetColor("_Color", c);
+        }
+
         public void SetMoveVelocity(Vector3 velocity)
         {
             velocity.y = 0f;
@@ -218,6 +248,13 @@ namespace SOA.Runtime
         public void SetFacing(float dirX)
         {
             if (Mathf.Abs(dirX) > 0.0001f) { _facing = Mathf.Sign(dirX); _facingExplicit = true; }
+        }
+
+        public void SetCombatPose(bool inCover, float aimX, float aimY)
+        {
+            _inCover = inCover;
+            _aimX = Mathf.Clamp(aimX, -1f, 1f);
+            _aimY = Mathf.Clamp(aimY, -1f, 1f);
         }
 
         // ======================= IActorAnimationIntents（接 Spine 2D 的只读预留） =======================
@@ -346,6 +383,7 @@ namespace SOA.Runtime
             _smr.shadowCastingMode = ShadowCastingMode.On;
             _smr.receiveShadows = true;
             _mat = ActorMaterialFactory.CreateCutout(tex, "MatSprite_" + artKey);
+            _appliedBrightness = 1f; // 新材质主色为白，压暗状态需重新应用
             _smr.sharedMaterial = _mat;
 
             _built = true;
@@ -539,7 +577,17 @@ namespace SOA.Runtime
             float targetFlip = _facingExplicit ? _facing * _rig.baseFacing : 1f;
             _flip = Mathf.MoveTowards(_flip, targetFlip, dt * 2f / Mathf.Max(0.01f, flipTime));
             float fx = Mathf.Abs(_flip) < 0.06f ? 0.06f * Mathf.Sign(targetFlip) : _flip;
-            _rigRoot.localScale = new Vector3(fx, 1f, 1f);
+            // ---- 越肩战斗姿态：Cover 平滑下沉 + 缩放 + 压暗；Aiming 探身复位，并随准星水平位移 / 微倾 ----
+            float coverK = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, coverBlendTime));
+            _coverBlend = Mathf.Lerp(_coverBlend, _inCover ? 1f : 0f, coverK);
+            float poseScale = Mathf.Lerp(1f, coverScale, _coverBlend);
+            float aimFree = 1f - _coverBlend; // 蹲伏时准星跟随减弱（人缩在掩体后）
+            _rigRoot.localScale = new Vector3(fx * poseScale, poseScale, poseScale);
+            _rigRoot.localPosition = new Vector3(
+                _aimX * aimShiftRatio * _height * aimFree,
+                -coverSinkRatio * _height * _coverBlend + _aimY * aimLiftRatio * _height * aimFree,
+                0f);
+            ApplyBrightness(Mathf.Lerp(1f, coverBrightness, _coverBlend));
 
             float fwd = _rig.baseFacing;          // 立绘空间里的“向前”
             float blend = _moveBlend;
@@ -548,9 +596,9 @@ namespace SOA.Runtime
             _phase += dt * anim.stepFrequency * Mathf.PI * 2f * Mathf.Max(blend, 0f);
             float s = Mathf.Sin(_phase);
 
-            // 移动步伐整体侧倾摇摆（随 flip 自然镜像）
+            // 移动步伐整体侧倾摇摆（随 flip 自然镜像）+ 准星偏转微倾（向准星方向倾身）
             float sway = s * anim.moveSideSway * blend;
-            _rigRoot.localRotation = Quaternion.Euler(0f, 0f, -sway);
+            _rigRoot.localRotation = Quaternion.Euler(0f, 0f, -sway - _aimX * aimTiltDegrees * aimFree);
 
             // ---- 攻击曲线 ----
             float atkHand = 0f, atkHead = 0f, atkBody = 0f, atkReach = 0f;

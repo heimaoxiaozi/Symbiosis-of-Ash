@@ -69,6 +69,8 @@ namespace SOA.Runtime
             SetVisible(bound); // 随行槽为空时隐藏（不禁用物体，否则之后无法重新绑定）
             if (!bound) return;
             FollowOwner(); // 只负责就位到掩体站位（主角站桩，伙伴到位后即静止）
+            // 全队共用同一 Aiming/Cover 与准星：蹲伏一起下沉缩入掩体线，探身一起随准星偏转
+            (View as ICombatPoseView)?.SetCombatPose(s.Stance.InCover, _owner.AimNormalized.x, _owner.AimNormalized.y);
             if (!_data.CanFight) return;
             if (s.Stance.InCover) return; // 全队蹲伏：不攻击、不放招
 

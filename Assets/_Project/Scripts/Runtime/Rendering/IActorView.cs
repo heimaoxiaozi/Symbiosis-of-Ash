@@ -27,6 +27,20 @@ namespace SOA.Runtime
         void SetFacing(float dirX);
     }
 
+    /// <summary>
+    /// 可选的越肩战斗姿态接口（阶段B，NIKKE-like）：Actor 每帧推送 Aiming/Cover 与准星偏移，
+    /// 表现层据此做“蹲伏下沉缩入掩体线 + 压暗缩放”与“准星跟随的水平位移 / 微倾”。
+    /// 不放进 IActorView，以免旧实现（Billboard25D）被迫跟改；调用方 (view as ICombatPoseView)?.SetCombatPose(...)。
+    /// 将来有独立蹲伏立绘 / Spine 时，换实现即可，Actor 不用改。
+    /// </summary>
+    public interface ICombatPoseView
+    {
+        /// <param name="inCover">true = Cover（全队蹲伏），false = Aiming（探身）</param>
+        /// <param name="aimX">准星水平偏移 -1..1（= 当前 yaw / maxYaw，已由 Core 平滑）</param>
+        /// <param name="aimY">准星垂直偏移 -1..1（= 当前 pitch / maxPitch）</param>
+        void SetCombatPose(bool inCover, float aimX, float aimY);
+    }
+
     /// <summary>角色动画语义状态（供 Spine 2D 等骨骼实现选择动画片段 / 状态机）。</summary>
     public enum ActorAnimState { Idle, Move, Attack, Hit, Hover }
 

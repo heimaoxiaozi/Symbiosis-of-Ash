@@ -134,11 +134,17 @@ namespace SOA.Tests
         public void SpriteRigs_ParsedFromJson()
         {
             var db = TestConfig.Load();
-            var jaw = db.Art("ironjaw").rig;
-            Assert.That(jaw.locomotion, Is.EqualTo(Locomotion.Quadruped));
-            Assert.That(jaw.baseFacing, Is.EqualTo(-1));
-            Assert.That(db.Art("weeping_halo").rig.locomotion, Is.EqualTo(Locomotion.Hover));
-            Assert.That(db.Art("weeping_halo").rig.hoverHeight, Is.GreaterThan(0f));
+            // 阶段B：小队三人换成越肩背身半蹲战斗立绘（_ots），两足、按原图朝向、不悬浮
+            foreach (var key in new[] { "ash", "ironjaw", "weeping_halo" })
+            {
+                var rig = db.Art(key).rig;
+                Assert.That(rig.locomotion, Is.EqualTo(Locomotion.Biped), key);
+                Assert.That(rig.baseFacing, Is.EqualTo(1), key);
+                Assert.That(rig.hoverHeight, Is.EqualTo(0f), key);
+            }
+            Assert.That(db.Art("ash").sprite, Is.EqualTo("Characters/hero_ash_ots.png"));
+            Assert.That(db.Art("ironjaw").sprite, Is.EqualTo("Characters/comp_ironjaw_ots.png"));
+            Assert.That(db.Art("weeping_halo").sprite, Is.EqualTo("Characters/comp_weeping_halo_ots.png"));
             Assert.That(db.Art("ash").rig.head.pivot.Length, Is.EqualTo(2));
             Assert.That(db.Art("boss_rust_tyrant").sprite, Is.EqualTo("Characters/boss_rust_tyrant.png"));
             Assert.That(db.Art("mob_rust_ghoul").sprite, Is.EqualTo("Characters/enemy_wild_demon.png"));
