@@ -653,7 +653,8 @@ namespace SOA.EditorTools
             // 7.4 全队共享掩体血条（CoverState）：头像卡上方横贯下半屏，常驻显示
             var coverBar = GothicUiTheme.CreatePanel("Mid_CoverDurabilityBar", canvasGo.transform,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 262f), new Vector2(900f, 40f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 角色卡正上方，横贯下半屏
+                new Vector2(0f, 274f), new Vector2(660f, 40f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 角色卡正上方，横贯两侧按钮之间：
+                // 左右操作键占 x 30～186 / 894～1050（y 250～338），条宽 660 → x 210～870，与两键各留 24px 间隙，不重叠
             GothicUiTheme.ApplyEtchedFrame(coverBar);
             var coverFill = GothicUiTheme.CreatePanel("CoverFill", coverBar.transform,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
