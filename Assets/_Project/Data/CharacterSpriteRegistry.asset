@@ -14,122 +14,146 @@ MonoBehaviour:
   m_EditorClassIdentifier: SOA.Runtime::SOA.Runtime.CharacterSpriteRegistry
   entries:
   - key: ash
-    texture: {fileID: 2800000, guid: 5aa661ba6a33440cae824c8c71b82e55, type: 3}
+    texture: {fileID: 2800000, guid: 362a0e65e1f444da82b40d6edc64ed14, type: 3}
     locomotion: 0
     baseFacing: 1
-    worldHeight: 2.1
+    worldHeight: 1.75
     hoverHeight: 0
-    bodyPivot: {x: 0.5, y: 0.42}
+    bodyPivot: {x: 0.48, y: 0.42}
     head:
       rect:
         serializedVersion: 2
-        x: 0.4
-        y: 0.8
-        width: 0.26
-        height: 0.2
-      pivot: {x: 0.55, y: 0.81}
+        x: 0.38
+        y: 0.72
+        width: 0.2
+        height: 0.22
+      pivot: {x: 0.52, y: 0.73}
     hand:
       rect:
         serializedVersion: 2
-        x: 0.47
-        y: 0.47
-        width: 0.52
-        height: 0.26
-      pivot: {x: 0.58, y: 0.72}
+        x: 0.58
+        y: 0.48
+        width: 0.2
+        height: 0.4
+      pivot: {x: 0.6, y: 0.62}
     footL:
       rect:
         serializedVersion: 2
-        x: 0.25
+        x: 0.1
         y: 0
         width: 0.22
-        height: 0.3
-      pivot: {x: 0.37, y: 0.3}
+        height: 0.18
+      pivot: {x: 0.22, y: 0.16}
     footR:
       rect:
         serializedVersion: 2
-        x: 0.53
-        y: 0
-        width: 0.25
-        height: 0.3
-      pivot: {x: 0.63, y: 0.3}
+        x: 0.79
+        y: 0.05
+        width: 0.21
+        height: 0.2
+      pivot: {x: 0.84, y: 0.22}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 0}
+    coverTexture: {fileID: 2800000, guid: 9eb4e9e4af6e43a6a92d7e5b39542663, type: 3}
+    attackTexture: {fileID: 2800000, guid: 7966480eb52d463c837e625ed0d59613, type: 3}
+    burstTexture: {fileID: 2800000, guid: 789e0dfccdb44679acd5f69910d11839, type: 3}
+    hitVfxTexture: {fileID: 2800000, guid: ae837a05e04045849ac18521d28e37a1, type: 3}
+    holdPoint: {x: -1, y: -1}
+    muzzle: {x: 0.69, y: 0.88}
   - key: ironjaw
-    texture: {fileID: 2800000, guid: 857dd853089c4feca99a55d5d3e8c32f, type: 3}
-    locomotion: 1
-    baseFacing: -1
-    worldHeight: 1.45
-    hoverHeight: 0
-    bodyPivot: {x: 0.5, y: 0.5}
-    head:
-      rect:
-        serializedVersion: 2
-        x: 0.02
-        y: 0.36
-        width: 0.31
-        height: 0.34
-      pivot: {x: 0.3, y: 0.55}
-    hand:
-      rect:
-        serializedVersion: 2
-        x: 0.02
-        y: 0.1
-        width: 0.24
-        height: 0.28
-      pivot: {x: 0.18, y: 0.38}
-    footL:
-      rect:
-        serializedVersion: 2
-        x: 0.47
-        y: 0.02
-        width: 0.18
-        height: 0.38
-      pivot: {x: 0.56, y: 0.4}
-    footR:
-      rect:
-        serializedVersion: 2
-        x: 0.76
-        y: 0.14
-        width: 0.17
-        height: 0.3
-      pivot: {x: 0.82, y: 0.44}
-  - key: weeping_halo
-    texture: {fileID: 2800000, guid: 2dd17485859a4c69ad45784113026515, type: 3}
-    locomotion: 2
+    texture: {fileID: 2800000, guid: 767680856c8948188074cfeb7d4c5931, type: 3}
+    locomotion: 0
     baseFacing: 1
-    worldHeight: 2.5
-    hoverHeight: 0.35
-    bodyPivot: {x: 0.48, y: 0.45}
+    worldHeight: 1.95
+    hoverHeight: 0
+    bodyPivot: {x: 0.48, y: 0.44}
     head:
       rect:
         serializedVersion: 2
         x: 0.38
         y: 0.7
         width: 0.24
-        height: 0.26
-      pivot: {x: 0.48, y: 0.71}
+        height: 0.22
+      pivot: {x: 0.5, y: 0.74}
     hand:
       rect:
         serializedVersion: 2
-        x: 0.38
-        y: 0.4
-        width: 0.22
-        height: 0.18
-      pivot: {x: 0.48, y: 0.55}
+        x: 0.55
+        y: 0.56
+        width: 0.45
+        height: 0.44
+      pivot: {x: 0.62, y: 0.66}
     footL:
       rect:
         serializedVersion: 2
-        x: 0
-        y: 0.28
-        width: 0.4
-        height: 0.72
-      pivot: {x: 0.4, y: 0.66}
+        x: 0.18
+        y: 0.07
+        width: 0.26
+        height: 0.2
+      pivot: {x: 0.31, y: 0.25}
     footR:
       rect:
         serializedVersion: 2
-        x: 0.6
-        y: 0.28
-        width: 0.4
-        height: 0.72
-      pivot: {x: 0.6, y: 0.66}
+        x: 0.7
+        y: 0.07
+        width: 0.26
+        height: 0.22
+      pivot: {x: 0.76, y: 0.28}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 0}
+    coverTexture: {fileID: 0}
+    attackTexture: {fileID: 0}
+    burstTexture: {fileID: 0}
+    hitVfxTexture: {fileID: 0}
+    holdPoint: {x: -1, y: -1}
+    muzzle: {x: 0.8, y: 0.8}
+  - key: weeping_halo
+    texture: {fileID: 2800000, guid: 0a18b67f71f44425922629220fb2b9e4, type: 3}
+    locomotion: 0
+    baseFacing: 1
+    worldHeight: 1.9
+    hoverHeight: 0
+    bodyPivot: {x: 0.48, y: 0.45}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.28
+        y: 0.7
+        width: 0.27
+        height: 0.3
+      pivot: {x: 0.45, y: 0.72}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.55
+        y: 0.36
+        width: 0.42
+        height: 0.5
+      pivot: {x: 0.62, y: 0.64}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0.02
+        y: 0
+        width: 0.28
+        height: 0.2
+      pivot: {x: 0.16, y: 0.17}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.66
+        y: 0
+        width: 0.31
+        height: 0.2
+      pivot: {x: 0.8, y: 0.18}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 2800000, guid: e3bbe323ae7045ed94ecddf832e0b0bf, type: 3}
+    coverTexture: {fileID: 2800000, guid: c38c43f7748e44d1ae420ccdaf5bf850, type: 3}
+    attackTexture: {fileID: 2800000, guid: c50191ee662f4df28a1731824a1f6037, type: 3}
+    burstTexture: {fileID: 0}
+    hitVfxTexture: {fileID: 2800000, guid: c3b793b43c9d4304874d09fb0eefc787, type: 3}
+    holdPoint: {x: 0.73, y: 0.55}
+    muzzle: {x: 0.82, y: 0.8}
   - key: boss_rust_tyrant
     texture: {fileID: 2800000, guid: 2733253d36744640a9cda6a7743645bb, type: 3}
     locomotion: 0
@@ -169,6 +193,14 @@ MonoBehaviour:
         width: 0.22
         height: 0.3
       pivot: {x: 0.65, y: 0.3}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 0}
+    coverTexture: {fileID: 0}
+    attackTexture: {fileID: 0}
+    burstTexture: {fileID: 0}
+    hitVfxTexture: {fileID: 0}
+    holdPoint: {x: -1, y: -1}
+    muzzle: {x: -1, y: -1}
   - key: mob_rust_ghoul
     texture: {fileID: 2800000, guid: 5a283acc58404ab69a57bd6171be14e8, type: 3}
     locomotion: 1
@@ -208,6 +240,14 @@ MonoBehaviour:
         width: 0.34
         height: 0.4
       pivot: {x: 0.28, y: 0.5}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 0}
+    coverTexture: {fileID: 0}
+    attackTexture: {fileID: 0}
+    burstTexture: {fileID: 0}
+    hitVfxTexture: {fileID: 0}
+    holdPoint: {x: -1, y: -1}
+    muzzle: {x: -1, y: -1}
   - key: mob_rust_brute
     texture: {fileID: 2800000, guid: 37cd2193a53b4db585c799d564bae94d, type: 3}
     locomotion: 0
@@ -247,6 +287,14 @@ MonoBehaviour:
         width: 0.28
         height: 0.32
       pivot: {x: 0.62, y: 0.32}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 0}
+    coverTexture: {fileID: 0}
+    attackTexture: {fileID: 0}
+    burstTexture: {fileID: 0}
+    hitVfxTexture: {fileID: 0}
+    holdPoint: {x: -1, y: -1}
+    muzzle: {x: -1, y: -1}
   - key: mob_spire_acolyte
     texture: {fileID: 2800000, guid: 745f73ac197444f3b8a62f242ebe7626, type: 3}
     locomotion: 0
@@ -286,3 +334,11 @@ MonoBehaviour:
         width: 0.2
         height: 0.2
       pivot: {x: 0.64, y: 0.2}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 0}
+    coverTexture: {fileID: 0}
+    attackTexture: {fileID: 0}
+    burstTexture: {fileID: 0}
+    hitVfxTexture: {fileID: 0}
+    holdPoint: {x: -1, y: -1}
+    muzzle: {x: -1, y: -1}
