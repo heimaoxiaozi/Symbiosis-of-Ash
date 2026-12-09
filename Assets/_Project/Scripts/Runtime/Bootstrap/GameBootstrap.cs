@@ -17,6 +17,8 @@ namespace SOA.Runtime
 
         [Header("视觉资产注册表（可选，无图时自动回退程序化占位）")]
         [SerializeField] ConceptArtRegistry conceptArtRegistry;
+        [Tooltip("游戏内去底立绘 + 分部位绑定（正式资源，正式包保留）")]
+        [SerializeField] CharacterSpriteRegistry characterSpriteRegistry;
 
         [Header("渲染（运行时创建材质用的 Shader，被引用才会进包）")]
         [SerializeField] RenderingShaders renderingShaders;
@@ -34,12 +36,15 @@ namespace SOA.Runtime
 
 #if UNITY_EDITOR
         public const string RenderingShadersPath = "Assets/_Project/Data/RenderingShaders.asset";
+        public const string CharacterSpriteRegistryPath = "Assets/_Project/Data/CharacterSpriteRegistry.asset";
 
         // 编辑器里自动把 RenderingShaders.asset 挂上，避免场景漏配导致打包后 Shader 被剔除。
         void OnValidate()
         {
             if (renderingShaders == null)
                 renderingShaders = UnityEditor.AssetDatabase.LoadAssetAtPath<RenderingShaders>(RenderingShadersPath);
+            if (characterSpriteRegistry == null)
+                characterSpriteRegistry = UnityEditor.AssetDatabase.LoadAssetAtPath<CharacterSpriteRegistry>(CharacterSpriteRegistryPath);
         }
 #endif
 
@@ -47,6 +52,7 @@ namespace SOA.Runtime
         {
             if (conceptArtRegistry != null) ConceptArtRegistry.Current = conceptArtRegistry;
             if (renderingShaders != null) RenderingShaders.Current = renderingShaders;
+            if (characterSpriteRegistry != null) CharacterSpriteRegistry.Current = characterSpriteRegistry;
             Application.targetFrameRate = targetFrameRate;
             Screen.orientation = ScreenOrientation.Portrait;
             StartCoroutine(ConfigLoader.LoadAll(OnLoaded, err => Debug.LogError("[SOA] " + err)));

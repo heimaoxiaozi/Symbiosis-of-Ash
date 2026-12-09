@@ -1,0 +1,680 @@
+using System;
+using System.Collections.Generic;
+using SOA.Core;
+using SOA.Core.Data;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace SOA.Runtime
+{
+    /// <summary>程序化动效参数（Inspector 可调）。长度类参数是“占角色高度的比例”，大小角色通用。</summary>
+    [Serializable]
+    public class ProceduralAnimProfile
+    {
+        [Header("移动 / 脚步")]
+        [Tooltip("满速时每秒的步伐周期数")] public float stepFrequency = 1.7f;
+        [Tooltip("达到满速步频的参考速度（米/秒）")] public float runSpeedReference = 5f;
+        [Tooltip("腿部前后摆角（度）")] public float stepAngle = 20f;
+        [Tooltip("抬脚高度（占身高比例）")] public float stepLift = 0.035f;
+        [Tooltip("行走颠簸（占身高比例）")] public float bobHeight = 0.03f;
+        [Tooltip("满速时向移动方向的前倾（度）")] [Range(0f, 20f)] public float leanAngle = 9f;
+        [Tooltip("行走摆臂（度）")] public float armSwing = 10f;
+
+        [Header("待机 / 头部")]
+        [Tooltip("呼吸频率（次/秒）")] public float breathFrequency = 0.35f;
+        [Tooltip("呼吸起伏（占身高比例）")] public float breathAmount = 0.01f;
+        [Tooltip("呼吸时头部点动（度）")] public float idleHeadAngle = 2.5f;
+        [Tooltip("警觉微转幅度（度）")] public float alertTurnAngle = 4f;
+        [Tooltip("警觉微转速度")] public float alertTurnSpeed = 0.45f;
+        [Tooltip("移动 / 索敌时头部朝前注视的倾角（度）")] public float lookTiltAngle = 6f;
+
+        [Header("攻击（蓄力 → 挥击 → 回位）")]
+        public float attackWindup = 0.16f;
+        public float attackStrike = 0.09f;
+        public float attackRecover = 0.22f;
+        [Tooltip("手 / 前爪扬起蓄力角（度）")] public float attackWindupAngle = 35f;
+        [Tooltip("手 / 前爪挥击角（度）")] public float attackStrikeAngle = 55f;
+        [Tooltip("挥击前伸距离（占身高比例）")] public float attackReach = 0.06f;
+        [Tooltip("蓄力时头部后仰 / 挥击时压低（度）")] public float headWindupAngle = 10f;
+        [Tooltip("蓄力时躯干后仰 / 挥击时前压（度）")] public float bodyWindupAngle = 6f;
+
+        [Header("受击")]
+        [Tooltip("各部位错位角（度）")] public float hitJitterAngle = 7f;
+        [Tooltip("各部位错位距离（占身高比例）")] public float hitJitterOffset = 0.02f;
+        [Tooltip("回弹速度（越大越快）")] public float hitRecover = 12f;
+
+        [Header("悬浮（Hover）")]
+        public float hoverBobFrequency = 0.6f;
+        [Tooltip("悬浮起伏（占身高比例）")] public float hoverBobHeight = 0.03f;
+        public float wingFlapFrequency = 1.2f;
+        [Tooltip("翅膀拍动角（度）")] public float wingFlapAngle = 12f;
+    }
+
+    /// <summary>
+    /// 2.5D 立绘角色表现（IActorView 的默认实现）：
+    ///
+    /// 外观来源优先级：CharacterSpriteRegistry 立绘（去底 PNG + 部位绑定）
+    ///               → ConceptArtRegistry 概念图裁切（通用部位布局，仅开发包）
+    ///               → RuntimeSpriteFactory 程序化剪影。
+    ///
+    /// 层级（运行时生成）：
+    ///   View（本物体，每帧 Y 轴朝向镜头 + 后仰 backTiltDegrees）
+    ///   ├─ Ground（始终水平）：BlobShadow 脚底投影 + FactionRing 阵营底圈
+    ///   └─ RigRoot（localScale.x 负责左右翻转）
+    ///      ├─ BodyRoot（躯干：颠簸 / 前倾 / 呼吸）
+    ///      │   ├─ HeadPivot（头部）
+    ///      │   ├─ HandPivot（手 / 武器 / 前爪）
+    ///      │   └─ MutationModules（器官变异部件）
+    ///      ├─ FootPivot
+    ///      │   ├─ FootL
+    ///      │   └─ FootR
+    ///      └─ SpriteMesh（SkinnedMeshRenderer：一张立绘铺在网格上，
+    ///                     按部位框给顶点分配骨骼权重，部位之间平滑过渡，没有接缝）
+    ///
+    /// 以后换成拆件 Sprite 或 Spine 时，可以沿用这些挂点名，或者另写一个 IActorView 实现。
+    /// </summary>
+    [DisallowMultipleComponent]
+    public class BillboardSpriteView : MonoBehaviour, IActorView
+    {
+        [Header("身份")]
+        [SerializeField] string artKey = "ash";
+        [SerializeField] ActorFaction faction = ActorFaction.Hero;
+        [Tooltip("整体缩放（精英 / 首领放大）。有立绘时以 art.json 的 rig.worldHeight 为准，本值只影响缺图回退外观")]
+        [SerializeField] float sizeScale = 1f;
+
+        [Header("缺图回退（找不到立绘与概念图时的程序化剪影）")]
+        [SerializeField] Billboard25D.Archetype fallbackArchetype = Billboard25D.Archetype.HumanoidAsh;
+        [SerializeField] Color fallbackBody = new Color(0.28f, 0.32f, 0.38f);
+        [SerializeField] Color fallbackAccent = new Color(0.68f, 0.22f, 0.22f);
+        [SerializeField] Color fallbackEye = new Color(0.95f, 0.28f, 0.18f);
+        [Tooltip("没有部位绑定数据时的默认高度（米）")]
+        [SerializeField] float defaultHeight = 2.1f;
+
+        [Header("2.5D 朝向")]
+        [Tooltip("根节点后仰角度，适配俯视镜头，避免立绘被压扁")]
+        [Range(0f, 30f)] [SerializeField] float backTiltDegrees = 15f;
+        [Tooltip("左右翻转所用时间（秒）")]
+        [SerializeField] float flipTime = 0.12f;
+
+        [Header("地面")]
+        [SerializeField] bool blobShadow = true;
+        [SerializeField] bool factionRing = true;
+        [Tooltip("投影 / 底圈相对角色宽度的比例")]
+        [SerializeField] float groundScale = 0.6f;
+
+        [Header("程序化动效")]
+        [SerializeField] ProceduralAnimProfile anim = new ProceduralAnimProfile();
+        [SerializeField] Color hitFlashColor = Color.white;
+        [SerializeField] float hitFlashDuration = 0.08f;
+        [SerializeField] float hitFlashIntensity = 1.6f;
+
+        [Header("网格")]
+        [Range(4, 32)] [SerializeField] int gridColumns = 12;
+        [Range(4, 40)] [SerializeField] int gridRows = 16;
+        [Tooltip("部位边界的权重羽化宽度（UV）")]
+        [SerializeField] float partFeather = 0.05f;
+
+        // ---- 运行时 ----
+        Transform _ground, _rigRoot, _body, _head, _hand, _footPivot, _footL, _footR, _mutationRoot;
+        SkinnedMeshRenderer _smr;
+        Mesh _mesh;
+        Material _mat;
+        Camera _cam;
+        CharacterSpriteRegistry.Entry _rig;
+        float _height, _width, _hover;
+        Vector3 _bodyRest, _headRest, _handRest, _footLRest, _footRRest;
+        bool _built;
+
+        Vector3 _targetVel, _vel;
+        float _velStamp = -1f;
+        float _moveBlend, _phase, _facing = 1f, _flip = 1f;
+        float _attackT = -1f, _flashT, _jitter;
+        Color _flashColor = Color.white;
+        Vector4 _jitterSigns;
+        float _noiseSeed;
+
+        string _boundInstanceId;
+        readonly Dictionary<string, GameObject> _mutationOverlays = new Dictionary<string, GameObject>();
+
+        public string ArtKey => artKey;
+        public Transform BodyRoot => _body;
+        public Transform HeadPivot => _head;
+        public Transform HandPivot => _hand;
+        public Transform FootPivot => _footPivot;
+
+        /// <summary>编辑器 / 生成器配置入口（不会立即构建，Start 或 Initialize 时构建）。</summary>
+        public void Configure(string key, ActorFaction side, float scale, Billboard25D.Archetype fallback,
+            Color body, Color accent, Color eye)
+        {
+            artKey = key;
+            faction = side;
+            sizeScale = scale;
+            fallbackArchetype = fallback;
+            fallbackBody = body;
+            fallbackAccent = accent;
+            fallbackEye = eye;
+            if (Application.isPlaying && _built) Initialize(artKey);
+        }
+
+        void Awake() => _noiseSeed = UnityEngine.Random.value * 100f;
+
+        void Start()
+        {
+            if (!_built) Initialize(artKey);
+        }
+
+        void OnEnable()
+        {
+            GameBootstrap.SessionReady += OnSessionReady;
+            if (GameBootstrap.Session != null) OnSessionReady(GameBootstrap.Session);
+        }
+
+        void OnDisable()
+        {
+            GameBootstrap.SessionReady -= OnSessionReady;
+            if (GameBootstrap.Session != null) GameBootstrap.Session.Bus.Unsubscribe<OrganDevoured>(OnOrganDevoured);
+        }
+
+        void OnDestroy()
+        {
+            if (_mesh != null) Destroy(_mesh);
+            if (_mat != null) Destroy(_mat);
+        }
+
+        void OnSessionReady(GameSession s)
+        {
+            s.Bus.Unsubscribe<OrganDevoured>(OnOrganDevoured);
+            s.Bus.Subscribe<OrganDevoured>(OnOrganDevoured);
+        }
+
+        // ======================= IActorView =======================
+
+        public void Initialize(string key)
+        {
+            if (!string.IsNullOrEmpty(key)) artKey = key;
+            Build();
+        }
+
+        public void SetMoveVelocity(Vector3 velocity)
+        {
+            velocity.y = 0f;
+            _targetVel = velocity;
+            _velStamp = Time.time;
+        }
+
+        public void TriggerAttack(Vector3 targetPos)
+        {
+            _attackT = 0f;
+            float dx = Vector3.Dot(targetPos - transform.position, CameraRight());
+            if (Mathf.Abs(dx) > 0.05f) SetFacing(dx);
+        }
+
+        public void TriggerHit() => Flash(hitFlashColor, hitFlashDuration);
+
+        public void SetFacing(float dirX)
+        {
+            if (Mathf.Abs(dirX) > 0.0001f) _facing = Mathf.Sign(dirX);
+        }
+
+        // ======================= 兼容 Billboard25D 的扩展 =======================
+
+        /// <summary>受击泛白（可指定颜色，例如暴击泛红）。同时触发各部位错位回弹。</summary>
+        public void Flash(Color color, float duration)
+        {
+            _flashT = Mathf.Max(0.01f, duration);
+            _flashColor = color;
+            _jitter = 1f;
+            _jitterSigns = new Vector4(RandSign(), RandSign(), RandSign(), RandSign());
+        }
+
+        public void BindCompanionInstance(string instanceId, IList<string> visualParts)
+        {
+            _boundInstanceId = instanceId;
+            ApplyVisualParts(visualParts);
+        }
+
+        public void ApplyVisualParts(IList<string> visualParts)
+        {
+            if (_mutationRoot == null) return;
+            foreach (var kv in _mutationOverlays) if (kv.Value != null) kv.Value.SetActive(false);
+            if (visualParts == null) return;
+            foreach (var partId in visualParts)
+                if (!string.IsNullOrEmpty(partId)) GetOrCreateMutationOverlay(partId).SetActive(true);
+        }
+
+        void OnOrganDevoured(OrganDevoured evt)
+        {
+            if (string.IsNullOrEmpty(_boundInstanceId) || evt.instanceId != _boundInstanceId) return;
+            if (!string.IsNullOrEmpty(evt.visualPartId)) GetOrCreateMutationOverlay(evt.visualPartId).SetActive(true);
+        }
+
+        // ======================= 构建 =======================
+
+        void Build()
+        {
+            Teardown();
+
+            // 1. 外观来源
+            Texture2D tex = null;
+            Rect crop = new Rect(0f, 0f, 1f, 1f);
+            float scaleMul = sizeScale;
+            if (CharacterSpriteRegistry.Current != null && CharacterSpriteRegistry.Current.TryGet(artKey, out var entry))
+            {
+                tex = entry.texture;
+                _rig = entry;
+                scaleMul = 1f;
+            }
+            else
+            {
+                var loco = fallbackArchetype == Billboard25D.Archetype.QuadrupedIronjaw ? Locomotion.Quadruped
+                         : fallbackArchetype == Billboard25D.Archetype.WingedSeraph ? Locomotion.Hover
+                         : Locomotion.Biped;
+                _rig = CharacterSpriteRegistry.DefaultRig(loco, defaultHeight);
+                if (ConceptArtRegistry.Current == null || !ConceptArtRegistry.Current.TryGetBillboard(artKey, out tex, out crop))
+                {
+                    tex = RuntimeSpriteFactory.CreateCharacterCutoutTexture(artKey, fallbackBody, fallbackAccent, fallbackEye,
+                        loco == Locomotion.Quadruped, loco == Locomotion.Hover, out _);
+                    crop = new Rect(0f, 0f, 1f, 1f);
+                }
+            }
+            if (tex == null) return;
+
+            float aspect = (crop.width * tex.width) / Mathf.Max(1f, crop.height * tex.height);
+            _height = Mathf.Max(0.1f, _rig.worldHeight) * scaleMul;
+            _width = _height * aspect;
+            _hover = _rig.hoverHeight * scaleMul;
+
+            // 2. 地面：投影 + 阵营底圈
+            _ground = new GameObject("Ground").transform;
+            _ground.SetParent(transform, false);
+            float footprint = Mathf.Max(0.6f, _width * groundScale);
+            if (blobShadow) MakeGroundSprite("BlobShadow", ActorMaterialFactory.BlobShadow, Color.white, footprint * 1.05f, footprint * 0.5f, -2);
+            if (factionRing) MakeGroundSprite("FactionRing", ActorMaterialFactory.FactionRing, FactionColor(faction), footprint * 1.15f, footprint * 0.6f, -1);
+
+            // 3. 挂点层级
+            _rigRoot = new GameObject("RigRoot").transform;
+            _rigRoot.SetParent(transform, false);
+            _body = NewPivot("BodyRoot", _rigRoot, ToLocal(_rig.bodyPivot));
+            _head = NewPivot("HeadPivot", _body, ToLocal(_rig.head.pivot) - _body.localPosition);
+            _hand = NewPivot("HandPivot", _body, ToLocal(_rig.hand.pivot) - _body.localPosition);
+            _footPivot = NewPivot("FootPivot", _rigRoot, Vector3.zero);
+            _footL = NewPivot("FootL", _footPivot, ToLocal(_rig.footL.pivot));
+            _footR = NewPivot("FootR", _footPivot, ToLocal(_rig.footR.pivot));
+            _mutationRoot = NewPivot("MutationModules", _body, new Vector3(0f, 0f, -0.03f));
+            _bodyRest = _body.localPosition; _headRest = _head.localPosition; _handRest = _hand.localPosition;
+            _footLRest = _footL.localPosition; _footRRest = _footR.localPosition;
+
+            // 4. 蒙皮网格
+            var meshGo = new GameObject("SpriteMesh");
+            meshGo.transform.SetParent(_rigRoot, false);
+            _smr = meshGo.AddComponent<SkinnedMeshRenderer>();
+            var bones = new[] { _body, _head, _hand, _footL, _footR };
+            _mesh = BuildSkinnedMesh(crop, bones, meshGo.transform);
+            _smr.sharedMesh = _mesh;
+            _smr.bones = bones;
+            _smr.rootBone = _rigRoot;
+            _smr.updateWhenOffscreen = false;
+            _smr.localBounds = new Bounds(new Vector3(0f, _height * 0.5f + _hover, 0f), new Vector3(_width * 1.6f, _height * 1.6f, _width));
+            _smr.shadowCastingMode = ShadowCastingMode.On;
+            _smr.receiveShadows = true;
+            _mat = ActorMaterialFactory.CreateCutout(tex, "MatSprite_" + artKey);
+            _smr.sharedMaterial = _mat;
+
+            _built = true;
+            ApplyVisualParts(null);
+            LateUpdate(); // 立即摆好朝向，避免第一帧闪一下
+        }
+
+        void Teardown()
+        {
+            if (_ground != null) Destroy(_ground.gameObject);
+            if (_rigRoot != null) Destroy(_rigRoot.gameObject);
+            if (_mesh != null) Destroy(_mesh);
+            if (_mat != null) Destroy(_mat);
+            _mutationOverlays.Clear();
+            _built = false;
+        }
+
+        Vector3 ToLocal(Vector2 uv) => new Vector3((uv.x - 0.5f) * _width, uv.y * _height + _hover, 0f);
+
+        static Transform NewPivot(string name, Transform parent, Vector3 localPos)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.localPosition = localPos;
+            return t;
+        }
+
+        void MakeGroundSprite(string name, Sprite sprite, Color color, float sizeX, float sizeZ, int order)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(_ground, false);
+            go.transform.localPosition = new Vector3(0f, 0.015f + order * -0.002f, 0f);
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            go.transform.localScale = new Vector3(sizeX, sizeZ, 1f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.color = color;
+            sr.sortingOrder = order;
+            sr.shadowCastingMode = ShadowCastingMode.Off;
+            sr.receiveShadows = false;
+        }
+
+        static Color FactionColor(ActorFaction f)
+        {
+            switch (f)
+            {
+                case ActorFaction.Hero: return new Color(1f, 0.82f, 0.38f, 0.6f);      // 淡金
+                case ActorFaction.Companion: return new Color(0.35f, 0.68f, 1f, 0.55f); // 幽蓝
+                default: return new Color(0.85f, 0.12f, 0.10f, 0.6f);                  // 暗红
+            }
+        }
+
+        Mesh BuildSkinnedMesh(Rect crop, Transform[] bones, Transform meshTransform)
+        {
+            int cols = Mathf.Max(1, gridColumns), rows = Mathf.Max(1, gridRows);
+            int vcount = (cols + 1) * (rows + 1);
+            var verts = new Vector3[vcount];
+            var uvs = new Vector2[vcount];
+            var normals = new Vector3[vcount];
+            var weights = new BoneWeight[vcount];
+            var parts = new[] { _rig.head.rect, _rig.hand.rect, _rig.footL.rect, _rig.footR.rect };
+
+            for (int y = 0; y <= rows; y++)
+            for (int x = 0; x <= cols; x++)
+            {
+                int i = y * (cols + 1) + x;
+                var uv = new Vector2((float)x / cols, (float)y / rows);
+                verts[i] = ToLocal(uv);
+                uvs[i] = new Vector2(crop.x + uv.x * crop.width, crop.y + uv.y * crop.height);
+                normals[i] = Vector3.back;
+                weights[i] = Weigh(uv, parts);
+            }
+
+            var tris = new int[cols * rows * 6];
+            int t = 0;
+            for (int y = 0; y < rows; y++)
+            for (int x = 0; x < cols; x++)
+            {
+                int a = y * (cols + 1) + x, b = a + 1, c = a + cols + 1, d = c + 1;
+                tris[t++] = a; tris[t++] = c; tris[t++] = b;
+                tris[t++] = b; tris[t++] = c; tris[t++] = d;
+            }
+
+            var mesh = new Mesh { name = "SpriteMesh_" + artKey };
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.normals = normals;
+            mesh.triangles = tris;
+            mesh.boneWeights = weights;
+            var bind = new Matrix4x4[bones.Length];
+            for (int i = 0; i < bones.Length; i++) bind[i] = bones[i].worldToLocalMatrix * meshTransform.localToWorldMatrix;
+            mesh.bindposes = bind;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>骨骼索引：0 Body，1 Head，2 Hand，3 FootL，4 FootR。部位框内权重 1，向外 partFeather 线性衰减，其余归躯干。</summary>
+        BoneWeight Weigh(Vector2 uv, Rect[] parts)
+        {
+            var w = new Span4();
+            float strongest = 0f;
+            var pw = new float[4];
+            for (int p = 0; p < 4; p++)
+            {
+                pw[p] = PartWeight(parts[p], uv, partFeather);
+                strongest = Mathf.Max(strongest, pw[p]);
+            }
+            w.Add(0, 1f - strongest);
+            for (int p = 0; p < 4; p++) if (pw[p] > 0f) w.Add(p + 1, pw[p]);
+            return w.ToBoneWeight();
+        }
+
+        static float PartWeight(Rect r, Vector2 uv, float feather)
+        {
+            float dx = Mathf.Max(r.xMin - uv.x, 0f, uv.x - r.xMax);
+            float dy = Mathf.Max(r.yMin - uv.y, 0f, uv.y - r.yMax);
+            float d = Mathf.Sqrt(dx * dx + dy * dy);
+            return feather <= 0f ? (d <= 0f ? 1f : 0f) : Mathf.Clamp01(1f - d / feather);
+        }
+
+        /// <summary>保留权重最大的 4 个骨骼并归一化。</summary>
+        struct Span4
+        {
+            int _n;
+            int i0, i1, i2, i3, i4;
+            float w0, w1, w2, w3, w4;
+
+            public void Add(int index, float weight)
+            {
+                if (weight <= 0f) return;
+                switch (_n)
+                {
+                    case 0: i0 = index; w0 = weight; break;
+                    case 1: i1 = index; w1 = weight; break;
+                    case 2: i2 = index; w2 = weight; break;
+                    case 3: i3 = index; w3 = weight; break;
+                    default: i4 = index; w4 = weight; break;
+                }
+                _n++;
+            }
+
+            public BoneWeight ToBoneWeight()
+            {
+                var idx = new[] { i0, i1, i2, i3, i4 };
+                var wt = new[] { w0, w1, w2, w3, w4 };
+                int n = Mathf.Min(_n, 5);
+                Array.Sort(wt, idx, 0, n);  // 升序
+                Array.Reverse(wt, 0, n);
+                Array.Reverse(idx, 0, n);
+                n = Mathf.Min(n, 4);
+                float sum = 0f;
+                for (int k = 0; k < n; k++) sum += wt[k];
+                if (sum <= 0f) return new BoneWeight { boneIndex0 = 0, weight0 = 1f };
+                var bw = new BoneWeight();
+                if (n > 0) { bw.boneIndex0 = idx[0]; bw.weight0 = wt[0] / sum; }
+                if (n > 1) { bw.boneIndex1 = idx[1]; bw.weight1 = wt[1] / sum; }
+                if (n > 2) { bw.boneIndex2 = idx[2]; bw.weight2 = wt[2] / sum; }
+                if (n > 3) { bw.boneIndex3 = idx[3]; bw.weight3 = wt[3] / sum; }
+                return bw;
+            }
+        }
+
+        // ======================= 每帧动效 =======================
+
+        void LateUpdate()
+        {
+            if (!_built) return;
+            float dt = Time.deltaTime;
+            float t = Time.time;
+
+            // 朝向镜头：只取镜头的水平方向（Y 轴 Billboard，不随俯仰压扁），再整体后仰
+            if (_cam == null) _cam = Camera.main;
+            if (_cam != null)
+            {
+                Vector3 toCam = _cam.transform.position - transform.position;
+                toCam.y = 0f;
+                if (toCam.sqrMagnitude > 0.0001f)
+                    transform.rotation = Quaternion.LookRotation(-toCam.normalized, Vector3.up) * Quaternion.Euler(backTiltDegrees, 0f, 0f);
+            }
+            _ground.rotation = Quaternion.identity;
+            _ground.position = transform.position;
+
+            // 速度：Actor 停止上报后自然归零
+            if (Time.time - _velStamp > 0.15f) _targetVel = Vector3.zero;
+            _vel = Vector3.Lerp(_vel, _targetVel, 1f - Mathf.Exp(-12f * dt));
+            float speed01 = Mathf.Clamp01(_vel.magnitude / Mathf.Max(0.01f, anim.runSpeedReference));
+            _moveBlend = Mathf.MoveTowards(_moveBlend, speed01 > 0.05f ? speed01 : 0f, dt * 4f);
+            float dx = Vector3.Dot(_vel, CameraRight());
+            if (Mathf.Abs(dx) > 0.15f && _attackT < 0f) _facing = Mathf.Sign(dx);
+
+            // 左右翻转：缩放 X 平滑过渡（看起来像转身）
+            float targetFlip = _facing * _rig.baseFacing;
+            _flip = Mathf.MoveTowards(_flip, targetFlip, dt * 2f / Mathf.Max(0.01f, flipTime));
+            float fx = Mathf.Abs(_flip) < 0.06f ? 0.06f * Mathf.Sign(targetFlip) : _flip;
+            _rigRoot.localScale = new Vector3(fx, 1f, 1f);
+
+            float fwd = _rig.baseFacing;          // 立绘空间里的“向前”
+            float blend = _moveBlend;
+            float idle = 1f - blend;
+            float H = _height;
+            _phase += dt * anim.stepFrequency * Mathf.PI * 2f * Mathf.Max(blend, 0f);
+            float s = Mathf.Sin(_phase);
+
+            // ---- 攻击曲线 ----
+            float atkHand = 0f, atkHead = 0f, atkBody = 0f, atkReach = 0f;
+            if (_attackT >= 0f)
+            {
+                _attackT += dt;
+                float w = anim.attackWindup, k = anim.attackStrike, r = anim.attackRecover;
+                if (_attackT < w)
+                {
+                    float e = Smooth(_attackT / w);
+                    atkHand = anim.attackWindupAngle * e; atkHead = anim.headWindupAngle * e; atkBody = anim.bodyWindupAngle * e;
+                }
+                else if (_attackT < w + k)
+                {
+                    float e = Smooth((_attackT - w) / k);
+                    atkHand = Mathf.Lerp(anim.attackWindupAngle, -anim.attackStrikeAngle, e);
+                    atkHead = Mathf.Lerp(anim.headWindupAngle, -anim.headWindupAngle * 0.6f, e);
+                    atkBody = Mathf.Lerp(anim.bodyWindupAngle, -anim.bodyWindupAngle, e);
+                    atkReach = anim.attackReach * e;
+                }
+                else if (_attackT < w + k + r)
+                {
+                    float e = Smooth((_attackT - w - k) / r);
+                    atkHand = Mathf.Lerp(-anim.attackStrikeAngle, 0f, e);
+                    atkHead = Mathf.Lerp(-anim.headWindupAngle * 0.6f, 0f, e);
+                    atkBody = Mathf.Lerp(-anim.bodyWindupAngle, 0f, e);
+                    atkReach = Mathf.Lerp(anim.attackReach, 0f, e);
+                }
+                else _attackT = -1f;
+            }
+
+            // ---- 受击：泛白 + 错位回弹 ----
+            if (_flashT > 0f)
+            {
+                _flashT -= dt;
+                if (_mat != null && _mat.HasProperty(ActorMaterialFactory.EmissionColor))
+                    _mat.SetColor(ActorMaterialFactory.EmissionColor, _flashT > 0f ? _flashColor * hitFlashIntensity : Color.black);
+            }
+            _jitter = Mathf.MoveTowards(_jitter * Mathf.Exp(-anim.hitRecover * dt), 0f, dt * 0.5f);
+            float jA = anim.hitJitterAngle * _jitter;
+            float jO = anim.hitJitterOffset * H * _jitter;
+
+            // ---- 躯干 ----
+            float breath = Mathf.Sin(t * anim.breathFrequency * Mathf.PI * 2f);
+            float bob, bodyAngle;
+            if (_rig.locomotion == Locomotion.Hover)
+            {
+                bob = Mathf.Sin(t * anim.hoverBobFrequency * Mathf.PI * 2f) * anim.hoverBobHeight * H;
+                bodyAngle = -anim.leanAngle * 0.6f * blend * fwd;
+            }
+            else
+            {
+                bob = Mathf.Abs(s) * anim.bobHeight * H * blend + breath * anim.breathAmount * H * idle;
+                bodyAngle = -anim.leanAngle * blend * fwd;
+            }
+            _body.localPosition = _bodyRest + new Vector3(jO * _jitterSigns.x, bob + jO * _jitterSigns.y, 0f);
+            _body.localRotation = Quaternion.Euler(0f, 0f, bodyAngle + atkBody * fwd + jA * _jitterSigns.z);
+
+            // ---- 头部：呼吸点头 + 警觉微转 + 移动时朝前注视 + 攻击后仰 / 压低 ----
+            float alert = (Mathf.PerlinNoise(t * anim.alertTurnSpeed, _noiseSeed) * 2f - 1f) * anim.alertTurnAngle;
+            float headAngle = (breath * anim.idleHeadAngle + alert) * idle
+                              - anim.lookTiltAngle * blend * fwd
+                              + atkHead * fwd
+                              + jA * _jitterSigns.w;
+            _head.localRotation = Quaternion.Euler(0f, 0f, headAngle);
+            _head.localPosition = _headRest + new Vector3(
+                _rig.locomotion == Locomotion.Quadruped ? atkReach * H * fwd : 0f,  // 四足扑咬：头部前探
+                jO * _jitterSigns.x, 0f);
+
+            // ---- 手 / 武器 / 前爪 ----
+            float handAngle, handLift = 0f;
+            if (_rig.locomotion == Locomotion.Quadruped)
+            {
+                handAngle = anim.stepAngle * s * blend;                                  // 前爪也是一条腿
+                handLift = Mathf.Max(0f, s) * anim.stepLift * H * blend;
+            }
+            else
+            {
+                handAngle = anim.armSwing * Mathf.Sin(_phase + Mathf.PI) * blend
+                            + Mathf.Sin(t * 0.9f + _noiseSeed) * 1.5f * idle;              // 持械微晃
+            }
+            _hand.localRotation = Quaternion.Euler(0f, 0f, handAngle + atkHand * fwd - jA * _jitterSigns.y);
+            _hand.localPosition = _handRest + new Vector3(atkReach * H * fwd, handLift, 0f);
+
+            // ---- 脚 / 四肢 / 翅膀 ----
+            switch (_rig.locomotion)
+            {
+                case Locomotion.Hover:
+                {
+                    float flap = Mathf.Sin(t * anim.wingFlapFrequency * (1f + blend) * Mathf.PI * 2f) * anim.wingFlapAngle;
+                    _footL.localRotation = Quaternion.Euler(0f, 0f, flap + jA * _jitterSigns.x);
+                    _footR.localRotation = Quaternion.Euler(0f, 0f, -flap - jA * _jitterSigns.y);
+                    _footL.localPosition = _footLRest + new Vector3(0f, bob, 0f);
+                    _footR.localPosition = _footRRest + new Vector3(0f, bob, 0f);
+                    break;
+                }
+                case Locomotion.Quadruped:
+                {
+                    float sL = Mathf.Sin(_phase + Mathf.PI);          // 另一条前腿与前爪反相
+                    float sR = Mathf.Sin(_phase + Mathf.PI * 0.5f);   // 后腿错开 1/4 周期
+                    _footL.localRotation = Quaternion.Euler(0f, 0f, anim.stepAngle * sL * blend);
+                    _footR.localRotation = Quaternion.Euler(0f, 0f, anim.stepAngle * sR * blend);
+                    _footL.localPosition = _footLRest + new Vector3(0f, Mathf.Max(0f, sL) * anim.stepLift * H * blend, 0f);
+                    _footR.localPosition = _footRRest + new Vector3(0f, Mathf.Max(0f, sR) * anim.stepLift * H * blend, 0f);
+                    break;
+                }
+                default:
+                {
+                    _footL.localRotation = Quaternion.Euler(0f, 0f, anim.stepAngle * s * blend);
+                    _footR.localRotation = Quaternion.Euler(0f, 0f, -anim.stepAngle * s * blend);
+                    _footL.localPosition = _footLRest + new Vector3(0f, Mathf.Max(0f, s) * anim.stepLift * H * blend, 0f);
+                    _footR.localPosition = _footRRest + new Vector3(0f, Mathf.Max(0f, -s) * anim.stepLift * H * blend, 0f);
+                    break;
+                }
+            }
+        }
+
+        static float Smooth(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
+        static float RandSign() => UnityEngine.Random.value < 0.5f ? -1f : 1f;
+
+        Vector3 CameraRight()
+        {
+            if (_cam == null) _cam = Camera.main;
+            if (_cam == null) return Vector3.right;
+            var r = _cam.transform.right; r.y = 0f;
+            return r.sqrMagnitude > 0.0001f ? r.normalized : Vector3.right;
+        }
+
+        GameObject GetOrCreateMutationOverlay(string partId)
+        {
+            if (_mutationOverlays.TryGetValue(partId, out var existing) && existing != null) return existing;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "Part_" + partId;
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            go.transform.SetParent(_mutationRoot, false);
+
+            Color c = new Color(0.85f, 0.32f, 0.12f);
+            Vector3 pos = new Vector3(0f, _height * 0.08f, 0f);
+            Vector3 scale = new Vector3(0.22f, 0.18f, 0.08f) * sizeScale;
+            if (partId.Contains("spore")) { c = new Color(0.68f, 0.25f, 0.92f); pos = new Vector3(0.05f, _height * 0.2f, 0f); }
+            else if (partId.Contains("void") || partId.Contains("halo")) { c = new Color(0.42f, 0.12f, 0.85f); pos = new Vector3(0f, _height * 0.3f, 0f); }
+            else if (partId.Contains("furnace") || partId.Contains("magma")) { c = new Color(1f, 0.45f, 0.1f); }
+            go.transform.localPosition = pos;
+            go.transform.localScale = scale;
+            var r = go.GetComponent<Renderer>();
+            if (r != null)
+            {
+                var m = new Material(ShaderLibrary.Unlit);
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+                if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+                r.sharedMaterial = m;
+            }
+            _mutationOverlays[partId] = go;
+            return go;
+        }
+    }
+}

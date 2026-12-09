@@ -100,5 +100,71 @@ namespace SOA.Tests
             })).Validate();
             Assert.That(string.Join("\n", errors), Does.Contain("fusion_nobody: 融合形态 key 必须是 fusion_<伙伴 id>"));
         }
+        static string FindSpritesRoot()
+        {
+            var d = new DirectoryInfo(Directory.GetCurrentDirectory());
+            while (d != null)
+            {
+                var p = Path.Combine(d.FullName, "Assets", "_Project", "Art", "Sprites");
+                if (Directory.Exists(p)) return p;
+                d = d.Parent;
+            }
+            Assert.Ignore("未找到 Assets/_Project/Art/Sprites（非仓库环境）");
+            return null;
+        }
+
+        [Test]
+        public void EverySpriteEntry_PointsToExistingPng_AndHasRig()
+        {
+            var db = TestConfig.Load();
+            var root = FindSpritesRoot();
+            int count = 0;
+            foreach (var a in db.Raw.art)
+            {
+                if (string.IsNullOrEmpty(a.sprite)) continue;
+                count++;
+                Assert.That(File.Exists(Path.Combine(root, a.sprite)), Is.True, $"{a.key} → {a.sprite} 不存在");
+                Assert.That(a.sprite, Does.EndWith(".png"), "立绘必须是去底后的 PNG: " + a.key);
+                Assert.That(a.rig, Is.Not.Null, "立绘缺少 rig: " + a.key);
+            }
+            Assert.That(count, Is.GreaterThanOrEqualTo(4));
+        }
+
+        [Test]
+        public void SpriteRigs_ParsedFromJson()
+        {
+            var db = TestConfig.Load();
+            var jaw = db.Art("ironjaw").rig;
+            Assert.That(jaw.locomotion, Is.EqualTo(Locomotion.Quadruped));
+            Assert.That(jaw.baseFacing, Is.EqualTo(-1));
+            Assert.That(db.Art("weeping_halo").rig.locomotion, Is.EqualTo(Locomotion.Hover));
+            Assert.That(db.Art("weeping_halo").rig.hoverHeight, Is.GreaterThan(0f));
+            Assert.That(db.Art("ash").rig.head.pivot.Length, Is.EqualTo(2));
+            Assert.That(db.Art("boss_rust_tyrant").sprite, Is.EqualTo("Characters/boss_rust_tyrant.png"));
+        }
+
+        [Test]
+        public void Validate_RejectsBadRig()
+        {
+            var bad = new SpriteRigDef
+            {
+                baseFacing = 0,
+                worldHeight = 0f,
+                head = new RigPartDef { rect = new[] { 0.9f, 0.9f, 0.5f, 0.5f }, pivot = new[] { 0.5f, 0.5f } },
+                hand = new RigPartDef { rect = new[] { 0.1f, 0.1f, 0.2f, 0.2f }, pivot = new[] { 1.5f } },
+                footL = null,
+                footR = new RigPartDef { rect = new[] { 0.1f, 0.0f, 0.2f, 0.2f }, pivot = new[] { 0.2f, 0.2f } },
+            };
+            var errors = new ConfigDatabase(MinimalConfigWithArt(new ArtEntryDef
+            {
+                key = "boss_x", kind = ArtKind.Monster, concept = "x.jpeg", sprite = "Characters/x.png", rig = bad,
+            })).Validate();
+            string all = string.Join("\n", errors);
+            Assert.That(all, Does.Contain("rig.baseFacing 只能是 1 或 -1"));
+            Assert.That(all, Does.Contain("rig.worldHeight 必须大于 0"));
+            Assert.That(all, Does.Contain("rig.head.rect 超出 0~1 的 UV 范围"));
+            Assert.That(all, Does.Contain("rig.hand.pivot 必须是 [u, v] 两个数"));
+            Assert.That(all, Does.Contain("rig.footL 缺失"));
+        }
     }
 }

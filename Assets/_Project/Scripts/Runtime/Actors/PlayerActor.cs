@@ -28,7 +28,7 @@ namespace SOA.Runtime
         [SerializeField] LayerMask tapMask = ~0;
 
         CharacterController _cc;
-        Billboard25D _billboard;
+        IActorView _view;
         float _whistleTimer;
         float _rollTimer;
         float _rollCdTimer;
@@ -45,7 +45,7 @@ namespace SOA.Runtime
         void Awake()
         {
             _cc = GetComponent<CharacterController>();
-            _billboard = GetComponentInChildren<Billboard25D>(true);
+            _view = ActorViews.Find(this);
             if (cam == null) cam = Camera.main;
         }
 
@@ -79,11 +79,13 @@ namespace SOA.Runtime
             {
                 _rollTimer -= Time.deltaTime;
                 _cc.SimpleMove(_rollDir * rollSpeed);
+                _view?.SetMoveVelocity(_rollDir * rollSpeed);
             }
             else
             {
                 if (dir.sqrMagnitude > 0.01f) transform.forward = dir.normalized;
                 _cc.SimpleMove(dir * moveSpeed);
+                _view?.SetMoveVelocity(dir * moveSpeed);
             }
 
             if (_whistleTimer > 0f && (_whistleTimer -= Time.deltaTime) <= 0f)
@@ -193,6 +195,7 @@ namespace SOA.Runtime
             var s = GameBootstrap.Session;
             if (s == null || target == null || !target.IsAlive) return;
 
+            _view?.TriggerAttack(target.transform.position);
             var to = target.transform.position - transform.position;
             to.y = 0f;
             if (to.sqrMagnitude > 0.01f) transform.forward = to.normalized;
@@ -210,7 +213,7 @@ namespace SOA.Runtime
 
         void SyncFusionVisual()
         {
-            if (_billboard == null) return;
+            if (_view == null) return;
             var s = GameBootstrap.Session;
             string desired = "ash";
             if (s != null && Fused && s.Fusion.Partner != null)
@@ -218,7 +221,7 @@ namespace SOA.Runtime
             if (desired != _activeVisualKey)
             {
                 _activeVisualKey = desired;
-                _billboard.SetSpriteId(desired);
+                _view.Initialize(desired);
             }
         }
 
@@ -246,6 +249,7 @@ namespace SOA.Runtime
         {
             if (dir.sqrMagnitude < 0.01f) return;
             transform.forward = dir.normalized;
+            _view?.TriggerAttack(transform.position + dir.normalized * 2f);
             float half = slashArcDegrees * 0.5f;
             foreach (var e in EnemyActor.All.ToArray())
             {
@@ -269,6 +273,7 @@ namespace SOA.Runtime
             var s = GameBootstrap.Session;
             if (s == null || IsRolling) return; // 翻滚短暂无敌帧
             LastHitTime = Time.time;
+            _view?.TriggerHit();
             s.Fusion.AddGauge(damage * 0.5f);
             CombatFeedbackBus.RaiseDamagePopup(transform.position + Vector3.up * 1.8f, damage, false, true);
             var outcome = s.DamagePlayer(damage, out var sacrificed);

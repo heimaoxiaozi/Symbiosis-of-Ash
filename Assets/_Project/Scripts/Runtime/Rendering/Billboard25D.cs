@@ -11,7 +11,7 @@ namespace SOA.Runtime
     /// - 使用支持法线贴图与 Alpha Clipping 的 URP Lit / Standard 材质，实时响应冷月光方向光与安全屋暖篝火点光源，并向地面投射双面阴影；
     /// - 内置可替换变异模块子节点（对应 CompanionInstance.visualParts / OrganDevoured 事件）。
     /// </summary>
-    public class Billboard25D : MonoBehaviour
+    public class Billboard25D : MonoBehaviour, IActorView
     {
         public enum Archetype { HumanoidAsh, QuadrupedIronjaw, WingedSeraph, EnemyGhoul, BossTyrant }
 
@@ -103,6 +103,13 @@ namespace SOA.Runtime
                 overlay.SetActive(true);
             }
         }
+
+        // ---- IActorView（旧版概念卡片：只支持换外观和受击闪烁，其余为空实现）----
+        public void Initialize(string artKey) => SetSpriteId(artKey);
+        public void SetMoveVelocity(Vector3 velocity) { }
+        public void TriggerAttack(Vector3 targetPos) { }
+        public void TriggerHit() => Flash(Color.white, 0.08f);
+        public void SetFacing(float dirX) { }
 
         public void Flash(Color flashColor, float duration)
         {

@@ -286,6 +286,9 @@ namespace SOA.Core.Data
                 }
                 ValidateCrop(errors, a.key, "billboardCrop", a.billboardCrop);
                 ValidateCrop(errors, a.key, "portraitCrop", a.portraitCrop);
+                if (a.rig != null) ValidateRig(errors, a.key, a.rig);
+                if (a.rig != null && string.IsNullOrEmpty(a.sprite))
+                    errors.Add($"art {a.key}: 配了 rig 却没有 sprite（rig 只对游戏内立绘生效）");
             }
             if (Raw.art.Count == 0) return; // 未提供 art.json 时不强制（便于最小化测试配置）
             foreach (var c in Raw.companions)
@@ -294,6 +297,30 @@ namespace SOA.Core.Data
                 if (m.rank == MonsterRank.Boss && !_art.ContainsKey(m.id)) errors.Add($"首领 {m.id} 缺少概念图映射（art.json）");
             foreach (var z in Raw.zones)
                 if (!_art.ContainsKey(z.zoneId)) errors.Add($"生态区 {z.zoneId} 缺少概念图映射（art.json）");
+        }
+
+        static void ValidateRig(List<string> errors, string key, SpriteRigDef rig)
+        {
+            if (rig.baseFacing != 1 && rig.baseFacing != -1) errors.Add($"art {key}: rig.baseFacing 只能是 1 或 -1");
+            if (rig.worldHeight <= 0f) errors.Add($"art {key}: rig.worldHeight 必须大于 0");
+            ValidatePoint(errors, key, "rig.bodyPivot", rig.bodyPivot);
+            ValidatePart(errors, key, "head", rig.head);
+            ValidatePart(errors, key, "hand", rig.hand);
+            ValidatePart(errors, key, "footL", rig.footL);
+            ValidatePart(errors, key, "footR", rig.footR);
+        }
+
+        static void ValidatePart(List<string> errors, string key, string name, RigPartDef part)
+        {
+            if (part == null) { errors.Add($"art {key}: rig.{name} 缺失"); return; }
+            ValidateCrop(errors, key, "rig." + name + ".rect", part.rect);
+            ValidatePoint(errors, key, "rig." + name + ".pivot", part.pivot);
+        }
+
+        static void ValidatePoint(List<string> errors, string key, string field, float[] p)
+        {
+            if (p == null || p.Length != 2) { errors.Add($"art {key}: {field} 必须是 [u, v] 两个数"); return; }
+            if (p[0] < 0f || p[0] > 1f || p[1] < 0f || p[1] > 1f) errors.Add($"art {key}: {field} 超出 0~1 的 UV 范围");
         }
 
         static void ValidateCrop(List<string> errors, string key, string field, float[] r)

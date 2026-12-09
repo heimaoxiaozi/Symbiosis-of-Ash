@@ -58,7 +58,7 @@ namespace SOA.Runtime
         PlayerActor _player;
         float _cooldown;
         float _flashTimer;
-        Billboard25D _billboard;
+        IActorView _view;
         Renderer[] _renderers;
         Color[] _baseColors;
 
@@ -74,7 +74,7 @@ namespace SOA.Runtime
         void Start()
         {
             _player = FindObjectOfType<PlayerActor>();
-            _billboard = GetComponentInChildren<Billboard25D>(true);
+            _view = ActorViews.Find(this);
             _renderers = GetComponentsInChildren<Renderer>(true);
             _baseColors = new Color[_renderers.Length];
             for (int i = 0; i < _renderers.Length; i++)
@@ -102,11 +102,13 @@ namespace SOA.Runtime
             {
                 transform.position += to.normalized * moveSpeed * Time.deltaTime;
                 transform.forward = to.normalized;
+                _view?.SetMoveVelocity(to.normalized * moveSpeed);
             }
             else if (_cooldown <= 0f)
             {
                 _cooldown = attackInterval;
                 LastAttackTime = Time.time;
+                _view?.TriggerAttack(_player.transform.position);
                 _player.ReceiveHit(attackDamage);
             }
         }
@@ -137,9 +139,12 @@ namespace SOA.Runtime
         void TriggerHitFlash(bool critical)
         {
             _flashTimer = critical ? 0.16f : 0.09f;
-            if (_billboard != null)
+            if (_view != null)
             {
-                _billboard.Flash(critical ? new Color(1f, 0.35f, 0.25f) : Color.white, _flashTimer);
+                var viewFlash = critical ? new Color(1f, 0.35f, 0.25f) : Color.white;
+                if (_view is BillboardSpriteView sv) sv.Flash(viewFlash, _flashTimer);
+                else if (_view is Billboard25D bb) bb.Flash(viewFlash, _flashTimer);
+                else _view.TriggerHit();
                 return;
             }
             if (_renderers == null) return;
@@ -154,7 +159,7 @@ namespace SOA.Runtime
 
         void RestoreTint()
         {
-            if (_billboard != null) return;
+            if (_view != null) return;
             if (_renderers == null || _baseColors == null) return;
             for (int i = 0; i < _renderers.Length; i++)
             {

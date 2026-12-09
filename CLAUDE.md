@@ -12,13 +12,14 @@
 1. **`Assets/_Project/Scripts/Core` 是纯 C#**：`SOA.Core.asmdef` 设置了 `noEngineReferences: true`，禁止 `using UnityEngine` / `UnityEditor`。所有玩法规则、数值、状态机、AI 打分只写在 Core。
 2. **Runtime 只做三件事**：读输入、做空间查询（距离、射线、敌人计数）并填进 Core、把 Core 的结果表现出来。不在 MonoBehaviour 里写规则判断或硬编码数值。
    - 运行时动态创建材质一律用 `ShaderLibrary.Lit / Unlit / Sprite`（来自 `Data/RenderingShaders.asset`），**不要用 `Shader.Find`**：没被引用的 Shader 打包时会被剔除，真机上显示成粉色。
-3. **统一入口**：Runtime 脚本之间不互相持有规则状态，一律通过 `GameBootstrap.Session`（`GameSession`）访问。伙伴出招走 `GameSession.ExecuteCompanionSkill`，主角受伤走 `GameSession.DamagePlayer`，吞噬器官走 `GameSession.DevourOrgan`。
-4. **数据驱动**：伙伴、招式、食物、食谱、器官、编制规则都在 `Assets/StreamingAssets/Config/*.json`。新增内容只改 JSON；新增一种 AI 输入信号，就在 `ContextKey` 加枚举，并在 `CompanionAgent.Fill()` 填值。JSON 字段用 camelCase，枚举写字符串。
+3. **角色外观只走 `IActorView`**（`Initialize / SetMoveVelocity / TriggerAttack / TriggerHit / SetFacing`）：默认实现 `BillboardSpriteView`（2.5D 立绘蒙皮 + 头手脚程序化动效），以后接 Spine 就另写一个实现，Actor 和 Core 都不用改。
+4. **统一入口**：Runtime 脚本之间不互相持有规则状态，一律通过 `GameBootstrap.Session`（`GameSession`）访问。伙伴出招走 `GameSession.ExecuteCompanionSkill`，主角受伤走 `GameSession.DamagePlayer`，吞噬器官走 `GameSession.DevourOrgan`。
+5. **数据驱动**：伙伴、招式、食物、食谱、器官、编制规则都在 `Assets/StreamingAssets/Config/*.json`。新增内容只改 JSON；新增一种 AI 输入信号，就在 `ContextKey` 加枚举，并在 `CompanionAgent.Fill()` 填值。JSON 字段用 camelCase，枚举写字符串。
    - **图片资产 ↔ 配置 id** 只在 `art.json` 维护（key、概念图路径、裁切）；**显示名**只在各配置的 `nameZh` / `nameEn`；**`id` 一旦进了存档就不能改**，改名只改显示名。改 art.json 后在 Unity 里点 SOA → Rebuild Concept Art Registry。
-5. **事件解耦**：剧情、演出、音效订阅 `EventBus` 事件（`Core/Common/GameEvents.cs`），不改战斗代码。
-6. **GDD 硬约束**：随行 1 主角 + 最多 2 伙伴；总持有上限 5（随行 2 + 驻守 3）；每只伙伴 2~4 个自动招式；招式分初生、成熟、灾厄三段；不用捕捉概率；不用等级经验条（改用异变阶位 I~V + 基因稳定度）。`ConfigDatabase.Validate()` 会检查其中一部分。
-7. **C# 9 兼容**：不用 file-scoped namespace、record、global using 等 C# 10+ 特性（保持与 Unity 2022.3 / Unity 6 都兼容）。
-8. **文件删除**：不要直接删除用户的文件，要删的移进 `_to_delete/`（已被 .gitignore 忽略），让用户自己确认后删除。
+6. **事件解耦**：剧情、演出、音效订阅 `EventBus` 事件（`Core/Common/GameEvents.cs`），不改战斗代码。
+7. **GDD 硬约束**：随行 1 主角 + 最多 2 伙伴；总持有上限 5（随行 2 + 驻守 3）；每只伙伴 2~4 个自动招式；招式分初生、成熟、灾厄三段；不用捕捉概率；不用等级经验条（改用异变阶位 I~V + 基因稳定度）。`ConfigDatabase.Validate()` 会检查其中一部分。
+8. **C# 9 兼容**：不用 file-scoped namespace、record、global using 等 C# 10+ 特性（保持与 Unity 2022.3 / Unity 6 都兼容）。
+9. **文件删除**：不要直接删除用户的文件，要删的移进 `_to_delete/`（已被 .gitignore 忽略），让用户自己确认后删除。
 
 ## 验证命令
 
@@ -44,6 +45,7 @@ Assets/_Project/Scripts/Editor/    菜单 SOA → Build Combat Sandbox
 Assets/_Project/Tests/EditMode/    NUnit 测试
 Assets/StreamingAssets/Config/     rules / companions / skills / diets / organs / encounters / art .json
 Assets/_Project/Art/Concept/       概念设定图（参考 + 开发包占位；正式包由 StripConceptArtOnRelease 剔除）
+Assets/_Project/Art/Sprites/Characters/  游戏内去底立绘（正式资源）：art.json 的 sprite + rig 字段引用
 tools/CoreTests/                   Unity 外跑测试的 NUnitLite 控制台程序
 docs/                              GDD.md、ARCHITECTURE.md
 ```

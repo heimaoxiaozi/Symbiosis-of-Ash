@@ -27,5 +27,49 @@ namespace SOA.Core.Data
         public string concept;
         public float[] billboardCrop = { 0f, 0f, 1f, 1f };
         public float[] portraitCrop = { 0.15f, 0.45f, 0.7f, 0.5f };
+
+        /// <summary>
+        /// 游戏内立绘（相对 Assets/_Project/Art/Sprites/，如 "Characters/hero_ash.png"）。
+        /// 有值时 BillboardSpriteView 优先使用立绘；为空则回退到概念图裁切，再回退到程序化剪影。
+        /// </summary>
+        public string sprite;
+
+        /// <summary>立绘的分部位绑定（头 / 手 / 左右脚）。为空时使用通用人形默认值。</summary>
+        public SpriteRigDef rig;
+    }
+
+    /// <summary>移动方式，决定 FootPivot 的动作模式。</summary>
+    public enum Locomotion
+    {
+        Biped,      // 双足：左右脚交替
+        Quadruped,  // 四足：手（前爪）与脚（另一前腿 / 后腿）按相位交替
+        Hover,      // 悬浮：左右“脚”当作左右翼对称拍动，整体上下浮动
+    }
+
+    /// <summary>
+    /// 一张立绘的分部位绑定。所有坐标为立绘内的归一化 UV（0~1，原点左下）。
+    /// rect = [x, y, w, h]：该部位覆盖的区域（顶点权重 1，向外羽化）；pivot = [u, v]：该部位的转动关节点。
+    /// </summary>
+    public class SpriteRigDef
+    {
+        public Locomotion locomotion = Locomotion.Biped;
+        /// <summary>立绘原图朝向：1 = 面朝右，-1 = 面朝左。用于翻转与“向前”动作的方向。</summary>
+        public int baseFacing = 1;
+        /// <summary>游戏内高度（米）。宽度按图片宽高比自动计算。</summary>
+        public float worldHeight = 2f;
+        /// <summary>悬浮离地高度（米），仅 Hover 使用。</summary>
+        public float hoverHeight = 0f;
+        /// <summary>躯干转动点（髋部），用于整体前倾与颠簸。</summary>
+        public float[] bodyPivot = { 0.5f, 0.42f };
+        public RigPartDef head;
+        public RigPartDef hand;
+        public RigPartDef footL;
+        public RigPartDef footR;
+    }
+
+    public class RigPartDef
+    {
+        public float[] rect;
+        public float[] pivot;
     }
 }

@@ -35,8 +35,10 @@ namespace SOA.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
-            // 1. 扫描 29 张概念图并更新 ConceptArtRegistry 资产
+            // 1. 按 art.json 更新概念图注册表与立绘注册表（立绘：Art/Sprites/Characters，去底 + 分部位绑定）
             var conceptRegistry = ConceptArtRegistryBuilder.BuildOrUpdate();
+            var spriteRegistry = CharacterSpriteRegistryBuilder.BuildOrUpdate();
+            var renderingShaders = AssetDatabase.LoadAssetAtPath<RenderingShaders>(GameBootstrap.RenderingShadersPath);
 
             // 2. 场景环境：地面、废墟立柱、暗黑体积雾占位、冷暖双光源
             BuildEnvironmentAndDualLights();
@@ -46,6 +48,8 @@ namespace SOA.EditorTools
             var boot = root.AddComponent<GameBootstrap>();
             var bso = new SerializedObject(boot);
             bso.FindProperty("conceptArtRegistry").objectReferenceValue = conceptRegistry;
+            bso.FindProperty("characterSpriteRegistry").objectReferenceValue = spriteRegistry;
+            if (renderingShaders != null) bso.FindProperty("renderingShaders").objectReferenceValue = renderingShaders;
             var grant = bso.FindProperty("grantOnStart");
             grant.arraySize = 2;
             grant.GetArrayElementAtIndex(0).stringValue = "ironjaw";
@@ -66,7 +70,7 @@ namespace SOA.EditorTools
             cc.height = 2.0f;
             cc.radius = 0.45f;
             var pa = playerGo.AddComponent<PlayerActor>();
-            AttachBillboard(playerGo.transform, "ash", Billboard25D.Archetype.HumanoidAsh,
+            AttachBillboard(playerGo.transform, "ash", ActorFaction.Hero, Billboard25D.Archetype.HumanoidAsh,
                 new Color(0.28f, 0.32f, 0.38f), new Color(0.75f, 0.22f, 0.24f), new Color(1f, 0.72f, 0.35f), new Vector2(1.7f, 2.2f));
 
             var camGo = Camera.main.gameObject;
@@ -204,7 +208,7 @@ namespace SOA.EditorTools
         {
             var go = new GameObject(name);
             go.transform.position = new Vector3((int)side * 1.9f, 0f, -1.3f);
-            AttachBillboard(go.transform, spriteId, arch, body, accent, eye, size);
+            AttachBillboard(go.transform, spriteId, ActorFaction.Companion, arch, body, accent, eye, size);
 
             var agent = go.AddComponent<CompanionAgent>();
             var so = new SerializedObject(agent);
@@ -214,22 +218,27 @@ namespace SOA.EditorTools
             return agent;
         }
 
-        static Billboard25D AttachBillboard(Transform parent, string spriteId, Billboard25D.Archetype arch,
-            Color body, Color accent, Color eye, Vector2 size)
+        /// <summary>
+        /// 挂 2.5D 立绘表现：BillboardSpriteView（竖直 Y 轴朝向 + 后仰 15° + 脚底投影 / 阵营底圈 + 头手脚分部位动效）。
+        /// 有立绘时按 art.json 的 rig.worldHeight 取尺寸；size / 颜色只用于缺图时的回退剪影。
+        /// </summary>
+        static BillboardSpriteView AttachBillboard(Transform parent, string spriteId, ActorFaction faction,
+            Billboard25D.Archetype arch, Color body, Color accent, Color eye, Vector2 size)
         {
             var holder = new GameObject("Visual_25D");
             holder.transform.SetParent(parent, false);
             holder.transform.localPosition = Vector3.zero;
-            var bb = holder.AddComponent<Billboard25D>();
-            var so = new SerializedObject(bb);
-            so.FindProperty("spriteId").stringValue = spriteId;
-            so.FindProperty("archetype").enumValueIndex = (int)arch;
-            so.FindProperty("bodyColor").colorValue = body;
-            so.FindProperty("accentColor").colorValue = accent;
-            so.FindProperty("eyeColor").colorValue = eye;
-            so.FindProperty("cardSize").vector2Value = size;
+            var view = holder.AddComponent<BillboardSpriteView>();
+            var so = new SerializedObject(view);
+            so.FindProperty("artKey").stringValue = spriteId;
+            so.FindProperty("faction").enumValueIndex = (int)faction;
+            so.FindProperty("fallbackArchetype").enumValueIndex = (int)arch;
+            so.FindProperty("fallbackBody").colorValue = body;
+            so.FindProperty("fallbackAccent").colorValue = accent;
+            so.FindProperty("fallbackEye").colorValue = eye;
+            so.FindProperty("defaultHeight").floatValue = size.y;
             so.ApplyModifiedPropertiesWithoutUndo();
-            return bb;
+            return view;
         }
 
         // ======================= 正式 1080x1920 竖屏 uGUI =======================
