@@ -234,10 +234,11 @@ namespace SOA.Runtime
             col.height = 2.0f * scale;
             col.radius = 0.55f * scale;
 
-            // 2.5D Billboard 外观（首领暗红熔金 / 精英紫金 / 普通灰绿）
+            // 2.5D 立绘外观：优先 art.json 中的去底立绘 + 分部位动效，缺图回退概念图 / 程序化剪影
+            //（回退色：首领暗红熔金 / 精英紫金 / 普通灰绿）
             var visualGo = new GameObject("Visual_25D");
             visualGo.transform.SetParent(go.transform, false);
-            var bb = visualGo.AddComponent<Billboard25D>();
+            var view = visualGo.AddComponent<BillboardSpriteView>();
             Color bodyCol = isBoss ? new Color(0.45f, 0.16f, 0.14f)
                 : isElite ? new Color(0.34f, 0.20f, 0.38f)
                 : new Color(0.24f, 0.30f, 0.22f);
@@ -245,11 +246,10 @@ namespace SOA.Runtime
                 : isElite ? new Color(0.85f, 0.38f, 0.95f)
                 : new Color(0.55f, 0.22f, 0.22f);
             Color eyeCol = isBoss ? new Color(1f, 0.18f, 0.10f) : new Color(0.95f, 0.82f, 0.22f);
-            bb.Configure(
-                def.id,
+            view.Configure(def.id, ActorFaction.Enemy, scale,
                 isBoss ? Billboard25D.Archetype.BossTyrant : Billboard25D.Archetype.EnemyGhoul,
-                bodyCol, accentCol, eyeCol,
-                new Vector2(1.65f * scale, 2.15f * scale));
+                bodyCol, accentCol, eyeCol);
+            view.Initialize(def.id);
 
             // 弱点准星子物体
             var wp = new GameObject("WeakPoint");

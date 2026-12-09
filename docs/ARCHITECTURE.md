@@ -285,3 +285,21 @@ dotnet run --project tools/CoreTests -c Release
 - 运行时创建材质用 `ShaderLibrary`，Shader 由 `RenderingShaders.asset` 引用，打包一定会带上。打包时 `RenderPipelineSetup.OnProcessScene` 会再检查一遍，漏挂时自动补上。
 - Spine 立绘接入时使用 Spine 官方的 URP Shader 包（Universal Renderer 下的 Sprite 光照 Shader，开启 Normal Map 和 Fixed Normal）。不要使用 URP 2D Renderer，因为它不接受 3D 灯光。
 
+## 12. 2.5D 立绘与分部位动效
+
+- **资源**：去底 PNG 放在 `Assets/_Project/Art/Sprites/Characters/`。`art.json` 的条目用 `sprite`（相对 `Art/Sprites/`）和 `rig` 引用它们。新图拖进该目录会自动去底；也可以点菜单 **SOA → Art → Process Character Sprites**，它会执行：去底 → 裁边 → 套用 Sprite 导入规范 → 重建 `Data/CharacterSpriteRegistry.asset`。仓库里的 4 张立绘是用 `tools/remove_bg.py` 处理的，与 Editor 工具使用同一套规则。
+- **rig**：`locomotion`（Biped / Quadruped / Hover）、`baseFacing`（原图朝向，1 右 / -1 左）、`worldHeight`、`hoverHeight`、`bodyPivot`，以及 `head / hand / footL / footR` 四个部位的 `rect`（区域）和 `pivot`（关节）。坐标都是立绘内的归一化 UV，原点在左下角。`ConfigDatabase.ValidateArt` 校验范围，`ArtConfigTests` 检查文件是否存在。
+- **表现接口**：`IActorView` 由 PlayerActor / CompanionAgent / EnemyActor 驱动，默认实现是 `BillboardSpriteView`：
+  - 根节点只做 Y 轴朝向镜头，再后仰 15°，适配俯视镜头，不会被压扁；
+  - 脚底有柔和投影和阵营底圈（主角淡金、伙伴幽蓝、敌人暗红）；
+  - 整张立绘铺在 12×16 网格上，用 SkinnedMeshRenderer 绑定 BodyRoot / HeadPivot / HandPivot / FootPivot(FootL, FootR) 五个骨骼。部位框内的权重为 1，框外羽化过渡，所以没有接缝、也不会出现重复像素；
+  - 动效：
+    - 移动：步频驱动左右脚交替（四足为前爪、前腿、后腿按相位错开），配合躯干颠簸和 8~10° 前倾，左右翻转平滑；
+    - 待机：呼吸起伏，头部有警觉微转；
+    - 攻击：手或前爪“扬起蓄力 → 挥击 / 扑咬前伸 → 回位”，头和躯干同步后仰、前压；
+    - 受击：泛白 0.08s，各部位错位后回弹；
+    - 悬浮：左右翼对称拍动，整体上下浮动。
+  - 所有参数都在 Inspector 的 `ProceduralAnimProfile` 中。
+- **外观回退**：没有立绘时用概念图裁切，并套用通用部位布局；没有概念图时用程序化剪影。正式包会剔除概念图，所以正式包里缺立绘的角色会显示剪影。
+- **以后接入 Spine**：新写一个实现 `IActorView` 的组件替换 `BillboardSpriteView` 即可，挂点名可以沿用。
+

@@ -78,6 +78,7 @@ namespace SOA.EditorTools
             EditorUtility.SetDirty(registry);
             AssetDatabase.SaveAssets();
             Debug.Log($"[SOA] 概念图注册表已按 art.json 更新：{registry.Entries.Count} 条映射（缺图 {missing}）→ {RegistryAssetPath}");
+            CharacterSpriteRegistryBuilder.BuildOrUpdate(); // 同一份 art.json 里的立绘与部位绑定
             return registry;
         }
 

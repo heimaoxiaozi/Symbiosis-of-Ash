@@ -25,6 +25,8 @@ namespace SOA.Runtime
         [SerializeField] Animator animator;            // 可选：Spine/2D 骨骼动画桥接，trigger 名 = skillId
 
         PlayerActor _owner;
+        IActorView _view;
+        IActorView View => _view ?? (_view = ActorViews.Find(this));
         CompanionInstance _data;
         UtilityBrain _brain;
         readonly CombatContext _ctx = new CombatContext();
@@ -91,11 +93,12 @@ namespace SOA.Runtime
                 _brain = s.BrainFor(_data);
                 _moveSpeed = s.Db.Companion(_data.defId).moveSpeed;
                 _pendingSkill = null;
-                var bb = GetComponentInChildren<Billboard25D>(true);
-                if (bb != null)
+                var view = View;
+                if (view != null)
                 {
-                    bb.SetSpriteId(_data.defId);
-                    bb.BindCompanionInstance(_data.instanceId, _data.visualParts);
+                    view.Initialize(_data.defId);
+                    if (view is BillboardSpriteView sv) sv.BindCompanionInstance(_data.instanceId, _data.visualParts);
+                    else if (view is Billboard25D bb) bb.BindCompanionInstance(_data.instanceId, _data.visualParts);
                 }
             }
             return true;
@@ -169,6 +172,7 @@ namespace SOA.Runtime
             var prog = _data.GetSkill(def.id);
             var stage = def.stages[(int)(prog != null ? prog.stage : SkillStage.Nascent)];
             float dmg = s.Db.Companion(_data.defId).baseAttack * stage.power;
+            View?.TriggerAttack(_pendingTarget != null ? _pendingTarget.transform.position : _owner.transform.position);
 
             if (def.category == SkillCategory.Protect)
             {
@@ -209,6 +213,7 @@ namespace SOA.Runtime
             float speed = _owner.Whistle == WhistleCommand.Recall ? _moveSpeed * 1.4f : _moveSpeed;
             transform.position += to.normalized * Mathf.Min(speed * Time.deltaTime, to.magnitude);
             transform.forward = to.normalized;
+            View?.SetMoveVelocity(to.normalized * speed);
         }
     }
 }
