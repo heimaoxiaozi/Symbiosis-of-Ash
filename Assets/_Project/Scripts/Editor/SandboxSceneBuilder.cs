@@ -164,7 +164,7 @@ namespace SOA.EditorTools
             RenderSettings.ambientGroundColor = new Color(0.14f, 0.13f, 0.13f, 1f);  // 地面反照，保证脚下不黑死
 
             // 主光源：冷月光方向光（Moonlight Cold）
-            var moon = Object.FindObjectOfType<Light>();
+            var moon = Object.FindAnyObjectByType<Light>();
             if (moon == null)
             {
                 var moonGo = new GameObject("Light_Moonlight_Cold");
@@ -271,7 +271,7 @@ namespace SOA.EditorTools
         static void BuildFormalVerticalUi(OneThumbInput input, PlayerActor player, CompanionAgent[] companions, EncounterRunner encounterRunner, Camera cam, FloatingDamageText dmgPrefab)
         {
             // EventSystem
-            if (Object.FindObjectOfType<EventSystem>() == null)
+            if (Object.FindAnyObjectByType<EventSystem>() == null)
             {
                 var es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
                 es.transform.position = Vector3.zero;

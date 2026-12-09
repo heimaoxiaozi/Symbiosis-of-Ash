@@ -73,7 +73,7 @@ namespace SOA.Runtime
 
         void Start()
         {
-            _player = FindObjectOfType<PlayerActor>();
+            _player = FindAnyObjectByType<PlayerActor>();
             _view = ActorViews.Find(this);
             _renderers = GetComponentsInChildren<Renderer>(true);
             _baseColors = new Color[_renderers.Length];

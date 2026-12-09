@@ -12,6 +12,21 @@ namespace SOA.Runtime
         static readonly Dictionary<string, Sprite> _spriteCache = new Dictionary<string, Sprite>();
         static readonly Dictionary<string, Texture2D> _normalCache = new Dictionary<string, Texture2D>();
 
+        /// <summary>
+        /// Sprite 能否正常显示：对象还在，且底层贴图没被卸载。
+        /// 只判 sprite == null 不够——切场景 / 进 Play 时 UnloadUnusedAssets 可能把内存贴图销毁，
+        /// Sprite 壳子还在但 texture 为空，Image 就画成纯色直角矩形（准星红方块、摇杆灰底方框）。
+        /// </summary>
+        public static bool IsUsable(Sprite s) => s != null && s.texture != null;
+
+        /// <summary>程序化贴图不是资源，标记为不被 UnloadUnusedAssets 卸载。</summary>
+        public static void Protect(Sprite s)
+        {
+            if (s == null) return;
+            s.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+            if (s.texture != null) s.texture.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+        }
+
         public static Sprite GetSolidSprite()
         {
             return GetOrCreate("solid", 4, 4, (x, y, w, h) => Color.white);
@@ -85,7 +100,7 @@ namespace SOA.Runtime
         public static Sprite GetEtchedFrameSprite(int size = 28, int border = 7)
         {
             string key = $"etchframe_{size}_{border}";
-            if (_spriteCache.TryGetValue(key, out var cached) && cached != null) return cached;
+            if (_spriteCache.TryGetValue(key, out var cached) && IsUsable(cached)) return cached;
 
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
@@ -118,6 +133,7 @@ namespace SOA.Runtime
             var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
                 SpriteMeshType.FullRect, new Vector4(border, border, border, border));
             sp.name = "Sprite_" + key;
+            Protect(sp);
             _spriteCache[key] = sp;
             return sp;
         }
@@ -129,7 +145,7 @@ namespace SOA.Runtime
         public static Sprite GetButtonFrameSprite(int size = 48, int border = 14, int chamfer = 10)
         {
             string key = $"btnframe_{size}_{border}_{chamfer}";
-            if (_spriteCache.TryGetValue(key, out var cached) && cached != null) return cached;
+            if (_spriteCache.TryGetValue(key, out var cached) && IsUsable(cached)) return cached;
 
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
@@ -168,6 +184,7 @@ namespace SOA.Runtime
             var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
                 SpriteMeshType.FullRect, new Vector4(border, border, border, border));
             sp.name = "Sprite_" + key;
+            Protect(sp);
             _spriteCache[key] = sp;
             return sp;
         }
@@ -349,7 +366,7 @@ namespace SOA.Runtime
 
         static Sprite GetOrCreate(string key, int w, int h, System.Func<int, int, int, int, Color> pixelFn)
         {
-            if (_spriteCache.TryGetValue(key, out var cached) && cached != null) return cached;
+            if (_spriteCache.TryGetValue(key, out var cached) && IsUsable(cached)) return cached;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
             {
                 name = "ProcSprite_" + key,
@@ -364,6 +381,7 @@ namespace SOA.Runtime
             tex.Apply();
             var sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
             sp.name = "Sprite_" + key;
+            Protect(sp);
             _spriteCache[key] = sp;
             return sp;
         }

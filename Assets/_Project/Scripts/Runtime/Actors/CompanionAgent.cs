@@ -45,7 +45,7 @@ namespace SOA.Runtime
 
         void Start()
         {
-            _owner = FindObjectOfType<PlayerActor>();
+            _owner = FindAnyObjectByType<PlayerActor>();
             _renderers = GetComponentsInChildren<Renderer>(true);
         }
 
