@@ -8,6 +8,8 @@
 
 - **只做表现**：HUD 订阅 `EventBus` 事件（例如 `FusionStateChanged`、`WeakPointExposed`、`SafehouseReached`），只读 `GameSession` 的状态，不在 UI 里写规则判断、不硬编码数值。
 - **颜色只取 `GothicUiTheme`**：`ObsidianBg`、`PanelBg`、`IronBorder`、`GoldTrim`、`BoneText`、`MutedText`、`HpCrimson`、`SanityCyan`、`CorrosionPurple`、`FusionAmber`、`OverloadViolet`、`ReadyGreen`、`WarningAmber`、`ErrorCrimson`。不要散落写 `new Color(...)`。
+- **程序化 Sprite 必须用 `ProceduralSpriteBinding.Bind(img, kind, ...)`**，不要在编辑器构建期直接 `img.sprite = RuntimeSpriteFactory.Xxx()`：程序化 Sprite 不是资源文件，场景/预制体保存后引用会丢，运行时 Image 退化成纯色直角矩形（摇杆灰底方框、按钮浅灰底、准星红方块）。`GothicUiTheme.CreateButton / ApplyEtchedFrame / ApplyBarFill` 已内置。
+- **世界空间标记**（弱点环、地面光圈）用 SpriteRenderer + 程序化圆环，不要用实心 Primitive 球体；受击闪白走「自发光 = 立绘 × 暖白 × 强度≤1」，不整块刷白。
 - **安全区**：所有元素布局在 `Screen.safeArea` 以内，适配刘海屏和底部手势条。
 - **单手优先**：可点的东西集中在下半屏。上半屏只放信息，不放常用按钮。
 

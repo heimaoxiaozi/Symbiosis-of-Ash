@@ -13,6 +13,7 @@ namespace SOA.Runtime
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         static readonly int MainTex = Shader.PropertyToID("_MainTex");
         public static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+        static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
 
         public static Material CreateCutout(Texture2D texture, string name, float cutoff = 0.45f)
         {
@@ -42,11 +43,13 @@ namespace SOA.Runtime
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.15f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
 
-            // 受击泛白：走自发光，不改贴图颜色
+            // 受击泛白：走自发光（以立绘为自发光贴图），不改贴图颜色
             if (m.HasProperty(EmissionColor))
             {
                 m.EnableKeyword("_EMISSION");
                 m.SetColor(EmissionColor, Color.black);
+                // 自发光乘以立绘本身：受击是“把立绘提亮”，而不是整块刷成纯白，纹理与结构细节保留
+                if (m.HasProperty(EmissionMap)) m.SetTexture(EmissionMap, texture);
                 m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             }
             return m;
