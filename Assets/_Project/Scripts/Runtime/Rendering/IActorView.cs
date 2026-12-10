@@ -75,6 +75,8 @@ namespace SOA.Runtime
     public interface ICoverOcclusionView
     {
         void SetCoverOcclusion(float occlusionRatio, float peekRatio);
+        /// <summary>直接指定 Cover 下沉比例（占身高）。掩体在小队身后时为 0：脚底贴地，靠蹲伏姿态图 + 缩放藏身，不往地面里沉。</summary>
+        void SetCoverSink(float sinkRatio);
     }
 
     /// <summary>可由武器表现临时请求的姿态整图。</summary>

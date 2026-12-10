@@ -494,6 +494,8 @@ namespace SOA.Runtime
 
         public Transform HoldPoint => _holdPoint != null ? _holdPoint : _muzzle;
 
+        public void SetCoverSink(float sinkRatio) => coverSinkRatio = Mathf.Clamp(sinkRatio, 0f, 0.95f);
+
         public void SetCoverOcclusion(float occlusionRatio, float peekRatio)
         {
             coverSinkRatio = SOA.Core.Combat.CoverOcclusion.CoverSinkRatio(occlusionRatio, coverScale, peekRatio);

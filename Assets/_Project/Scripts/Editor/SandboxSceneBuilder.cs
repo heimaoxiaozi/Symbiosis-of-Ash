@@ -136,36 +136,38 @@ namespace SOA.EditorTools
         {
             var envRoot = new GameObject("_Environment_25D");
 
-            // 地面
+            // 地面：保留平面作为 3D 行进基准（怪物 / 角色站在 y=0，碰撞体供点击射线），但不再渲染灰地板 ——
+            // 可见的地面与远景全部由 9:16 纵深战场底图（env_ruins_battleground）提供，透视由 BackdropFitter 对齐镜头地平线。
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground_RustOverpass";
             ground.transform.SetParent(envRoot.transform, false);
             ground.transform.localScale = new Vector3(7f, 1f, 11f);
             ApplyRuinGroundMaterial(ground);
+            ground.GetComponent<MeshRenderer>().enabled = false;
 
-            // 废墟高架立柱（提供纵深与阴影层次）
-            Vector3[] pillarPositions =
+            // 9:16 战损废墟纵深底图（最底层 Background 排序层；原空旷方柱 / 天蓝渐变一并取消）
+            var backdropSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Sprites/Environment/env_ruins_battleground.png");
+            if (backdropSprite != null)
             {
-                new Vector3(-7.5f, 3.5f, 6f),
-                new Vector3(7.5f, 3.5f, 7f),
-                new Vector3(-8.2f, 3.5f, 18f),
-                new Vector3(8.2f, 3.5f, 19f),
-            };
-            for (int i = 0; i < pillarPositions.Length; i++)
+                var bdGo = new GameObject("Backdrop_RuinsBattleground");
+                bdGo.transform.SetParent(envRoot.transform, false);
+                var bdSr = bdGo.AddComponent<SpriteRenderer>();
+                bdSr.sprite = backdropSprite;
+                bdSr.sortingLayerName = "Background";
+                bdSr.sortingOrder = -1000;
+                bdGo.AddComponent<BackdropFitter>();
+            }
+            else
             {
-                var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                p.name = "RuinPillar_" + i;
-                p.transform.SetParent(envRoot.transform, false);
-                p.transform.position = pillarPositions[i];
-                p.transform.localScale = new Vector3(1.4f, 7f, 1.4f);
-                ApplyLitColor(p, new Color(0.20f, 0.18f, 0.18f, 1f), true, true);
+                Debug.LogWarning("[SOA Sandbox] 缺少 Art/Sprites/Environment/env_ruins_battleground.png，远景保持镜头底色。");
             }
 
             // 暗黑雾效（降低密度并抬高雾色，让远处不再塌成纯黑，地面层次可读）
-            RenderSettings.fog = true;
-            RenderSettings.fogColor = new Color(0.12f, 0.11f, 0.14f, 1f);
+            // 远景交给底图自带的烟霾：关闭场景雾（雾会把 90m 外的底图整张刷灰），怪物走在画里的街道上不会发黑
+            RenderSettings.fog = false;
+            RenderSettings.fogColor = new Color(0.33f, 0.34f, 0.36f, 1f);   // 与底图远处烟霾同色，远处怪物融进画里而不是发黑
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.014f;
+            RenderSettings.fogDensity = 0.010f;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.26f, 0.28f, 0.34f, 1f);     // 冷月天光
             RenderSettings.ambientEquatorColor = new Color(0.20f, 0.20f, 0.23f, 1f);
@@ -187,29 +189,7 @@ namespace SOA.EditorTools
             moon.shadows = LightShadows.Soft;
             moon.shadowStrength = 0.70f; // 阴影清晰但不纯黑，脚底站位空间可读
 
-            // 辅光源：安全屋暖篝火点光源（Campfire Warm）
-            var campRoot = new GameObject("Safehouse_Campfire");
-            campRoot.transform.SetParent(envRoot.transform, false);
-            campRoot.transform.position = new Vector3(-4.2f, 0f, -2.5f);
-
-            var ember = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ember.name = "Campfire_Embers";
-            Object.DestroyImmediate(ember.GetComponent<Collider>());
-            ember.transform.SetParent(campRoot.transform, false);
-            ember.transform.localPosition = new Vector3(0f, 0.35f, 0f);
-            ember.transform.localScale = new Vector3(0.75f, 0.45f, 0.75f);
-            ApplyLitColor(ember, new Color(1f, 0.42f, 0.12f, 1f), false, false, true);
-
-            var campLightGo = new GameObject("Light_Campfire_Warm");
-            campLightGo.transform.SetParent(campRoot.transform, false);
-            campLightGo.transform.localPosition = new Vector3(0f, 1.4f, 0f);
-            var campLight = campLightGo.AddComponent<Light>();
-            campLight.type = LightType.Point;
-            campLight.color = new Color(1.0f, 0.50f, 0.18f, 1f);
-            campLight.range = 16f;
-            campLight.intensity = 4.2f;
-            campLight.shadows = LightShadows.Soft;
-            campLightGo.AddComponent<CampfireFlicker>();
+            // 战斗沙盒不放安全屋篝火（橙色自发光球 + 暖色点光会在左侧掩体与角色脚下留下橙色色块）；CampfireFlicker 留给安全屋场景。
         }
 
         // ======================= 2.5D 角色与怪物 =======================
