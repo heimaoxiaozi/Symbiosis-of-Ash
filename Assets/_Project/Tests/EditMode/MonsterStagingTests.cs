@@ -95,5 +95,23 @@ namespace SOA.Tests
                 Assert.That(System.Array.FindAll(flags, x => x).Length, Is.EqualTo(1), w.waveId);
             }
         }
+
+        [Test]
+        public void DamageFalloff_FullNear_ReducedFar()
+        {
+            Assert.That(DamageFalloff.Multiplier(10f, 18f, 50f, 0.6f), Is.EqualTo(1f));
+            Assert.That(DamageFalloff.Multiplier(60f, 18f, 50f, 0.6f), Is.EqualTo(0.6f).Within(1e-5f));
+            float mid = DamageFalloff.Multiplier(34f, 18f, 50f, 0.6f);
+            Assert.That(mid, Is.LessThan(1f).And.GreaterThan(0.6f));
+            Assert.That(DamageFalloff.Multiplier(40f, 18f, 50f, 0.6f), Is.LessThan(mid), "越远越低");
+        }
+
+        [Test]
+        public void SandboxFire_ReachesSpawnArea()
+        {
+            // 远景出生点（约 26~36m + 进场纵深偏移）必须在索敌半径内：怪物一出现小队就开火
+            var c = TestConfig.Load().Combat;
+            Assert.That(c.fire.autoAimRadius, Is.GreaterThanOrEqualTo(36f + 6f + 5f));
+        }
     }
 }

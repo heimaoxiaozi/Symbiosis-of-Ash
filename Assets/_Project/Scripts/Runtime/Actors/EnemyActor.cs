@@ -329,7 +329,9 @@ namespace SOA.Runtime
             float hop = 0f;
             // 起步加速 / 停步减速（不再匀速瞬停）：接近停靠点 2.5m 内逐渐收步
             float remain = Mathf.Max(0f, dist - attackRange);
-            float wantSpeed = advancing ? moveSpeed * Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(remain / 2.5f)) : 0f;
+            // 远景段快速压上（缩短“干看着”的空档），进入交火纵深后恢复正常速度
+            float farBoost = Mathf.Lerp(1.6f, 1f, Mathf.Clamp01(approachDepth / 0.45f));
+            float wantSpeed = advancing ? moveSpeed * farBoost * Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(remain / 2.5f)) : 0f;
             _curSpeed = Mathf.MoveTowards(_curSpeed, wantSpeed, dt * (wantSpeed > _curSpeed ? moveSpeed * 1.6f : moveSpeed * 3f));
             if (_curSpeed > 0.01f && _leapT < 0f)
             {
@@ -556,6 +558,14 @@ namespace SOA.Runtime
         public void TakeDamage(float amount, bool isCritical = false)
         {
             if (!IsAlive) return;
+            // 远距离伤害衰减（规则在 Core）：远景也能打，但贴近掩体才全额
+            var sess = GameBootstrap.Session;
+            if (_player != null && sess != null && sess.CombatTuning != null && sess.CombatTuning.fire != null)
+            {
+                var f = sess.CombatTuning.fire;
+                var dv = transform.position - _player.transform.position; dv.y = 0f;
+                amount *= DamageFalloff.Multiplier(dv.magnitude, f.falloffStart, f.falloffEnd, f.falloffMinMul);
+            }
             Hp = Mathf.Max(0f, Hp - amount);
 
             // 韧性削减：仅能打断“起手前摇”；精英/Boss 霸体免疫单发锁控，普通怪累计削破才硬直

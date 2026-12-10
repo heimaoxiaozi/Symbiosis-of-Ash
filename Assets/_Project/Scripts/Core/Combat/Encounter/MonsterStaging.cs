@@ -67,7 +67,7 @@ namespace SOA.Core.Combat
                 kind = MonsterEntranceKind.Ground,
                 duration = 1.05f + 0.35f * seed01,
                 offsetLateral = side * (2.5f + 2f * Math.Abs(lateral01)) * (0.8f + 0.4f * seed01),
-                offsetDepth = 6f + 3f * seed01,
+                offsetDepth = 4f + 2f * seed01,
                 startHeight = 0f,
                 delay = 0.3f * seed01
             };

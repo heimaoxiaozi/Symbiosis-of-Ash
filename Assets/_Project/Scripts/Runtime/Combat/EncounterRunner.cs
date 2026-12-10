@@ -23,7 +23,7 @@ namespace SOA.Runtime
         [SerializeField] string defaultEncounterId = "enc_mutant_sandbox";
         [SerializeField] bool autoStartOnSessionReady = true;
         [SerializeField] Vector2 spawnAreaX = new Vector2(-7.5f, 7.5f);
-        [SerializeField] Vector2 spawnAreaZ = new Vector2(30f, 42f);   // 远景出生，向中景（约 14~24m）推进停靠
+        [SerializeField] Vector2 spawnAreaZ = new Vector2(26f, 36f);   // 远景出生（在索敌范围内，一出现就交火），向中景推进停靠
 
         [Header("场景引用")]
         [SerializeField] PlayerActor player;

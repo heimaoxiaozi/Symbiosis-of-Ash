@@ -40,7 +40,10 @@
   "combat": {
     "fire": {
       "shotDamage": 18.0,
-      "autoAimRadius": 18.0,
+      "autoAimRadius": 55.0,
+      "falloffStart": 18.0,
+      "falloffEnd": 50.0,
+      "falloffMinMul": 0.6,
       "burstGainOnDealt": 0.6,
       "burstGainOnHit": 0.5,
       "burstGainOnCompanionSkill": 4.0
