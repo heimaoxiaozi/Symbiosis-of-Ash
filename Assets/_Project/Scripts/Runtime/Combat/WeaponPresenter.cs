@@ -99,7 +99,8 @@ namespace SOA.Runtime
             // 不画弹道线：子弹“直接打在怪物身上”——命中点随机散布在躯干上，火花 + 小爆闪
             var impact = target.AimPoint + new Vector3(UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-0.4f, 0.4f), 0f) * Mathf.Max(1f, target.ViewHeight * 0.25f);
             // 开火姿态脉冲（ash_fire；Full Burst 时用爆发过载图 ash_burst_overload），缺图自动降级
-            _mount?.PulsePose(fullBurst ? ActorPose.Burst : ActorPose.Attack, 0.14f);
+            // Full Burst 期间也用普通开火姿态（越肩同角度、枪在动）；大招整图只在开场和 Burst 段技能时短暂出现
+            _mount?.PulsePose(ActorPose.Attack, 0.14f);
             // 命中火花（hitVfxSprite，如 vfx_rifle_hit_spark；缺图回退程序化爆闪）
             if (target.IsAlive)
                 WeaponFx.SpriteBurst(impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.3f,

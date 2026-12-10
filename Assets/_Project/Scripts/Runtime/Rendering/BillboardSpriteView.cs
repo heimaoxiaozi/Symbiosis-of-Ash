@@ -188,6 +188,8 @@ namespace SOA.Runtime
         [Range(0f, 0.1f)] [SerializeField] float burstLift = 0.035f;
         [Tooltip("Full Burst 期间整体放大")]
         [Range(0f, 0.2f)] [SerializeField] float burstScale = 0.06f;
+        [Tooltip("进入 Full Burst 时大招姿态整图的亮相时长（秒），之后回到正常攻击动作")]
+        [Range(0f, 3f)] [SerializeField] float fullBurstPoseSeconds = 0.9f;
         [Tooltip("Full Burst 期间向准星方向前压的倾角（度）")]
         [Range(0f, 10f)] [SerializeField] float burstLeanDegrees = 3.5f;
         [Tooltip("爆发光环颜色（缺省按角色：烬金橙 / 铁证熔岩橙 / 泣环紫电）")]
@@ -730,7 +732,9 @@ namespace SOA.Runtime
             if (_mat == null || _rig == null || _texIdle == null) return;
             Texture2D want = _texIdle;
             float now = Time.time;
-            bool burst = now < _burstPoseUntil || _burstBlend > 0.5f, attack = _handEmpty || _attackPoseHeld || now < _attackPoseUntil;
+            // 大招整图不再贯穿整个 Full Burst（10 秒定格一张图 → 武器不动、角度和其他姿态不一致，很假）：
+            // 只在进入 Full Burst 的一拍和 Burst 段技能出手时短暂显示，其余时间回到正常的开火 / 挥击 / 投掷动作
+            bool burst = now < _burstPoseUntil, attack = _handEmpty || _attackPoseHeld || now < _attackPoseUntil;
             _poseRig = 1f;
             // 投掷物在空中时不用掩体图（掩体图里手持环刃 → 会与飞行环刃同时出现两把），保持空手图随整体下沉
             bool weaponAway = _handEmpty && _rig.attackTexture != null;
@@ -1222,6 +1226,7 @@ namespace SOA.Runtime
             if (full && !_wasFullBurst)
             {
                 _burstPop = 1f;
+                _burstPoseUntil = Mathf.Max(_burstPoseUntil, Time.time + fullBurstPoseSeconds);   // 开场亮相：大招整图一拍
                 Squash(-0.9f);          // 先拉长（蓄势）再弹回
                 KickHip(2f);
                 Tint(AuraColorFor(), 0.22f);   // 只泛角色色光，不触发受击击退
