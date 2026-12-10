@@ -36,13 +36,25 @@ namespace SOA.Runtime
         void Start()
         {
             // 掩体脚下接触阴影：沿墙根铺一条柔和暗带，压实掩体与地面（世界坐标静止，不随角色 / 镜头抖动）
-            float span = 6f;
+            // 拆分掩体：每一块脚下各铺一条（块的世界宽度 / 位置）；没有分块时退回整条墙线
             var barrier = GetComponentInChildren<CoverBarrierView>(true);
-            var bsr = barrier != null ? barrier.GetComponent<SpriteRenderer>() : null;
-            if (bsr != null && bsr.sprite != null) span = bsr.bounds.size.x;
+            bool any = false;
+            if (barrier != null)
+                foreach (var bsr in barrier.GetComponentsInChildren<SpriteRenderer>(true))
+                {
+                    if (bsr == null || bsr.sprite == null || bsr.gameObject.name == ContactShadowName) continue;
+                    var b = bsr.bounds;
+                    MakeContactShadow(new Vector3(b.center.x, 0.012f, bsr.transform.position.z - 0.12f), b.size.x);
+                    any = true;
+                }
+            if (!any) MakeContactShadow(new Vector3(transform.position.x, 0.012f, wallZ - 0.15f), 6f);
+        }
+
+        void MakeContactShadow(Vector3 pos, float span)
+        {
             var go = new GameObject(ContactShadowName);
             go.transform.SetParent(transform, false);
-            go.transform.position = new Vector3(transform.position.x, 0.012f, wallZ - 0.15f);
+            go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             go.transform.localScale = new Vector3(span * 1.08f, 1.1f, 1f);
             var sr = go.AddComponent<SpriteRenderer>();

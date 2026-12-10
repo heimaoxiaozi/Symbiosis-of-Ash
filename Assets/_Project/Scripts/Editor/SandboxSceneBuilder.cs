@@ -231,10 +231,10 @@ namespace SOA.EditorTools
 
         // 越肩横排站位：烬居中，铁证 / 泣环分列左右，三人几乎齐平（NIKKE 式横排，允许轻微交叠）
         const float FlankOffsetX = 1.6f;
-        const float FlankOffsetZ = -0.15f;
+        const float FlankOffsetZ = 1.0f;   // 前后错落：烬（z 0）靠前突击，铁证 / 泣环在其后方 1m 两翼
         // 掩体在小队身后（+Z，小队与敌群之间）：NIKKE 式布局，角色在前景完整可见、背靠掩体朝纵深开火；
         // Cover 时下沉到墙顶线以下（从敌人视角缩回掩体后）。改回负值即恢复“前景掩体遮挡下半身”的旧布局。
-        const float CoverLineZ = 0.9f;
+        const float CoverLineZ = 2.0f;     // 拆分掩体整体在两翼队员身后（中块再前移 0.55m 到烬的右后方）
         const float CoverHeight = 0.95f;
 
         /// <summary>
@@ -270,20 +270,35 @@ namespace SOA.EditorTools
             var intact = LoadBarrierSprite("cover_barrier_intact");
             if (intact != null)
             {
+                // 拆分掩体（参考图）：左块（铁证身后）· 中前矮柱（烬右后方）· 右块（泣环身后），前后错落；
+                // 三块共用同一套耐久分级立绘，由 CoverBarrierView 统一切图 / 受损抖动。全部在小队身后，深度测试保证人物压在掩体前。
                 var barrierGo = new GameObject("CoverBarrierSprite");
                 barrierGo.transform.SetParent(root.transform, false);
-                var sr = barrierGo.AddComponent<SpriteRenderer>();
-                sr.sprite = intact;
-                sr.sortingOrder = 2;
-                sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                sr.receiveShadows = false;
-                // 底部中心 pivot：立于地面 y=0；按 span 等比缩放，略偏向镜头（−Z）确保盖住灰墙占位块。
-                float spriteWorldWidth = sr.sprite.bounds.size.x;
-                float scale = spriteWorldWidth > 0.001f ? span / spriteWorldWidth : 1f;
-                barrierGo.transform.localScale = new Vector3(scale, scale, 1f);
-                barrierGo.transform.position = new Vector3(0f, 0f, CoverLineZ - 0.22f);
+                var blocks = new[]
+                {
+                    new { name = "CoverBlock_Left",   x = -FlankOffsetX - 0.15f, z = CoverLineZ,        w = 2.5f },
+                    new { name = "CoverBlock_Center", x = 0.75f,                 z = CoverLineZ - 0.55f, w = 1.7f },
+                    new { name = "CoverBlock_Right",  x = FlankOffsetX + 0.2f,  z = CoverLineZ,        w = 2.5f },
+                };
+                var renderers = new SpriteRenderer[blocks.Length];
+                for (int b = 0; b < blocks.Length; b++)
+                {
+                    var bgo = new GameObject(blocks[b].name);
+                    bgo.transform.SetParent(barrierGo.transform, false);
+                    var bsr = bgo.AddComponent<SpriteRenderer>();
+                    bsr.sprite = intact;
+                    bsr.sortingOrder = 2 - b % 2;   // 中块离镜头更近，排序上也在两侧块之前
+                    bsr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    bsr.receiveShadows = false;
+                    // 底部中心 pivot：立于地面 y=0；按块宽等比缩放
+                    float spriteWorldWidth = bsr.sprite.bounds.size.x;
+                    float scale = spriteWorldWidth > 0.001f ? blocks[b].w / spriteWorldWidth : 1f;
+                    bgo.transform.localScale = new Vector3(scale, scale, 1f);
+                    bgo.transform.position = new Vector3(blocks[b].x, 0f, blocks[b].z);
+                    renderers[b] = bsr;
+                }
                 barrierGo.AddComponent<CoverBarrierView>().Configure(
-                    sr, intact,
+                    renderers, intact,
                     LoadBarrierSprite("cover_barrier_damaged"),
                     LoadBarrierSprite("cover_barrier_critical"),
                     LoadBarrierSprite("cover_barrier_shattered"));
@@ -321,7 +336,7 @@ namespace SOA.EditorTools
             var so = new SerializedObject(agent);
             so.FindProperty("activeSlotIndex").intValue = slot;
             so.FindProperty("side").enumValueIndex = side == CompanionAgent.FormationSide.Left ? 0 : 1;
-            so.FindProperty("formationOffset").vector2Value = new Vector2(FlankOffsetX, FlankOffsetZ); // 侧翼与主角基本齐平
+            so.FindProperty("formationOffset").vector2Value = new Vector2(FlankOffsetX, FlankOffsetZ); // 两翼在主角后方，前后错落
             so.ApplyModifiedPropertiesWithoutUndo();
             return agent;
         }

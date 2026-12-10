@@ -16,6 +16,8 @@ namespace SOA.Runtime
     {
         [Header("耐久分级立绘（底部中心对齐，立于地面）")]
         [SerializeField] SpriteRenderer target;     // 显示掩体的 SpriteRenderer（缺省自动取本体/子物体）
+        [Tooltip("拆分掩体的全部分块（左 / 中 / 右）：统一切换耐久分级立绘、统一受损抖动。为空时只用 target")]
+        [SerializeField] SpriteRenderer[] blocks;
         [SerializeField] Sprite intactSprite;       // 完好
         [SerializeField] Sprite damagedSprite;      // 受损
         [SerializeField] Sprite criticalSprite;     // 濒破（炸穿缺口，两截残墙）
@@ -33,8 +35,10 @@ namespace SOA.Runtime
 
         GameSession _session;
         CoverTier _shown = CoverTier.Intact;
-        Vector3 _rest;
+        Vector3[] _rests;
         bool _restCaptured;
+
+        SpriteRenderer[] Targets => blocks != null && blocks.Length > 0 ? blocks : (target != null ? new[] { target } : System.Array.Empty<SpriteRenderer>());
         float _lastDurability = -1f, _shake;
 
         void Awake()
@@ -44,8 +48,14 @@ namespace SOA.Runtime
 
         void LateUpdate()
         {
-            if (target == null) return;
-            if (!_restCaptured) { _rest = target.transform.localPosition; _restCaptured = true; }
+            var ts = Targets;
+            if (ts.Length == 0) return;
+            if (!_restCaptured)
+            {
+                _rests = new Vector3[ts.Length];
+                for (int i = 0; i < ts.Length; i++) if (ts[i] != null) _rests[i] = ts[i].transform.localPosition;
+                _restCaptured = true;
+            }
             var cover = _session != null ? _session.Cover : null;
             if (cover != null)
             {
@@ -56,9 +66,14 @@ namespace SOA.Runtime
             }
             _shake = Mathf.MoveTowards(_shake * Mathf.Exp(-shakeDecay * Time.deltaTime), 0f, Time.deltaTime * 0.02f);
             float t = Time.time;
-            target.transform.localPosition = _shake > 1e-4f
-                ? _rest + new Vector3(Mathf.Sin(t * 83f) * _shake, Mathf.Abs(Mathf.Sin(t * 61f)) * _shake * 0.35f, 0f)
-                : _rest;
+            for (int i = 0; i < ts.Length; i++)
+            {
+                if (ts[i] == null || i >= _rests.Length) continue;
+                float ph = i * 1.7f;   // 各块相位错开，像真的被砸中而不是整排同步
+                ts[i].transform.localPosition = _shake > 1e-4f
+                    ? _rests[i] + new Vector3(Mathf.Sin(t * 83f + ph) * _shake, Mathf.Abs(Mathf.Sin(t * 61f + ph)) * _shake * 0.35f, 0f)
+                    : _rests[i];
+            }
         }
 
         void OnEnable()
@@ -96,9 +111,9 @@ namespace SOA.Runtime
             if (!force && tier == _shown) return;
             if (!force) _shake = Mathf.Max(_shake, tierShake);
             _shown = tier;
-            if (target == null) return;
             var sprite = SpriteFor(tier);
-            if (sprite != null) target.sprite = sprite;
+            if (sprite == null) return;
+            foreach (var r in Targets) if (r != null) r.sprite = sprite;
         }
 
         Sprite SpriteFor(CoverTier tier)
@@ -113,6 +128,14 @@ namespace SOA.Runtime
         }
 
         /// <summary>Editor / 工具注入四张分级立绘与目标渲染器。</summary>
+        /// <summary>拆分掩体：多块共用一套分级立绘。</summary>
+        public void Configure(SpriteRenderer[] renderers, Sprite intact, Sprite damaged, Sprite critical, Sprite shattered)
+        {
+            blocks = renderers;
+            Configure(renderers != null && renderers.Length > 0 ? renderers[0] : null, intact, damaged, critical, shattered);
+            if (blocks != null && intact != null) foreach (var r in blocks) if (r != null) r.sprite = intact;
+        }
+
         public void Configure(SpriteRenderer renderer, Sprite intact, Sprite damaged, Sprite critical, Sprite shattered)
         {
             target = renderer;
