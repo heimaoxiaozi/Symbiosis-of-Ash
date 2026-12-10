@@ -39,25 +39,20 @@ namespace SOA.Runtime
 
         readonly Dictionary<VfxKey, float> _last = new Dictionary<VfxKey, float>();
 
-        static bool s_shakeOff;
-
         /// <summary>
         /// Cartoon FX 部分素材（如 Hit Electric C）自带“镜头震动”，每次命中都会把整个画面抖一下（角色 / 地上的酸液一起晃）。
-        /// 镜头震动统一由本作 CombatFeedbackBus 控制，这里通过素材包提供的全局开关 CFXR_Effect.GlobalDisableCameraShake 关掉；
-        /// 用反射设置，素材包没导入也不会编译失败。
+        /// 镜头震动统一由本作 CombatFeedbackBus 控制：生成时把该实例 CFXR_Effect.cameraShake.enabled 关掉。
+        /// 按组件名取、反射改字段，素材包没导入也不会编译失败（不扫 AppDomain，Unity 会对此报 UAC0005 警告）。
         /// </summary>
-        static void DisablePackCameraShake()
+        static void DisablePackCameraShake(GameObject go)
         {
-            if (s_shakeOff) return;
-            s_shakeOff = true;
-            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            foreach (var c in go.GetComponentsInChildren<MonoBehaviour>(true))
             {
-                Type t;
-                try { t = asm.GetType("CartoonFX.CFXR_Effect", false); } catch (Exception) { continue; }
-                if (t == null) continue;
-                var f = t.GetField("GlobalDisableCameraShake", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-                if (f != null) f.SetValue(null, true);
-                return;
+                if (c == null || c.GetType().Name != "CFXR_Effect") continue;
+                var shakeField = c.GetType().GetField("cameraShake");
+                var shake = shakeField != null ? shakeField.GetValue(c) : null;
+                var enabledField = shake != null ? shake.GetType().GetField("enabled") : null;
+                if (enabledField != null) enabledField.SetValue(shake, false);
             }
         }
 
@@ -80,8 +75,8 @@ namespace SOA.Runtime
             if (lib._last.TryGetValue(key, out var t) && now - t < e.minInterval) return true;
             lib._last[key] = now;
 
-            DisablePackCameraShake();
             var go = Instantiate(e.prefab, pos, Quaternion.identity);
+            DisablePackCameraShake(go);
             go.transform.localScale = Vector3.one * (e.scale * scaleMul);
             // 素材默认多为 Local 缩放：改成随层级缩放，transform 放大才对粒子生效
             foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))

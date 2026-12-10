@@ -975,10 +975,10 @@ namespace SOA.Runtime
             if (_cam == null) _cam = Camera.main;
             if (_cam != null)
             {
-                Vector3 fwd = _cam.transform.forward;
-                fwd.y = 0f;
-                if (fwd.sqrMagnitude > 0.0001f)
-                    transform.rotation = Quaternion.LookRotation(fwd.normalized, Vector3.up) * Quaternion.Euler(backTiltDegrees, 0f, 0f);
+                Vector3 camFwd = _cam.transform.forward;
+                camFwd.y = 0f;
+                if (camFwd.sqrMagnitude > 0.0001f)
+                    transform.rotation = Quaternion.LookRotation(camFwd.normalized, Vector3.up) * Quaternion.Euler(backTiltDegrees, 0f, 0f);
             }
             if (faction == ActorFaction.Enemy && _cam != null)
             {
