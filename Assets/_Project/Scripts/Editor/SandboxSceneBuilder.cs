@@ -231,6 +231,7 @@ namespace SOA.EditorTools
 
         // 越肩横排站位：烬居中，铁证 / 泣环分列左右，三人几乎齐平（NIKKE 式横排，允许轻微交叠）
         const float FlankOffsetX = 1.45f;  // 镜头拉近后两翼略收，铁证 / 泣环不被画面边缘切掉太多
+        const float RightFlankExtraX = 0.1f; // 泣环（右翼）单独再右移约 2% 屏宽
         const float FlankOffsetZ = 1.3f;   // 前后错落：烬（z 0）前排突击，铁证 / 泣环后排两翼（各自躲在矮墩后）
         // 掩体在小队身后（+Z，小队与敌群之间）：NIKKE 式布局，角色在前景完整可见、背靠掩体朝纵深开火；
         // Cover 时下沉到墙顶线以下（从敌人视角缩回掩体后）。改回负值即恢复“前景掩体遮挡下半身”的旧布局。
@@ -280,7 +281,7 @@ namespace SOA.EditorTools
                 var blocks = new[]
                 {
                     new { name = "CoverBlock_Ironjaw",     art = "center", x = -FlankOffsetX - 0.55f, z = FlankOffsetZ + 0.6f, h = 2.7f, w = 1f },
-                    new { name = "CoverBlock_Ash",         art = "right",  x = -0.13f,               z = 0.75f,               h = 2.1f, w = 0.49f },  // 宽度两次各收窄 30%（1 → 0.7 → 0.49）
+                    new { name = "CoverBlock_Ash",         art = "right",  x = -0.04f,               z = 0.75f,               h = 2.1f, w = 0.49f },  // 宽度两次各收窄 30%（1 → 0.7 → 0.49）
                     new { name = "CoverBlock_WeepingHalo", art = "left",   x = FlankOffsetX + 0.25f, z = FlankOffsetZ + 0.6f, h = 2.1f, w = 1f },
                 };
                 var renderers = new SpriteRenderer[blocks.Length];
@@ -339,7 +340,8 @@ namespace SOA.EditorTools
             string spriteId, Billboard25D.Archetype arch, Color body, Color accent, Color eye, Vector2 size)
         {
             var go = new GameObject(name);
-            go.transform.position = new Vector3((int)side * FlankOffsetX, 0f, FlankOffsetZ);
+            float flankX = FlankOffsetX + (side == CompanionAgent.FormationSide.Right ? RightFlankExtraX : 0f);
+            go.transform.position = new Vector3((int)side * flankX, 0f, FlankOffsetZ);
             AttachBillboard(go.transform, spriteId, ActorFaction.Companion, arch, body, accent, eye, size);
 
             var agent = go.AddComponent<CompanionAgent>();
@@ -348,7 +350,7 @@ namespace SOA.EditorTools
             var so = new SerializedObject(agent);
             so.FindProperty("activeSlotIndex").intValue = slot;
             so.FindProperty("side").enumValueIndex = side == CompanionAgent.FormationSide.Left ? 0 : 1;
-            so.FindProperty("formationOffset").vector2Value = new Vector2(FlankOffsetX, FlankOffsetZ); // 两翼在主角后方，前后错落
+            so.FindProperty("formationOffset").vector2Value = new Vector2(flankX, FlankOffsetZ); // 两翼在主角后方，前后错落
             so.ApplyModifiedPropertiesWithoutUndo();
             return agent;
         }
