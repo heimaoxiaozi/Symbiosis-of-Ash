@@ -116,6 +116,8 @@ namespace SOA.Runtime
         [Range(0f, 1f)] [SerializeField] float entranceStartShade = 0.3f;
         [Tooltip("推进时横向蛇形走位幅度（米），同类怪按个体相位错开")]
         [SerializeField] float weaveAmplitude = 0.7f;
+        [Tooltip("起手被打断时硬直姿态图显示时长（秒）")]
+        [SerializeField] float staggerPoseSeconds = 0.45f;
         [Tooltip("首领在场时让出躯干通道的横移速度（米/秒）")]
         [SerializeField] float laneClearSpeed = 3.2f;
         [SerializeField] Vector2 streetBoundsX = new Vector2(-7.5f, 7.5f);
@@ -291,6 +293,7 @@ namespace SOA.Runtime
 
             // 起手/出手阶段切换到攻击姿态整图（缺差分图时此调用无视觉变化，由下方程序化挥击 + 预警兜底）
             _spriteView?.SetAttackPoseHeld(_planner.ShowAttackPose);
+            _spriteView?.SetTelegraphHeld(_planner.Phase == MonsterCombatPhase.Telegraphing);   // 有前摇图时：起手显示蓄力预警，出手换攻击图
 
             if (_planner.TelegraphStartedThisTick)
             {
@@ -305,6 +308,7 @@ namespace SOA.Runtime
             if (_planner.StaggeredThisTick)
             {
                 _spriteView?.SetAttackPoseHeld(false);
+                _spriteView?.PulseStagger(staggerPoseSeconds);   // 有硬直图时：被打断的那一下仰身痛嚎
                 TriggerHitFlash(false);
             }
 
@@ -549,7 +553,10 @@ namespace SOA.Runtime
 
             // 韧性削减：仅能打断“起手前摇”；精英/Boss 霸体免疫单发锁控，普通怪累计削破才硬直
             if (_planner != null && _planner.ApplyHitPoise(isCritical ? 12f : 5f))
+            {
                 _spriteView?.SetAttackPoseHeld(false);
+                _spriteView?.PulseStagger(staggerPoseSeconds);
+            }
 
             // 视觉受击反馈：飘字 + 闪红/闪白 + 轻微击退
             CombatFeedbackBus.RaiseDamagePopup(

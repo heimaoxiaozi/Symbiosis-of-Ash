@@ -57,6 +57,16 @@ namespace SOA.Core.Data
         /// <summary>可选：爆发过载姿态整图（本角色 Burst 分段技能 / Full Burst 开火时显示）。</summary>
         public string burstSprite;
 
+        // ---- 怪物扩展姿态（均与 sprite 同尺寸同对齐，自由构图：显示时部位骨骼动作归零） ----
+        /// <summary>可选：3/4 侧身移动图（朝画面左）。横向移动速度占主导时显示。</summary>
+        public string moveSideSprite;
+        /// <summary>可选：侧身移动图的镜像（朝画面右，预先镜像好的图片文件，不做运行时翻转）。</summary>
+        public string moveSideMirrorSprite;
+        /// <summary>可选：出招前摇（预警）图。交火状态机处于起手阶段时显示，出手瞬间换 attackSprite。</summary>
+        public string telegraphSprite;
+        /// <summary>可选：受击硬直图。起手被打断（韧性削破）时短暂显示。</summary>
+        public string staggerSprite;
+
         /// <summary>可选：命中爆裂特效贴图（如泣环的 VFX/vfx_purple_lightning_burst.png）；为空用程序化爆闪。</summary>
         public string hitVfxSprite;
 

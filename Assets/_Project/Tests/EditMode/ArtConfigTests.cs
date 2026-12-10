@@ -204,7 +204,9 @@ namespace SOA.Tests
                 if (!string.IsNullOrEmpty(a.weaponSprite))
                     Assert.That(File.Exists(Path.Combine(root, a.weaponSprite)), Is.True, $"{a.key} weaponSprite 不存在：{a.weaponSprite}");
                 foreach (var (field, rel) in new[] { ("projectileSprite", a.projectileSprite), ("coverSprite", a.coverSprite),
-                                                      ("attackSprite", a.attackSprite), ("burstSprite", a.burstSprite), ("hitVfxSprite", a.hitVfxSprite) })
+                                                      ("attackSprite", a.attackSprite), ("burstSprite", a.burstSprite), ("hitVfxSprite", a.hitVfxSprite),
+                                                      ("moveSideSprite", a.moveSideSprite), ("moveSideMirrorSprite", a.moveSideMirrorSprite),
+                                                      ("telegraphSprite", a.telegraphSprite), ("staggerSprite", a.staggerSprite) })
                     if (!string.IsNullOrEmpty(rel))
                         Assert.That(File.Exists(Path.Combine(root, rel)), Is.True, $"{a.key} {field} 不存在：{rel}");
             }
@@ -244,7 +246,7 @@ namespace SOA.Tests
             var db = TestConfig.Load();
             var root = FindSpritesRoot();
             foreach (var a in db.Raw.art)
-                foreach (var rel in new[] { a.coverSprite, a.attackSprite, a.burstSprite })
+                foreach (var rel in new[] { a.coverSprite, a.attackSprite, a.burstSprite, a.moveSideSprite, a.moveSideMirrorSprite, a.telegraphSprite, a.staggerSprite })
                 {
                     if (string.IsNullOrEmpty(rel)) continue;
                     Assert.That(PngSize(Path.Combine(root, rel)), Is.EqualTo(PngSize(Path.Combine(root, a.sprite))), $"{a.key}: {rel} 与本体 {a.sprite} 尺寸不一致");
@@ -291,6 +293,21 @@ namespace SOA.Tests
                 if (!string.IsNullOrEmpty(a.concept) && a.concept.Contains("_Parts") && string.IsNullOrEmpty(a.sprite))
                     bad.Add(a.key + " → " + a.concept);
             Assert.That(bad, Is.Empty, "这些条目会在实机里显示设定板拼贴：" + string.Join("；", bad));
+        }
+
+        [Test]
+        public void Crawler_HasExtendedPoses_BottomCenter()
+        {
+            // 爬行者扩展姿态：3/4 侧身移动（左 + 预镜像右）、跳扑前摇预警、受击硬直；同尺寸、BottomCenter
+            var db = TestConfig.Load();
+            var root = FindSpritesRoot();
+            var a = db.Art("enemy_crawler");
+            Assert.That(a.moveSideSprite, Is.EqualTo("Characters/enemy_crawler_run_side.png"));
+            Assert.That(a.moveSideMirrorSprite, Is.EqualTo("Characters/enemy_crawler_run_side_mirror.png"));
+            Assert.That(a.telegraphSprite, Is.EqualTo("Characters/enemy_crawler_windup.png"));
+            Assert.That(a.staggerSprite, Is.EqualTo("Characters/enemy_crawler_stagger.png"));
+            foreach (var rel in new[] { a.moveSideSprite, a.moveSideMirrorSprite, a.telegraphSprite, a.staggerSprite })
+                Assert.That(File.ReadAllText(Path.Combine(root, rel) + ".meta"), Does.Contain("alignment: 7"), rel + " 必须 BottomCenter");
         }
     }
 }

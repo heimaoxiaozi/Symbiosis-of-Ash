@@ -687,6 +687,26 @@ namespace SOA.Runtime
             else _attackPoseUntil = Mathf.Max(_attackPoseUntil, until);
         }
 
+        float _staggerUntil = -1f;
+        bool _telegraphHeld;
+        int _sideState;   // -1 = 向画面左横移，+1 = 向右，0 = 正面
+
+        /// <summary>怪物出招前摇（预警）姿态：起手阶段保持，出手 / 打断时释放。</summary>
+        public void SetTelegraphHeld(bool held)
+        {
+            if (_telegraphHeld == held) return;
+            _telegraphHeld = held;
+            UpdatePoseTexture();
+        }
+
+        /// <summary>怪物受击硬直姿态：显示 seconds 秒（起手被打断时）。</summary>
+        public void PulseStagger(float seconds)
+        {
+            _staggerUntil = Time.time + Mathf.Max(0.05f, seconds);
+            _telegraphHeld = false;
+            UpdatePoseTexture();
+        }
+
         /// <summary>怪物双姿态：保持/释放攻击姿态整图（起手+出手保持，收招/硬直释放），由交火状态机逐帧驱动。</summary>
         public void SetAttackPoseHeld(bool held)
         {
@@ -714,10 +734,18 @@ namespace SOA.Runtime
             bool weaponAway = _handEmpty && _rig.attackTexture != null;
             if (_coverBlend > 0.45f && _rig.coverTexture != null && !weaponAway) { want = _rig.coverTexture; _poseRig = 0f; }
             else if (burst && _rig.burstTexture != null) { want = _rig.burstTexture; _poseRig = 0f; }
+            else if (now < _staggerUntil && _rig.staggerTexture != null) { want = _rig.staggerTexture; _poseRig = 0f; }        // 受击硬直
+            else if (_telegraphHeld && _rig.telegraphTexture != null) { want = _rig.telegraphTexture; _poseRig = 0f; }     // 出招前摇预警
             else if ((attack || burst) && _rig.attackTexture != null)
             {
                 want = _rig.attackTexture;                                   // 无爆发图时降级为出手图
                 if (_rig.attackPoseFreeform) _poseRig = 0f;                  // 怪物整图攻击姿态：构图不同，骨骼动作归零
+            }
+            else if (_sideState != 0)
+            {
+                // 横向移动占主导：3/4 侧身图（朝左原图 / 朝右预镜像图），没有镜像图时只在朝左移动时使用
+                var side = _sideState < 0 ? _rig.moveSideTexture : _rig.moveSideMirrorTexture;
+                if (side != null) { want = side; _poseRig = 0f; }
             }
             if (want == _shownTex) return;
             _shownTex = want;
@@ -966,7 +994,17 @@ namespace SOA.Runtime
             // 移动步伐整体侧倾摇摆（随 flip 自然镜像）+ 准星偏转微倾（向准星方向倾身）
             float sway = s * anim.moveSideSway * blend;
             // 横移侧倾：按镜头右方向的横向速度向移动方向倾身（重心偏移），平滑过渡
-            float lateral = Mathf.Clamp(Vector3.Dot(_vel, CameraRight()) / Mathf.Max(0.5f, anim.runSpeedReference * 0.6f), -1f, 1f);
+            float latSpeed = Vector3.Dot(_vel, CameraRight());
+            float lateral = Mathf.Clamp(latSpeed / Mathf.Max(0.5f, anim.runSpeedReference * 0.6f), -1f, 1f);
+            if (_rig.moveSideTexture != null)
+            {
+                // 侧身图切换带滞回：横向速度占总速度 55% 以上进入、35% 以下退出，避免左右来回闪
+                float spd = _vel.magnitude, latK = spd > 0.01f ? Mathf.Abs(latSpeed) / spd : 0f;
+                int want = _sideState;
+                if (spd < 0.6f || latK < 0.35f) want = 0;
+                else if (latK > 0.55f) want = latSpeed < 0f ? -1 : 1;
+                if (want != _sideState) { _sideState = want; UpdatePoseTexture(); }
+            }
             _sideLean = Mathf.Lerp(_sideLean, -lateral * strafeLeanDegrees, 1f - Mathf.Exp(-8f * dt));
             // 敌人待机的局部朝向微调：极慢的 Perlin 摆动（±1.5°），同类怪各自不同
             float idleDrift = faction == ActorFaction.Enemy ? (Mathf.PerlinNoise(t * 0.23f, _noiseSeed + 7f) * 2f - 1f) * 1.5f * idle : 0f;
@@ -1114,6 +1152,7 @@ namespace SOA.Runtime
                 case Locomotion.Hover:
                 {
                     float flap = Mathf.Sin(t * anim.wingFlapFrequency * (1f + blend) * Mathf.PI * 2f) * anim.wingFlapAngle;
+                    flap *= _poseRig;   // 自由构图姿态图：部位框对不上，翅膀不再按待机图部位扇动
                     _footL.localRotation = Quaternion.Euler(0f, 0f, flap + jA * _jitterSigns.x);
                     _footR.localRotation = Quaternion.Euler(0f, 0f, -flap - jA * _jitterSigns.y);
                     _footL.localPosition = _footLRest + new Vector3(0f, bob, 0f);
@@ -1122,8 +1161,8 @@ namespace SOA.Runtime
                 }
                 case Locomotion.Quadruped:
                 {
-                    float sL = Mathf.Sin(_phase + Mathf.PI);          // 另一条前腿与前爪反相
-                    float sR = Mathf.Sin(_phase + Mathf.PI * 0.5f);   // 后腿错开 1/4 周期
+                    float sL = Mathf.Sin(_phase + Mathf.PI) * _poseRig;          // 另一条前腿与前爪反相（自由构图姿态图时归零）
+                    float sR = Mathf.Sin(_phase + Mathf.PI * 0.5f) * _poseRig;   // 后腿错开 1/4 周期
                     _footL.localRotation = Quaternion.Euler(0f, 0f, anim.stepAngle * sL * blend);
                     _footR.localRotation = Quaternion.Euler(0f, 0f, anim.stepAngle * sR * blend);
                     _footL.localPosition = _footLRest + new Vector3(0f, Mathf.Max(0f, sL) * anim.stepLift * H * blend, 0f);
@@ -1132,10 +1171,11 @@ namespace SOA.Runtime
                 }
                 default:
                 {
-                    _footL.localRotation = Quaternion.Euler(0f, 0f, anim.stepAngle * s * blend);
-                    _footR.localRotation = Quaternion.Euler(0f, 0f, -anim.stepAngle * s * blend);
-                    _footL.localPosition = _footLRest + new Vector3(0f, Mathf.Max(0f, s) * anim.stepLift * H * blend, 0f);
-                    _footR.localPosition = _footRRest + new Vector3(0f, Mathf.Max(0f, -s) * anim.stepLift * H * blend, 0f);
+                    float sp = s * _poseRig;
+                    _footL.localRotation = Quaternion.Euler(0f, 0f, anim.stepAngle * sp * blend);
+                    _footR.localRotation = Quaternion.Euler(0f, 0f, -anim.stepAngle * sp * blend);
+                    _footL.localPosition = _footLRest + new Vector3(0f, Mathf.Max(0f, sp) * anim.stepLift * H * blend, 0f);
+                    _footR.localPosition = _footRRest + new Vector3(0f, Mathf.Max(0f, -sp) * anim.stepLift * H * blend, 0f);
                     break;
                 }
             }
