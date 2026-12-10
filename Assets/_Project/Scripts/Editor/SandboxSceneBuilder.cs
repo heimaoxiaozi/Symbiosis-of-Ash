@@ -231,7 +231,7 @@ namespace SOA.EditorTools
 
         // 越肩横排站位：烬居中，铁证 / 泣环分列左右，三人几乎齐平（NIKKE 式横排，允许轻微交叠）
         const float FlankOffsetX = 1.6f;
-        const float FlankOffsetZ = 1.0f;   // 前后错落：烬（z 0）靠前突击，铁证 / 泣环在其后方 1m 两翼
+        const float FlankOffsetZ = 1.3f;   // 前后错落：烬（z 0）前排突击，铁证 / 泣环后排两翼（各自躲在矮墩后）
         // 掩体在小队身后（+Z，小队与敌群之间）：NIKKE 式布局，角色在前景完整可见、背靠掩体朝纵深开火；
         // Cover 时下沉到墙顶线以下（从敌人视角缩回掩体后）。改回负值即恢复“前景掩体遮挡下半身”的旧布局。
         const float CoverLineZ = 2.0f;     // 拆分掩体整体在两翼队员身后（中块再前移 0.55m 到烬的右后方）
@@ -274,13 +274,16 @@ namespace SOA.EditorTools
                 // 三块共用同一套耐久分级立绘，由 CoverBarrierView 统一切图 / 受损抖动。全部在小队身后，深度测试保证人物压在掩体前。
                 var barrierGo = new GameObject("CoverBarrierSprite");
                 barrierGo.transform.SetParent(root.transform, false);
-                // 每块各取整排立绘里的一节混凝土隔离墩（CoverBarrierView 截取 + 按世界高度缩放）：高约 1.6～1.9m，
-                // 从两翼队员身后露出上半截（参考图：左墩在铁证身后、中墩在烬右后方、右墩托着泣环）
+                // 前后两排的遮挡层次：
+                //   前排 烬（z 0）——前面没有掩体，完整露出；
+                //   后排 铁证 / 泣环（z FlankOffsetZ）——各自躲在一节矮墩后面（墩在她们与镜头之间），下半身被墩挡住；
+                //   中墩在烬的右后方（比后排更远），从烬和泣环之间露出，补足纵深。
+                // 每块各取整排立绘里的一节混凝土隔离墩（CoverBarrierView 截取 + 按 blockHeights 等比缩放）。
                 var blocks = new[]
                 {
-                    new { name = "CoverBlock_Left",   x = -FlankOffsetX - 0.35f, z = CoverLineZ },
-                    new { name = "CoverBlock_Center", x = 0.95f,                 z = CoverLineZ - 0.5f },
-                    new { name = "CoverBlock_Right",  x = FlankOffsetX + 0.45f,  z = CoverLineZ },
+                    new { name = "CoverBlock_Left",   x = -FlankOffsetX - 0.1f, z = FlankOffsetZ - 0.45f },
+                    new { name = "CoverBlock_Center", x = 0.95f,                z = FlankOffsetZ + 0.5f },
+                    new { name = "CoverBlock_Right",  x = FlankOffsetX + 0.1f,  z = FlankOffsetZ - 0.45f },
                 };
                 var renderers = new SpriteRenderer[blocks.Length];
                 for (int b = 0; b < blocks.Length; b++)
