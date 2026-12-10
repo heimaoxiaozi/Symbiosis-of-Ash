@@ -730,7 +730,7 @@ namespace SOA.EditorTools
             //     右侧留给 FULL BURST（x 839 起）与射击 / 蹲伏键（x 827 起），不重叠。
             var band = GothicUiTheme.CreatePanel("Bottom_StatusBand", canvasGo.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(39f, 22f), new Vector2(730f, 222f), new Color(0.06f, 0.055f, 0.06f, 0.94f));
+                new Vector2(39f, 70f), new Vector2(730f, 222f), new Color(0.06f, 0.055f, 0.06f, 0.94f));   // 底边离屏幕底 70px（原 22 太贴底）
             GothicUiTheme.ApplyEtchedFrame(band);
             band.color = new Color(0.62f, 0.6f, 0.6f, 0.96f);
             var bandTopLine = GothicUiTheme.CreatePanel("ArmorLineTop", band.transform,
