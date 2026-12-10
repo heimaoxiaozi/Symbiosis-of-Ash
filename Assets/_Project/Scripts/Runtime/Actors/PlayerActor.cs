@@ -242,8 +242,8 @@ namespace SOA.Runtime
             if (s == null) return;
             LastHitTime = Time.time;
             _view?.TriggerHit();
-            // 受击镜头微震：幅度收敛，不晃动 9:16 竖屏视觉锁定（Cover 下尤其克制）。
-            CombatFeedbackBus.RaiseCameraShake(s.Stance.InCover ? 0.10f : 0.18f, 0.16f);
+            // 受击震动只作用于受击者自身（BillboardSpriteView 的整体微抖 + 微后坐），不再震镜头：
+            // 镜头一震，近处掩体相对远景的视差位移最大，看起来像“人挨打、掩体跟着抖”。掩体只在自身耐久下降时抖。
             CombatFeedbackBus.RaiseHitStop(0.03f);
             s.Burst.AddGauge(damage * Fire.burstGainOnHit);
             CombatFeedbackBus.RaiseDamagePopup(transform.position + Vector3.up * 1.8f, damage, false, true);

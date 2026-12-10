@@ -109,7 +109,16 @@ namespace SOA.Runtime
         /// </summary>
         public static void GroundShockwave(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive)
         {
-            Runner.StartCoroutine(ShockwaveRoutine(from, to, speed, width, fullBurst, onArrive));
+            Runner.StartCoroutine(ShockwaveRoutine(from, to, speed, width, fullBurst, onArrive, true, 0f));
+        }
+
+        /// <summary>
+        /// 小队近战（铁证重锤）专用：砸点在掩体后的小队脚下，不再在那里展开圆环（会在左侧掩体 / 地面留下一圈橙色色块）；
+        /// 裂痕从掩体外侧 trailStartK 处才开始点亮，冲击环只在落点（敌人脚下）原地扩散。
+        /// </summary>
+        public static void ImpactShockwave(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive, float trailStartK = 0.4f)
+        {
+            Runner.StartCoroutine(ShockwaveRoutine(from, to, speed, width, fullBurst, onArrive, false, trailStartK));
         }
 
         /// <summary>
@@ -117,13 +126,13 @@ namespace SOA.Runtime
         ///   ① 砸点处地面圆环原地展开扩散（弹坑）；② 一道熔岩裂痕沿地面向落点“烧”过去（只在路径上留下原地淡出的火星，没有移动的圆环）；
         ///   ③ 落点处再展开一圈冲击环 + 爆闪，然后回调结算。所有临时物体在各自寿命结束时销毁。
         /// </summary>
-        static IEnumerator ShockwaveRoutine(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive)
+        static IEnumerator ShockwaveRoutine(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive, bool originRing, float trailStartK)
         {
             from.y = 0.03f; to.y = 0.03f;
             float dist = Vector3.Distance(from, to);
             float dur = Mathf.Clamp(dist / Mathf.Max(1f, speed), 0.12f, 1.2f);
             var lava = fullBurst ? new Color(0.95f, 0.45f, 1f, 0.95f) : new Color(1f, 0.42f, 0.10f, 0.95f);
-            ImpactRing(from, lava, width * 1.1f, 0.3f);                       // ① 砸点弹坑
+            if (originRing) ImpactRing(from, lava, width * 1.1f, 0.3f);       // ① 砸点弹坑（怪物重砸用；小队近战关闭）
             float t = 0f, sparkTimer = 0f;
             while (t < dur)
             {
@@ -131,7 +140,7 @@ namespace SOA.Runtime
                 float k = Mathf.Clamp01(t / dur);
                 var p = Vector3.Lerp(from, to, k);
                 sparkTimer -= Time.deltaTime;
-                if (sparkTimer <= 0f)                                          // ② 裂痕：原地火星，逐段点亮
+                if (sparkTimer <= 0f && k >= trailStartK)                      // ② 裂痕：原地火星，逐段点亮
                 {
                     sparkTimer = 0.03f;
                     var side = new Vector3(UnityEngine.Random.Range(-0.18f, 0.18f) * width, 0.06f, 0f);

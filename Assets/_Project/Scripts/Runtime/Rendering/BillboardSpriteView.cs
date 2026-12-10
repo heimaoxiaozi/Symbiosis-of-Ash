@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SOA.Core;
+using SOA.Core.Combat;
 using SOA.Core.Data;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -105,7 +106,7 @@ namespace SOA.Runtime
         [Tooltip("Cover 时的整体缩放")]
         [Range(0.7f, 1f)] [SerializeField] float coverScale = 0.92f;
         [Tooltip("Cover 时的亮度（1 = 不压暗）")]
-        [Range(0.3f, 1f)] [SerializeField] float coverBrightness = 0.72f;
+        [Range(0.3f, 1f)] [SerializeField] float coverBrightness = 0.94f; // 原 0.72 把蹲伏立绘整体压暗发灰，现只极轻微压暗
         [Tooltip("Aiming ↔ Cover 过渡时间（秒），指数平滑")]
         [SerializeField] float coverBlendTime = 0.16f;
         [Tooltip("准星满偏时立绘水平位移（相对立绘高度）")]
@@ -141,6 +142,37 @@ namespace SOA.Runtime
         [Tooltip("显示器官 / 变异部位的程序化占位球（调试用，默认关）")]
         [SerializeField] bool showMutationPlaceholders = false;
 
+        [Header("方案 A：攻击时下半身 / 臀部跟随微弹动（仅小队；弹簧阻尼，幅度克制）")]
+        [SerializeField] bool hipBounce = true;
+        [Tooltip("臀部带中心高度（立绘 UV，0 = 脚底，1 = 头顶）")]
+        [Range(0.15f, 0.7f)] [SerializeField] float hipBandCenter = 0.40f;
+        [Tooltip("臀部带半高（UV）：带内权重满额")]
+        [Range(0.02f, 0.3f)] [SerializeField] float hipBandHalfHeight = 0.09f;
+        [Tooltip("臀部带上下羽化（UV）：向躯干 / 大腿平滑过渡，不出折痕")]
+        [Range(0.02f, 0.3f)] [SerializeField] float hipBandFeather = 0.12f;
+        [Tooltip("臀部骨骼从躯干分走的最大权重（脚 / 手 / 头部位框内始终归各自骨骼，脚底不受影响）")]
+        [Range(0f, 1f)] [SerializeField] float hipMaxWeight = 0.85f;
+        [Tooltip("每次出手给臀部的冲量（占身高比例 / 秒）")]
+        [Range(0f, 0.5f)] [SerializeField] float hipImpulse = 0.16f;
+        [Tooltip("弹簧刚度（越大回弹越干脆、频率越高）")]
+        [Range(20f, 800f)] [SerializeField] float hipStiffness = 260f;
+        [Tooltip("阻尼（越大越快停住；约 2√刚度 为临界阻尼）")]
+        [Range(1f, 60f)] [SerializeField] float hipDamping = 17f;
+        [Tooltip("最大位移（占身高比例），防止连射叠加过大")]
+        [Range(0f, 0.06f)] [SerializeField] float hipMaxOffset = 0.022f;
+        [Tooltip("位移中向后（逆出手方向）的分量比例；其余为下压")]
+        [Range(0f, 1f)] [SerializeField] float hipBackRatio = 0.35f;
+        [Tooltip("下压时的横向挤压回弹（压扁比例 / 单位位移）")]
+        [Range(0f, 3f)] [SerializeField] float hipSquash = 1.2f;
+        [Tooltip("蹲伏（掩体姿态图）时的幅度倍率")]
+        [Range(0f, 1f)] [SerializeField] float hipCoverScale = 0.6f;
+
+        [Header("受击震动（只动受击者自身，掩体 / 镜头不跟着震）")]
+        [Tooltip("受击时整体（RigRoot）微后坐 + 抖动幅度（占身高比例）")]
+        [Range(0f, 0.05f)] [SerializeField] float hitBodyShake = 0.012f;
+        [Tooltip("敌方各部位错位倍率：大体型怪物逐部位错位会把整图撕出锯齿错边，默认只做整体抖动")]
+        [Range(0f, 1f)] [SerializeField] float enemyPartJitter = 0.2f;
+
         [Header("网格")]
         [Range(4, 32)] [SerializeField] int gridColumns = 12;
         [Range(4, 40)] [SerializeField] int gridRows = 16;
@@ -148,7 +180,10 @@ namespace SOA.Runtime
         [SerializeField] float partFeather = 0.05f;
 
         // ---- 运行时 ----
-        Transform _ground, _rigRoot, _body, _head, _hand, _footPivot, _footL, _footR, _mutationRoot;
+        Transform _ground, _rigRoot, _body, _head, _hand, _footPivot, _footL, _footR, _mutationRoot, _hip;
+        Vector3 _hipRest;
+        SpringState _hipSpring;             // 臀部弹簧（占身高比例），积分走 Core 的 SpringDamper
+        float _lastKick;
         SkinnedMeshRenderer _smr;
         Mesh _mesh;
         Material _mat;
@@ -266,12 +301,16 @@ namespace SOA.Runtime
             var baseCol = new Color(lit, lit, lit, 1f);
             if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", baseCol);
             if (_mat.HasProperty("_Color")) _mat.SetColor("_Color", baseCol);
-            if (_mat.HasProperty(ActorMaterialFactory.EmissionColor))
+            var emis = Color.white * (artFidelity * b);
+            if (flashK > 0f) emis += _flashColor * (Mathf.Min(hitFlashIntensity, 1f) * flashK);
+            emis.a = 1f;
+            if (_mat.HasProperty(ActorMaterialFactory.EmissionColor)) _mat.SetColor(ActorMaterialFactory.EmissionColor, emis);
+            // 独立武器层（铁证重锤 / 泣环环刃等）同样走原画还原，否则武器发灰、与身体色差
+            if (_weaponMat != null)
             {
-                var emis = Color.white * (artFidelity * b);
-                if (flashK > 0f) emis += _flashColor * (Mathf.Min(hitFlashIntensity, 1f) * flashK);
-                emis.a = 1f;
-                _mat.SetColor(ActorMaterialFactory.EmissionColor, emis);
+                if (_weaponMat.HasProperty("_BaseColor")) _weaponMat.SetColor("_BaseColor", baseCol);
+                if (_weaponMat.HasProperty("_Color")) _weaponMat.SetColor("_Color", baseCol);
+                if (_weaponMat.HasProperty(ActorMaterialFactory.EmissionColor)) _weaponMat.SetColor(ActorMaterialFactory.EmissionColor, emis);
             }
         }
 
@@ -285,6 +324,7 @@ namespace SOA.Runtime
         public void TriggerAttack(Vector3 targetPos)
         {
             _attackT = 0f;
+            KickHip(1f);
             // 越肩纵深交火：出招不再按目标左右翻转立绘（CLAUDE.md 红线 3 “不做横向翻转”），
             // 朝向只由准星安全扇形偏转（PlayerActor.UpdateAim）驱动。需要显式朝向时仍可调用 SetFacing。
         }
@@ -430,6 +470,9 @@ namespace SOA.Runtime
             _footL = NewPivot("FootL", _footPivot, ToLocal(_rig.footL.pivot));
             _footR = NewPivot("FootR", _footPivot, ToLocal(_rig.footR.pivot));
             _mutationRoot = NewPivot("MutationModules", _body, new Vector3(0f, 0f, -0.03f));
+            // 方案 A：臀部骨骼挂在躯干下，只随出手做弹簧位移；蒙皮权重是一条水平羽化带，脚部位框内权重仍归脚 → 脚底不动
+            _hip = NewPivot("HipPivot", _body, ToLocal(new Vector2(0.5f, hipBandCenter)) - _body.localPosition);
+            _hipRest = _hip.localPosition;
             _bodyRest = _body.localPosition; _headRest = _head.localPosition; _handRest = _hand.localPosition;
             _footLRest = _footL.localPosition; _footRRest = _footR.localPosition;
 
@@ -437,7 +480,7 @@ namespace SOA.Runtime
             var meshGo = new GameObject("BodySprite");
             meshGo.transform.SetParent(_rigRoot, false);
             _smr = meshGo.AddComponent<SkinnedMeshRenderer>();
-            var bones = new[] { _body, _head, _hand, _footL, _footR };
+            var bones = new[] { _body, _head, _hand, _footL, _footR, _hip };
             _mesh = BuildSkinnedMesh(crop, bones, meshGo.transform);
             _smr.sharedMesh = _mesh;
             _smr.bones = bones;
@@ -445,7 +488,7 @@ namespace SOA.Runtime
             _smr.updateWhenOffscreen = false;
             _smr.localBounds = new Bounds(new Vector3(0f, _height * 0.5f + _hover, 0f), new Vector3(_width * 1.6f, _height * 1.6f, _width));
             _smr.shadowCastingMode = ShadowCastingMode.On;
-            _smr.receiveShadows = true;
+            _smr.receiveShadows = false; // 竖贴片自投自收会出阴影条纹 / 灰斑（掩体投影也会把下半身刷灰）；落地阴影由投影贴片负责
             _smr.sortingOrder = 0; // 角色层：Alpha Clip（AlphaTest 队列，写深度），前景掩体为不透明几何、离镜头更近 → 深度测试保证掩体盖住下半身
             _mat = ActorMaterialFactory.CreateCutout(tex, "MatSprite_" + artKey);
             _texIdle = _shownTex = tex;
@@ -504,6 +547,7 @@ namespace SOA.Runtime
             m.RecalculateBounds();
             mf.sharedMesh = m;
             _weaponMat = ActorMaterialFactory.CreateCutout(tex, "MatWeapon_" + artKey);
+            _appliedBrightness = -1f; _appliedFlashK = -1f; // 让武器层在下一帧拿到同样的原画还原着色
             mr.sharedMaterial = _weaponMat;
             mr.shadowCastingMode = ShadowCastingMode.On;
         }
@@ -515,7 +559,24 @@ namespace SOA.Runtime
         public Texture2D ProjectileTexture => _rig != null ? _rig.projectileTexture : null;
         public float WorldHeight => _height;
         public float AttackImpactDelay => anim.attackWindup + anim.attackStrike;
-        public void SetWeaponRecoil(float kick) => _weaponKick = kick;
+        public void SetWeaponRecoil(float kick)
+        {
+            // 后坐量上升沿 = 一发子弹：给臀部一个与后坐量成比例的小冲量（连射时由 hipMaxOffset 限幅）
+            if (kick > _lastKick + 1e-4f) KickHip(Mathf.Clamp01((kick - _lastKick) / 0.06f) * 0.55f);
+            _lastKick = kick;
+            _weaponKick = kick;
+        }
+
+        /// <summary>有整图攻击姿态（怪物差分图）：起手预警直接换图即可，不再叠加整体泛色。</summary>
+        public bool HasAttackPose => _rig != null && _rig.attackTexture != null;
+
+        /// <summary>只泛色不错位（预警 / 状态提示用）。</summary>
+        public void Tint(Color color, float duration)
+        {
+            _flashT = Mathf.Max(0.01f, duration);
+            _flashDur = _flashT;
+            _flashColor = color;
+        }
         public Texture2D HitVfxTexture => _rig != null ? _rig.hitVfxTexture : null;
         /// <summary>同一帧立即换图：出手帧切空手图、接刃帧切回持刃图，绝不与飞行环刃同时出现两把。</summary>
         float _airHeight, _airScale = 1f, _airTilt;
@@ -593,6 +654,9 @@ namespace SOA.Runtime
             _shownTex = want;
             if (_mat.HasProperty(s_baseMap)) _mat.SetTexture(s_baseMap, want);
             if (_mat.HasProperty(s_mainTex)) _mat.SetTexture(s_mainTex, want);
+            // 自发光贴图必须同步换：否则攻击 / 掩体姿态的轮廓里会透出待机图的自发光
+            // （双图叠影、待机图透明区的黑 / 白底色成锯齿错边——暴吞者出招残影、烬蹲伏背后白块的根因）
+            if (_mat.HasProperty(ActorMaterialFactory.EmissionMap)) _mat.SetTexture(ActorMaterialFactory.EmissionMap, want);
         }
 
         /// <summary>有整图出手姿态时，手部骨骼挥击角收小（动作主要由换图表达，避免撕扯）。</summary>
@@ -686,9 +750,30 @@ namespace SOA.Runtime
                 pw[p] = PartWeight(parts[p], uv, partFeather);
                 strongest = Mathf.Max(strongest, pw[p]);
             }
-            w.Add(0, 1f - strongest);
+            float bodyShare = 1f - strongest;
+            float hipShare = HipBandWeight(uv.y) * bodyShare;
+            w.Add(0, bodyShare - hipShare);
             for (int p = 0; p < 4; p++) if (pw[p] > 0f) w.Add(p + 1, pw[p]);
+            if (hipShare > 0f) w.Add(5, hipShare);
             return w.ToBoneWeight();
+        }
+
+        /// <summary>臀部带权重：中心 ± 半高内为 hipMaxWeight，向上下羽化到 0（只看高度，整条横带）。</summary>
+        float HipBandWeight(float v)
+        {
+            if (!HipBounceActive) return 0f;
+            float d = Mathf.Max(0f, Mathf.Abs(v - hipBandCenter) - hipBandHalfHeight);
+            float k = hipBandFeather <= 0f ? (d <= 0f ? 1f : 0f) : Mathf.Clamp01(1f - d / hipBandFeather);
+            return hipMaxWeight * k * k * (3f - 2f * k);
+        }
+
+        bool HipBounceActive => hipBounce && faction != ActorFaction.Enemy;
+
+        /// <summary>出手冲量：开火 / 挥击 / 重击时调用，强度 0~1+。</summary>
+        public void KickHip(float strength = 1f)
+        {
+            if (!HipBounceActive) return;
+            _hipSpring = SpringDamper.Kick(_hipSpring, hipImpulse * Mathf.Max(0f, strength));
         }
 
         static float PartWeight(Rect r, Vector2 uv, float feather)
@@ -838,8 +923,28 @@ namespace SOA.Runtime
             }
             ApplyShading(flashK);
             _jitter = Mathf.MoveTowards(_jitter * Mathf.Exp(-anim.hitRecover * dt), 0f, dt * 0.5f);
-            float jA = anim.hitJitterAngle * _jitter;
-            float jO = anim.hitJitterOffset * H * _jitter;
+            // 逐部位错位只在“姿态图与部位框对得上”时做（_poseRig），敌方再大幅收敛；其余改成整体（RigRoot）微抖 + 微后坐，
+            // 不撕扯整图、不出锯齿错边。掩体与镜头都不参与。
+            float partJ = _poseRig * (faction == ActorFaction.Enemy ? enemyPartJitter : 1f);
+            float jA = anim.hitJitterAngle * _jitter * partJ;
+            float jO = anim.hitJitterOffset * H * _jitter * partJ;
+            float shake = hitBodyShake * H * _jitter;
+            _rigRoot.localPosition += new Vector3(
+                shake * _jitterSigns.x * Mathf.Sin(t * 70f),
+                -shake * 0.6f * _jitter,   // 微后坐：被打得往下一沉再回弹
+                0f);
+
+            // ---- 方案 A：臀部弹簧（Core SpringDamper 半隐式欧拉）----
+            if (_hip != null)
+            {
+                _hipSpring = SpringDamper.Step(_hipSpring, 0f, hipStiffness, hipDamping, dt);
+                _hipSpring.value = Mathf.Clamp(_hipSpring.value, -hipMaxOffset, hipMaxOffset);
+                float hipOff = _hipSpring.value;
+                float amp = hipOff * H * Mathf.Lerp(1f, hipCoverScale, _coverBlend);
+                _hip.localPosition = _hipRest + new Vector3(-amp * hipBackRatio * _rig.baseFacing, -amp * (1f - hipBackRatio), 0f);
+                float sq = Mathf.Clamp(hipOff * hipSquash, -0.06f, 0.06f) * Mathf.Lerp(1f, hipCoverScale, _coverBlend);
+                _hip.localScale = new Vector3(1f + sq, 1f - sq, 1f);
+            }
 
             // ---- 躯干 ----
             float breath = Mathf.Sin(t * anim.breathFrequency * Mathf.PI * 2f);

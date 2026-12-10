@@ -13,7 +13,7 @@ namespace SOA.Runtime
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         static readonly int MainTex = Shader.PropertyToID("_MainTex");
         public static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
-        static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
+        public static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
 
         public static Material CreateCutout(Texture2D texture, string name, float cutoff = 0.45f)
         {

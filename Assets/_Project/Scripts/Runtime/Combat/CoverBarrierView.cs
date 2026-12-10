@@ -21,12 +21,44 @@ namespace SOA.Runtime
         [SerializeField] Sprite criticalSprite;     // 濒破（炸穿缺口，两截残墙）
         [SerializeField] Sprite shatteredSprite;    // 碎裂（只剩碎石堆，保护失效）
 
+        [Header("掩体自身受击反馈（只在耐久真正下降 / 分级切换时触发；小队挨打不带动掩体）")]
+        [Tooltip("每损失 1% 耐久的抖动幅度（米）")]
+        [SerializeField] float shakePerPercent = 0.012f;
+        [Tooltip("单次抖动幅度上限（米）")]
+        [SerializeField] float shakeMax = 0.09f;
+        [Tooltip("分级切换（受损 / 濒破 / 碎裂）时的抖动幅度（米）")]
+        [SerializeField] float tierShake = 0.14f;
+        [Tooltip("抖动衰减速度（越大越短促）")]
+        [SerializeField] float shakeDecay = 16f;
+
         GameSession _session;
         CoverTier _shown = CoverTier.Intact;
+        Vector3 _rest;
+        bool _restCaptured;
+        float _lastDurability = -1f, _shake;
 
         void Awake()
         {
             if (target == null) target = GetComponentInChildren<SpriteRenderer>(true);
+        }
+
+        void LateUpdate()
+        {
+            if (target == null) return;
+            if (!_restCaptured) { _rest = target.transform.localPosition; _restCaptured = true; }
+            var cover = _session != null ? _session.Cover : null;
+            if (cover != null)
+            {
+                float d = cover.Durability;
+                if (_lastDurability >= 0f && d < _lastDurability - 1e-3f && cover.Max > 0f)
+                    _shake = Mathf.Max(_shake, Mathf.Min(shakeMax, (_lastDurability - d) / cover.Max * 100f * shakePerPercent));
+                _lastDurability = d;
+            }
+            _shake = Mathf.MoveTowards(_shake * Mathf.Exp(-shakeDecay * Time.deltaTime), 0f, Time.deltaTime * 0.02f);
+            float t = Time.time;
+            target.transform.localPosition = _shake > 1e-4f
+                ? _rest + new Vector3(Mathf.Sin(t * 83f) * _shake, Mathf.Abs(Mathf.Sin(t * 61f)) * _shake * 0.35f, 0f)
+                : _rest;
         }
 
         void OnEnable()
@@ -62,6 +94,7 @@ namespace SOA.Runtime
         void Apply(CoverTier tier, bool force)
         {
             if (!force && tier == _shown) return;
+            if (!force) _shake = Mathf.Max(_shake, tierShake);
             _shown = tier;
             if (target == null) return;
             var sprite = SpriteFor(tier);

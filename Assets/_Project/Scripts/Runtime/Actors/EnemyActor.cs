@@ -130,7 +130,9 @@ namespace SOA.Runtime
             {
                 transform.forward = dir;
                 // 前摇预警：缺攻击差分图时的“微抖动 / 高亮”兜底提示（有差分图时换姿态本身即预警）
-                if (_spriteView != null) _spriteView.Flash(new Color(1f, 0.55f, 0.15f), Mathf.Max(0.12f, (_combat?.telegraphSeconds ?? 0.6f) * 0.5f));
+                // 有攻击差分图：换图即预警，不再叠加泛色 / 部位错位（避免双态切换瞬间的错边残影）；缺图时只做无错位的淡色提示
+                if (_spriteView != null && !_spriteView.HasAttackPose)
+                    _spriteView.Tint(new Color(1f, 0.55f, 0.15f), Mathf.Max(0.12f, (_combat?.telegraphSeconds ?? 0.6f) * 0.5f));
                 OnTelegraphStart();
             }
 
@@ -159,11 +161,11 @@ namespace SOA.Runtime
                 float speed = moveSpeed;
                 if (Style == MonsterAttackStyle.Lunge)
                 {
-                    // 四足爬行者：一跳一跳地窜（腾空时加速、落地时减速），不是平滑滑行
-                    _hopPhase = (_hopPhase + dt * HopRate) % 1f;
-                    float arcK = Mathf.Sin(_hopPhase * Mathf.PI);
-                    hop = arcK * HopHeight * BodyScale;
-                    speed *= 0.45f + 1.1f * arcK;
+                    // 四足爬行者：贴地快步窜行（步频带一点急停急走的顿挫），不再全程弹跳；只在跃扑出手时起跳一次
+                    _hopPhase = (_hopPhase + dt * ScurryRate) % 1f;
+                    float pulse = Mathf.Sin(_hopPhase * Mathf.PI);
+                    speed *= 0.8f + 0.45f * pulse;
+                    hop = 0f;
                 }
                 transform.position += dir * speed * dt;
                 transform.forward = dir;
@@ -179,8 +181,7 @@ namespace SOA.Runtime
 
         // ================= 攻击表现：跃扑 / 前倾压迫 / 特效 / 命中结算（规则在 Core，这里只是表现与空间查询） =================
 
-        const float HopRate = 2.4f;      // 爬行者推进时每秒跳几下
-        const float HopHeight = 0.32f;   // 推进小跳高度（米，乘体型）
+        const float ScurryRate = 3.2f;   // 爬行者贴地快步的顿挫频率（次/秒，只调速度，不离地）
         const float LeapHeight = 1.15f;  // 扑击腾空高度（米，乘体型）
         const float LeapSeconds = 0.42f; // 扑击滞空时长
 
@@ -190,6 +191,27 @@ namespace SOA.Runtime
         Action _leapLand;
 
         MonsterAttackStyle Style => _combat != null ? _combat.style : MonsterAttackStyle.Melee;
+
+        /// <summary>
+        /// 命中 / 弹道 / 火花 / 跳字的落点：立绘可见躯干中心（含悬浮高度与跃扑腾空），而不是固定 1m（首领会打在脚上、
+        /// 贴近掩体的怪物会打进墙后看不见）。保证再靠前也落在露出掩体的上半身。
+        /// </summary>
+        public Vector3 AimPoint
+        {
+            get
+            {
+                float hover = _spriteView != null ? _spriteView.HoverHeight : 0f;
+                float h = ViewHeight;
+                float y = hover + _air + h * (IsBoss ? 0.55f : 0.5f);
+                if (s_cover != null) y = Mathf.Max(y, s_cover.WallTop + 0.25f);   // 半遮挡时抬到墙顶之上
+                return transform.position + Vector3.up * y;
+            }
+        }
+
+        [Header("前排停靠（可见性）")]
+        [Tooltip("跃扑落点与掩体墙面的最小纵深间隔（米）：落在掩体前方而不是贴墙，保证上半身露出墙顶、可锁定可命中")]
+        [SerializeField] float frontRowGap = 2.2f;
+        float _air;
         float BodyScale => IsBoss ? 2.15f : (isElite ? 1.45f : 1f);
         float ViewHeight => _spriteView != null && _spriteView.WorldHeight > 0.1f ? _spriteView.WorldHeight : 2f * BodyScale;
 
@@ -227,7 +249,7 @@ namespace SOA.Runtime
                 if (_player == null) return;
                 _player.ReceiveHit(dmg);   // Core：Cover 全额由掩体承受；Aiming 按 cover.aimingAbsorbRatio 分担
                 WeaponFx.HitBurst(impact, new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 1.6f : 0.8f, 0.2f);
-                CombatFeedbackBus.RaiseCameraShake(IsBoss ? 0.45f : (isElite ? 0.26f : 0.13f), IsBoss ? 0.32f : 0.16f);
+                // 命中小队 / 掩体：不震镜头（受击者自身抖、掩体按耐久下降自己抖）；首领重击仍用顿帧表达分量
                 if (IsBoss || isElite) CombatFeedbackBus.RaiseHitStop(IsBoss ? 0.06f : 0.03f);
             };
             float h = ViewHeight;
@@ -237,7 +259,9 @@ namespace SOA.Runtime
                 {
                     // 跃扑：起跳 → 抛物线扑向掩体 → 落地爪击结算
                     var to = transform.position;
-                    var target = new Vector3(impact.x, transform.position.y, impact.z + 0.6f);
+                    // 落点停在掩体前方 frontRowGap 处（不贴墙），爪击特效仍打在掩体迎敌面
+                    float landZ = s_cover != null ? s_cover.WallZ + frontRowGap : impact.z + frontRowGap;
+                    var target = new Vector3(impact.x, transform.position.y, Mathf.Max(landZ, Mathf.Min(transform.position.z, landZ + 0.01f)));
                     var flat = target - to; flat.y = 0f;
                     float reach = Vector3.Dot(flat, dir) > 0f ? Mathf.Min(flat.magnitude, 2.4f) : 0f; // 已贴近掩体：原地跃起再扑
                     _leapFrom = to;
@@ -304,6 +328,7 @@ namespace SOA.Runtime
             float pressAmt = IsBoss ? 0.09f : 0.05f, punchAmt = IsBoss ? 0.12f : 0.07f;
             float scale = 1f + _press * pressAmt + _lungePunch * punchAmt;
             float crouch = (Style == MonsterAttackStyle.Lunge && _planner != null && _planner.Phase == MonsterCombatPhase.Telegraphing) ? -0.08f * ViewHeight : 0f;
+            _air = Mathf.Max(0f, air);
             _spriteView?.SetAirborne(air + crouch - _press * 0.03f * ViewHeight, scale, 0f);
         }
 
@@ -328,7 +353,7 @@ namespace SOA.Runtime
 
             // 视觉受击反馈：飘字 + 闪红/闪白 + 轻微击退
             CombatFeedbackBus.RaiseDamagePopup(
-                transform.position + Vector3.up * (isElite ? 2.6f : 1.7f),
+                AimPoint + Vector3.up * (ViewHeight * 0.3f),
                 amount,
                 isCritical,
                 false);

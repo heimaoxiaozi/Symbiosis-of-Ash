@@ -94,7 +94,7 @@ namespace SOA.Runtime
             var cam = Camera.main;
             var side = cam != null ? cam.transform.right : Vector3.right;
             WeaponFx.ShellEject(muzzle - side * 0.15f, side);
-            var impact = target.transform.position + Vector3.up * 1.0f;
+            var impact = target.AimPoint;   // 躯干可见中心（半遮挡时抬到墙顶之上）
             CombatFeedbackBus.RaiseShotTracer(muzzle, impact, crit);
             // 开火姿态脉冲（ash_fire；Full Burst 时用爆发过载图 ash_burst_overload），缺图自动降级
             _mount?.PulsePose(fullBurst ? ActorPose.Burst : ActorPose.Attack, 0.14f);
@@ -128,7 +128,7 @@ namespace SOA.Runtime
             float speed = shockwaveSpeed * (fullBurst ? 1.4f : 1f);
             float width = shockwaveWidth * (fullBurst ? 1.35f : 1f);
             _swingPending = false;   // 挥砸已落地，冲击波自行推进
-            WeaponFx.GroundShockwave(from, to, speed, width, fullBurst, () =>
+            WeaponFx.ImpactShockwave(from, to, speed, width, fullBurst, () =>
             {
                 CombatFeedbackBus.RaiseCameraShake(0.08f, 0.1f);
                 onHit?.Invoke(target != null && target.IsAlive ? target : null);

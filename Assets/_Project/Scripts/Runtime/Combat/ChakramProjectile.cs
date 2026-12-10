@@ -120,9 +120,7 @@ namespace SOA.Runtime
         /// <summary>目标高度导向：瞄准目标立绘的躯干中心（含悬空高度），飞行怪 / 首领不会打到脚下。</summary>
         Vector3 AimPoint(EnemyActor t)
         {
-            float h = _targetView != null && _targetView.WorldHeight > 0.1f ? _targetView.WorldHeight : 2f;
-            float hover = _targetView != null ? _targetView.HoverHeight : 0f;
-            return t.transform.position + Vector3.up * (hover + h * 0.5f);
+            return t.AimPoint;   // 与步枪 / 跳字同一落点：可见躯干中心，半遮挡时抬到墙顶之上
         }
 
         void BuildArc(Vector3 a, Vector3 b, float side)
