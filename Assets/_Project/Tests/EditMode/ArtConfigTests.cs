@@ -139,7 +139,8 @@ namespace SOA.Tests
             {
                 var rig = db.Art(key).rig;
                 Assert.That(rig.locomotion, Is.EqualTo(Locomotion.Biped), key);
-                Assert.That(rig.baseFacing, Is.EqualTo(1), key);
+                // 泣环在右翼，立绘预先镜像成朝左（面向中路敌群，持刃手不出画）；其余两人朝右
+                Assert.That(rig.baseFacing, Is.EqualTo(key == "weeping_halo" ? -1 : 1), key);
                 Assert.That(rig.hoverHeight, Is.EqualTo(0f), key);
             }
             // 烬：瞄准待机 / 开火 / 爆发过载 / 掩体（面向玩家）四张姿态整图 + 命中火花
