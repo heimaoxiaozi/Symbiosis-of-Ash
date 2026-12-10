@@ -126,8 +126,8 @@ namespace SOA.Runtime
             if (_rt == null) return;
             if (_screenAnchored)
             {
-                // 状态带在 1080×1920 下 y 262~484、x 39~769：跳字从带子上沿（约 26% 屏高）往上飘
-                _rt.position = new Vector3(Screen.width * 0.36f + _screenJitter.x, Screen.height * 0.265f + _elapsed * _rise * 0.6f, 0f);
+                // 状态带在 1080×1920 下 y 163~385、x 39~769：跳字从带子上沿（约 21% 屏高）往上飘
+                _rt.position = new Vector3(Screen.width * 0.36f + _screenJitter.x, Screen.height * 0.212f + _elapsed * _rise * 0.6f, 0f);
                 return;
             }
             if (_cam == null) return;

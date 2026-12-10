@@ -44,6 +44,9 @@ namespace SOA.Tests
             Assert.That(bandR, Is.LessThanOrEqualTo(burstL - 8f), "状态带与 FULL BURST 键重叠");
             // 两颗圆键上下叠放、互不重叠
             Assert.That(burst.y, Is.GreaterThanOrEqualTo(fire.y + fire.h), "FULL BURST 键应在射击键正上方且不重叠");
+            // 状态带垂直居中在两颗圆键之间（用户要求）：带中线 = 射击键顶与 FULL BURST 键底的中点（±12px）
+            float gapMid = (fire.y + fire.h + burst.y) * 0.5f;
+            Assert.That(band.y + band.h * 0.5f, Is.EqualTo(gapMid).Within(12f), "状态带应位于两颗圆键之间");
         }
 
         [Test]
