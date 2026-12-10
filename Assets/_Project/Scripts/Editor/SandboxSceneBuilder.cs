@@ -282,7 +282,7 @@ namespace SOA.EditorTools
                 var blocks = new[]
                 {
                     new { name = "CoverBlock_Left",   x = -FlankOffsetX - 0.1f, z = FlankOffsetZ - 0.45f },
-                    new { name = "CoverBlock_Center", x = 0.95f,                z = FlankOffsetZ + 0.5f },
+                    new { name = "CoverBlock_Center", x = 1.15f,                z = FlankOffsetZ + 1.3f },   // 更远更高：断柱从烬与泣环之间、泣环肩后露出
                     new { name = "CoverBlock_Right",  x = FlankOffsetX + 0.1f,  z = FlankOffsetZ - 0.45f },
                 };
                 var renderers = new SpriteRenderer[blocks.Length];
@@ -310,7 +310,8 @@ namespace SOA.EditorTools
                 for (int b = 0; b < blockArt.Length; b++)
                     for (int t = 0; t < 4; t++)
                         tierSprites[b * 4 + t] = LoadBarrierSprite($"cover_{blockArt[b]}_{tierArt[t]}");
-                barrierView.SetBlockArt(tierSprites, new[] { 2.0f, 2.7f, 1.5f });   // 左断墙 / 中断柱 / 右沙袋墙（完好态高度，米）
+                // 左断墙 / 中断柱 / 右沙袋墙：完好态高度（米）+ 横向宽度倍率（后排两侧总宽收到原来约 50%：高 ×0.85、宽再压 0.59）
+                barrierView.SetBlockArt(tierSprites, new[] { 1.7f, 3.6f, 1.3f }, new[] { 0.59f, 1f, 0.59f });
                 // 有掩体立绘时隐藏灰墙占位块与铁锈顶沿（只留节点作尺寸基准）：
                 // 顶沿是铁锈橙色、比立绘宽一截，会从立绘上沿和两端露出成“橙色残留色块”。
                 // 掩体在小队身后，不再需要灰墙做深度遮挡。

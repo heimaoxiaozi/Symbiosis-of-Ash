@@ -23,7 +23,9 @@ namespace SOA.Runtime
         [Tooltip("每块独立美术的耐久分级立绘：下标 = 块 × 4 + 分级（完好 / 受损 / 濒破 / 碎裂）。有值时优先用它，缺图回退到整排立绘截段")]
         [SerializeField] Sprite[] blockTierSprites;
         [Tooltip("每块（完好态）的世界高度（米）：立绘按此等比缩放；受损 / 碎裂态保持同样的占地宽度，高度随美术自然变矮")]
-        [SerializeField] float[] blockHeights = { 1.7f, 2.2f, 1.7f };   // 左 / 中 / 右：两侧墩挡住后排队员约下半身，中墩在后方更高（角色约 3m 高，墩要跟着高）
+        [SerializeField] float[] blockHeights = { 1.7f, 2.2f, 1.7f };
+        [Tooltip("每块的横向宽度倍率（只压宽度，高度不变）：后排两侧掩体原图太长时收窄")]
+        [SerializeField] float[] blockWidthScale = { 1f, 1f, 1f };   // 左 / 中 / 右：两侧墩挡住后排队员约下半身，中墩在后方更高（角色约 3m 高，墩要跟着高）
         [Tooltip("各耐久分级立绘的内容底边 / 顶边（UV y，自下而上）：完好 / 受损 / 濒破 / 碎裂")]
         [SerializeField] Vector2[] tierContentV = { new Vector2(0.197f, 0.72f), new Vector2(0.085f, 0.75f), new Vector2(0.034f, 0.72f), new Vector2(0.034f, 0.6f) };
 
@@ -141,7 +143,8 @@ namespace SOA.Runtime
                         float ow = own.bounds.size.x;
                         float sc = ow > 1e-4f ? worldW / ow : 1f;
                         r.sprite = own;
-                        r.transform.localScale = new Vector3(sc, sc, 1f);
+                        float wx = i < blockWidthScale.Length && blockWidthScale[i] > 0f ? blockWidthScale[i] : 1f;
+                        r.transform.localScale = new Vector3(sc * wx, sc, 1f);
                     }
                     else
                     {
@@ -168,10 +171,11 @@ namespace SOA.Runtime
         }
 
         /// <summary>独立美术三块掩体：sprites 长度 = 块数 × 4（完好 / 受损 / 濒破 / 碎裂）。</summary>
-        public void SetBlockArt(Sprite[] sprites, float[] heights)
+        public void SetBlockArt(Sprite[] sprites, float[] heights, float[] widthScale = null)
         {
             blockTierSprites = sprites;
             if (heights != null && heights.Length > 0) blockHeights = heights;
+            if (widthScale != null && widthScale.Length > 0) blockWidthScale = widthScale;
             Apply(_session != null && _session.Cover != null ? _session.Cover.Tier : CoverTier.Intact, force: true);
         }
 
