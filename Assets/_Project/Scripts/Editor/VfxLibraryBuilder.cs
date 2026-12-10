@@ -30,6 +30,25 @@ namespace SOA.EditorTools
             (VfxKey.CoverHit,     new[] { "CFXR3 Hit Misc F Smoke", "CFXR3 Hit Misc A" },        1.2f, 0.12f),
         };
 
+        /// <summary>
+        /// 素材包里的旧版序列化资源（如 CFXR 的 Mesh .asset 是 Mesh v9，Unity 6.6 最低要求 v10）会每次导入都报黄色警告。
+        /// 用 Unity 自带的 ForceReserializeAssets 按当前版本重新存一遍，警告即消失；只改素材包目录，不动项目自己的资源。
+        /// </summary>
+        [MenuItem("SOA/Upgrade Imported Asset Packs")]
+        public static void UpgradeImportedPacks()
+        {
+            var paths = new List<string>();
+            foreach (var guid in AssetDatabase.FindAssets("", new[] { "Assets/JMO Assets" }))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(guid);
+                if (!AssetDatabase.IsValidFolder(p)) paths.Add(p);
+            }
+            if (paths.Count == 0) { Debug.Log("[SOA] 没找到 Assets/JMO Assets，跳过"); return; }
+            AssetDatabase.ForceReserializeAssets(paths, ForceReserializeAssetsOptions.ReserializeAssetsAndMetadata);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[SOA] 已按当前 Unity 版本重新保存素材包 {paths.Count} 个文件（旧版序列化警告会消失）");
+        }
+
         [MenuItem("SOA/Rebuild VFX Library")]
         public static void RebuildMenu()
         {
