@@ -94,7 +94,6 @@ namespace SOA.Runtime
             var feet = transform.position + Vector3.up * 0.05f;
             var m = MuzzlePos();
             float h = Height;
-            WeaponFx.ImpactRing(feet, c, 1.1f * power, 0.45f);
             var who = WeaponArchetypes.DeliveryOf(_weapon);
             var key = who == WeaponDelivery.GroundShockwave ? VfxKey.BurstIronjaw : who == WeaponDelivery.ReturningProjectile ? VfxKey.BurstHalo : VfxKey.BurstAsh;
             if (!VfxLibrary.Play(key, m, power)) WeaponFx.HitBurst(m, c, h * 0.25f * power, 0.3f);
@@ -197,7 +196,6 @@ namespace SOA.Runtime
             var head = MuzzlePos();
             if (!VfxLibrary.Play(VfxKey.HammerSwing, head, fullBurst ? 1.3f : 1f))
                 WeaponFx.HitBurst(head, new Color(1f, 0.5f, 0.15f, 1f), Height * 0.35f, 0.25f);
-            WeaponFx.ImpactRing(new Vector3(head.x, 0.05f, transform.position.z + 0.6f), new Color(1f, 0.45f, 0.12f, 0.9f), 1.1f, 0.35f);
             WeaponFx.Debris(head, new Color(1f, 0.55f, 0.2f, 1f), 10, 0.3f, 1.2f);
             Sfx.Play(SfxId.HammerImpact, fullBurst ? 1f : 0.85f, null, fullBurst ? 0.9f : 1f);
             CombatFeedbackBus.RaiseCameraShake(fullBurst ? 0.22f : 0.14f, 0.16f);

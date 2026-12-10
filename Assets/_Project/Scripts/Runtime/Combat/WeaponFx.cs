@@ -156,8 +156,23 @@ namespace SOA.Runtime
         /// <summary>地面冲击环：贴地平铺的圆环在原地由小到大展开并淡出，寿命结束即销毁（不移动）。</summary>
         public static void ImpactRing(Vector3 pos, Color c, float radius, float life = 0.3f)
         {
+            // 镜头贴地超低机位：离镜头近的地面圆环会被透视拉成横跨画面的大椭圆 / 红弧（穿过小队和 HUD）。
+            // 圆环最靠近镜头的那一边若进入近景区（小队 ~ 掩体前一段），不画圆环，改成一小团贴地爆闪。
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                float depth = Vector3.Dot(pos - cam.transform.position, cam.transform.forward);
+                if (depth - radius < NearGroundFxDepth)
+                {
+                    HitBurst(new Vector3(pos.x, 0.35f, pos.z), c, Mathf.Min(radius * 0.5f, 0.7f), Mathf.Min(life, 0.22f));
+                    return;
+                }
+            }
             Runner.StartCoroutine(ImpactRingRoutine(pos, c, radius, life));
         }
+
+        /// <summary>近景区深度（米，沿镜头前向）：镜头在小队后约 6 米，掩体约 6.6 米，再往前留 2 米缓冲。</summary>
+        public const float NearGroundFxDepth = 8.6f;
 
         static IEnumerator ImpactRingRoutine(Vector3 pos, Color c, float radius, float life)
         {
@@ -415,6 +430,13 @@ namespace SOA.Runtime
         /// </summary>
         public static void DangerMarker(Vector3 pos, Color c, float radius, float seconds)
         {
+            // 预警圈同理：起始放大 1.3 倍时最靠近镜头的一边也不得进入近景区，否则拉成横穿小队的红弧
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                float depth = Vector3.Dot(pos - cam.transform.position, cam.transform.forward);
+                radius = Mathf.Max(0.35f, Mathf.Min(radius, (depth - NearGroundFxDepth) / 1.3f));
+            }
             Runner.StartCoroutine(DangerRoutine(pos, c, radius, Mathf.Max(0.15f, seconds)));
         }
 
