@@ -28,6 +28,9 @@ namespace SOA.Runtime
         public static event Action<float, float> CameraShakeRequested;
         public static event Action<float> HitStopRequested;
         public static event Action CurrencyChanged;
+        /// <summary>首领登场（参数 = monsterId）：HUD 弹出“首领降临”警示条。</summary>
+        public static event Action<string> BossEntranceRequested;
+        public static void RaiseBossEntrance(string monsterId) => BossEntranceRequested?.Invoke(monsterId);
         /// <summary>
         /// 后坐力请求：source = 开火的角色根节点（只有挂在它身上的 RecoilShaker 响应；null = 全体），
         /// heavy=true 用重击/冲击档，false 用连射档（参数来自 Core combat.recoil，档位由武器 recoilTier 与 Full Burst 决定）。

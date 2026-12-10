@@ -101,6 +101,73 @@ namespace SOA.Runtime
                 else
                     _baseColors[i] = Color.white;
             }
+            if (IsBoss) BeginBossEntrance();
+        }
+
+        // ================= 首领登场：从高空砸落到中景街道 → 落地冲击 → 怒吼停顿 → 开始推进 =================
+        [Header("首领登场")]
+        [Tooltip("起始高度（米）：从画面上方之外落下")]
+        [SerializeField] float entranceDropHeight = 28f;
+        [Tooltip("下落时长（秒）：前慢后快的重力感")]
+        [SerializeField] float entranceFallSeconds = 0.75f;
+        [Tooltip("落地后怒吼停顿（秒），之后才开始推进 / 出招")]
+        [SerializeField] float entranceRoarSeconds = 1.1f;
+        [Tooltip("落点与主角的距离 = 停靠距离 × 该倍数（落在中景、整只看得见）")]
+        [SerializeField] float entranceLandRangeMul = 1.45f;
+        float _entranceT = -1f, _roarT = -1f;
+
+        void BeginBossEntrance()
+        {
+            if (_player != null)
+            {
+                // 落点拉到中景：出生点在远景，直接在 落点 处从天而降，玩家能看清全过程
+                var to = transform.position - _player.transform.position; to.y = 0f;
+                float landDist = attackRange * entranceLandRangeMul;
+                if (to.magnitude > landDist) transform.position = _player.transform.position + to.normalized * landDist + Vector3.up * transform.position.y;
+                var d = _player.transform.position - transform.position; d.y = 0f;
+                _spawnDistance = Mathf.Max(attackRange + 0.01f, d.magnitude + 8f);   // 落地后仍有一段推进
+            }
+            _entranceT = 0f;
+            _spriteView?.SetAirborne(entranceDropHeight, 1f, 0f);
+            CombatFeedbackBus.RaiseBossEntrance(MonsterId);
+        }
+
+        /// <summary>返回 true 表示仍在登场演出中（本帧不推进、不出招）。</summary>
+        bool TickBossEntrance(float dt)
+        {
+            if (_entranceT >= 0f)
+            {
+                _entranceT += dt;
+                float k = Mathf.Clamp01(_entranceT / Mathf.Max(0.05f, entranceFallSeconds));
+                _air = entranceDropHeight * (1f - k * k);              // 重力加速下落
+                _spriteView?.SetAirborne(_air, 1f + 0.08f * (1f - k), 0f);
+                _view?.SetMoveVelocity(Vector3.zero);
+                if (k >= 1f)
+                {
+                    _entranceT = -1f;
+                    _air = 0f;
+                    _roarT = 0f;
+                    var feet = transform.position;
+                    WeaponFx.ImpactRing(feet, new Color(1f, 0.45f, 0.15f, 0.9f), ViewHeight * 0.45f, 0.45f);
+                    WeaponFx.HitBurst(feet + Vector3.up * 0.6f, new Color(0.62f, 0.52f, 0.45f, 0.85f), ViewHeight * 0.55f, 0.5f); // 落地扬尘
+                    WeaponFx.HitBurst(feet + Vector3.up * ViewHeight * 0.5f, new Color(1f, 0.5f, 0.15f, 0.9f), ViewHeight * 0.35f, 0.3f);
+                    CombatFeedbackBus.RaiseCameraShake(0.6f, 0.45f);
+                    CombatFeedbackBus.RaiseHitStop(0.06f);
+                }
+                return true;
+            }
+            if (_roarT >= 0f)
+            {
+                _roarT += dt;
+                // 怒吼：攻击姿态整图 + 胸口核心亮起 + 体型微微鼓胀
+                _spriteView?.SetAttackPoseHeld(_roarT < entranceRoarSeconds * 0.85f);
+                float swell = Mathf.Sin(Mathf.Clamp01(_roarT / entranceRoarSeconds) * Mathf.PI);
+                _spriteView?.SetAirborne(0f, 1f + 0.06f * swell, 0f);
+                if (_roarT < dt * 1.5f) WeaponFx.CoreCharge(transform, Vector3.up * ViewHeight * 0.52f, new Color(1f, 0.45f, 0.12f, 1f), ViewHeight * 0.3f, entranceRoarSeconds);
+                if (_roarT >= entranceRoarSeconds) { _roarT = -1f; _spriteView?.SetAttackPoseHeld(false); }
+                return true;
+            }
+            return false;
         }
 
         void Update()
@@ -113,6 +180,7 @@ namespace SOA.Runtime
 
             if (!IsAlive || _player == null || GameBootstrap.Session == null) return;
             float dt = Time.deltaTime;
+            if (TickBossEntrance(dt)) return;
 
             var to = _player.transform.position - transform.position;
             to.y = 0f;

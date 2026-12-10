@@ -23,16 +23,18 @@ namespace SOA.Runtime
         public static Sprite GetCard(string artKey)
         {
             if (string.IsNullOrEmpty(artKey)) return null;
-            if (s_cardCache.TryGetValue(artKey, out var c)) return RuntimeSpriteFactory.IsUsable(c) ? c : null;
-            Sprite sp = null;
-            var tex = Resources.Load<Texture2D>("Portraits/portrait_" + artKey);
-            if (tex != null)
+            if (s_cardCache.TryGetValue(artKey, out var c) && RuntimeSpriteFactory.IsUsable(c)) return c;
+            // 导入为 Sprite（单图）时直接取；万一被导成普通贴图，再按整张图建 Sprite
+            Sprite sp = Resources.Load<Sprite>("Portraits/portrait_" + artKey);
+            var tex = sp == null ? Resources.Load<Texture2D>("Portraits/portrait_" + artKey) : null;
+            if (sp == null && tex != null)
             {
                 sp = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
                 sp.name = "PortraitCard_" + artKey;
                 RuntimeSpriteFactory.Protect(sp);
             }
-            s_cardCache[artKey] = sp;
+            if (sp == null) Debug.LogWarning($"[SOA] 缺少队员卡头像 Resources/Portraits/portrait_{artKey}.png，回退立绘头部截取");
+            if (sp != null) s_cardCache[artKey] = sp;   // 缺图不缓存，资源导入完成后下一次即可取到
             return sp;
         }
 

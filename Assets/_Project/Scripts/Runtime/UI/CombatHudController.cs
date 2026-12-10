@@ -213,6 +213,7 @@ namespace SOA.Runtime
         {
             GameBootstrap.SessionReady += BindSession;
             CombatFeedbackBus.CurrencyChanged += RefreshCurrency;
+            CombatFeedbackBus.BossEntranceRequested += OnBossEntrance;
             if (GameBootstrap.Session != null) BindSession(GameBootstrap.Session);
         }
 
@@ -220,6 +221,7 @@ namespace SOA.Runtime
         {
             GameBootstrap.SessionReady -= BindSession;
             CombatFeedbackBus.CurrencyChanged -= RefreshCurrency;
+            CombatFeedbackBus.BossEntranceRequested -= OnBossEntrance;
             UnbindSession();
         }
 
@@ -982,6 +984,14 @@ namespace SOA.Runtime
                 case ProloguePhase.Phase5_GasStationCamp: return "篝火已点燃 · 开放世界与安全屋编制已解锁";
                 default: return "";
             }
+        }
+
+        void OnBossEntrance(string monsterId)
+        {
+            string name = _session != null && !string.IsNullOrEmpty(monsterId) && _session.Db.HasMonster(monsterId)
+                ? _session.Db.Monster(monsterId).nameZh : "首领";
+            ShowToast($"⚠ 首领降临 · {name}", GothicUiTheme.ErrorCrimson, 2.4f);
+            _weakPointPulseTimer = Mathf.Max(_weakPointPulseTimer, 0.6f);   // 屏幕边缘红色脉冲预警
         }
 
         public void ShowToast(string message, Color accentColor) => ShowToast(message, accentColor, 3.2f);

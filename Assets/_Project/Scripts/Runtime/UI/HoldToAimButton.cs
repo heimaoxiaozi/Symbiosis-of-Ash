@@ -51,10 +51,11 @@ namespace SOA.Runtime
             var s = GameBootstrap.Session;
             bool aiming = s != null && !s.Stance.InCover;
             bool hold = player != null && player.HoldToAim;
-            if (label != null) label.text = aiming ? "射击\nFIRE" : (hold ? "按住射击\nHOLD FIRE" : "蹲伏\nCOVER");
+            // 按钮显示“点下去会做什么”：正在自动射击时显示 蹲伏 COVER；蹲着时显示 射击 FIRE
+            if (label != null) label.text = hold ? (aiming ? "射击中\nFIRING" : "按住射击\nHOLD FIRE") : (aiming ? "蹲伏\nCOVER" : "射击\nFIRE");
             if (stateOverlay != null)
             {
-                var c = aiming ? GothicUiTheme.FusionAmber : GothicUiTheme.SanityCyan;
+                var c = aiming ? GothicUiTheme.SanityCyan : GothicUiTheme.FusionAmber;   // 与文字一致：COVER 青、FIRE 金
                 c.a = aiming ? 0.55f : 0.18f;
                 stateOverlay.color = c;
             }
