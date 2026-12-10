@@ -338,6 +338,7 @@ namespace SOA.Runtime
             UpdateBurst();
             UpdateCoverBar();
             UpdateBossBar();
+            UpdateWaveBarPresentation();
             UpdateCompanionAutoSkillMonitors();
             UpdateWeakPointReticle();
 
@@ -388,7 +389,7 @@ namespace SOA.Runtime
                 }
                 else if (wc.State == EncounterState.AwaitingWave)
                 {
-                    waveProgressText.text = $"Wave {waveNum}/{wc.TotalWaves}  ·  增援波次接近中...";
+                    waveProgressText.text = $"WAVE {waveNum}/{wc.TotalWaves}  ·  增援接近";
                 }
                 else if (wc.State == EncounterState.Completed)
                 {
@@ -400,7 +401,7 @@ namespace SOA.Runtime
                 }
                 else
                 {
-                    waveProgressText.text = $"Wave {waveNum}/{wc.TotalWaves}  ·  剩余敌人 {wc.AliveInCurrentWave}";
+                    waveProgressText.text = $"WAVE {waveNum}/{wc.TotalWaves}  ·  剩余 {wc.AliveInCurrentWave}";
                 }
             }
 
@@ -948,13 +949,69 @@ namespace SOA.Runtime
         void OnPlayerRevived(PlayerRevived evt) => ShowToast($"篝火重塑肉身 · 左臂侵蚀加深 (Lv.{evt.corruptionLevel})", GothicUiTheme.CorrosionPurple);
         void OnOrganDevoured(OrganDevoured evt) => ShowToast($"器官吞噬完成：解锁外观模块 [{evt.visualPartId}]", GothicUiTheme.FusionAmber);
         void OnFeedingRejected(FeedingRejected evt) => ShowToast($"排异反应！禁忌食物 [{evt.foodId}] 导致稳定度下降", GothicUiTheme.ErrorCrimson);
+        // 波次切换：不再弹出横跨战场的大提示条，只在顶部紧凑波次条内原位提示（短暂换字 + 描边染色 + 轻微脉冲），随即恢复。
         void OnWaveStarted(WaveStarted evt)
         {
-            if (evt.isBoss) ShowToast($"首领波降临！Wave {evt.index + 1}（击败首领即可通关）", GothicUiTheme.ErrorCrimson);
-            else if (evt.isElite) ShowToast($"精英波来袭！Wave {evt.index + 1}（敌群 {evt.monsterCount}）", GothicUiTheme.FusionAmber);
-            else ShowToast($"第 {evt.index + 1} 波敌群出现（共 {evt.monsterCount} 只）", GothicUiTheme.GoldTrim);
+            int total = encounterRunner != null && encounterRunner.ActiveWaveController != null ? encounterRunner.ActiveWaveController.TotalWaves : evt.index + 1;
+            if (evt.isBoss) FlashWaveBar($"WAVE {evt.index + 1}/{total}  ·  首领降临", GothicUiTheme.ErrorCrimson, 2.2f);
+            else if (evt.isElite) FlashWaveBar($"WAVE {evt.index + 1}/{total}  ·  精英来袭", GothicUiTheme.FusionAmber, 1.8f);
+            else FlashWaveBar($"WAVE {evt.index + 1}/{total}  ·  敌群接近", GothicUiTheme.GoldTrim, 1.5f);
         }
-        void OnWaveCleared(WaveCleared evt) => ShowToast($"第 {evt.index + 1} 波已清空！", GothicUiTheme.ReadyGreen);
+        void OnWaveCleared(WaveCleared evt) => FlashWaveBar($"WAVE {evt.index + 1}  ·  已清空", GothicUiTheme.ReadyGreen, 1.2f);
+
+        [Header("波次条（顶部紧凑条带）")]
+        [Tooltip("首领血条显示时波次条贴在其下方的 y；无首领时上移贴顶，不留空洞")]
+        [SerializeField] float waveBarYWithBoss = -116f;
+        [SerializeField] float waveBarYNoBoss = -22f;
+        float _waveFlashT, _waveFlashDur;
+        string _waveFlashText;
+        Color _waveFlashColor;
+        Image _waveBarImage;
+        RectTransform _waveBarRect;
+
+        void FlashWaveBar(string text, Color accent, float seconds)
+        {
+            _waveFlashText = text;
+            _waveFlashColor = accent;
+            _waveFlashDur = _waveFlashT = Mathf.Max(0.3f, seconds);
+        }
+
+        /// <summary>波次条：无首领时贴顶、有首领时让到血条下方（平滑移动）；波次切换时原位短提示，脉冲很轻，不挡战场。</summary>
+        void UpdateWaveBarPresentation()
+        {
+            if (encounterBarRoot == null || !encounterBarRoot.activeSelf) return;
+            if (_waveBarRect == null) _waveBarRect = encounterBarRoot.transform as RectTransform;
+            if (_waveBarImage == null) _waveBarImage = encounterBarRoot.GetComponent<Image>();
+            float dt = Time.unscaledDeltaTime;
+            if (_waveBarRect != null)
+            {
+                bool boss = bossBarRoot != null && bossBarRoot.activeSelf;
+                var p = _waveBarRect.anchoredPosition;
+                float wantY = boss ? waveBarYWithBoss : waveBarYNoBoss;
+                p.y = Mathf.Lerp(p.y, wantY, 1f - Mathf.Exp(-10f * dt));
+                _waveBarRect.anchoredPosition = p;
+            }
+            float k = 0f;
+            if (_waveFlashT > 0f)
+            {
+                _waveFlashT -= dt;
+                float u = 1f - Mathf.Clamp01(_waveFlashT / Mathf.Max(0.01f, _waveFlashDur));   // 0→1
+                // 前 15% 淡入、后 30% 淡出
+                k = Mathf.Clamp01(Mathf.Min(u / 0.15f, (1f - u) / 0.3f));
+                if (waveProgressText != null && _waveFlashT > 0f)
+                {
+                    waveProgressText.text = _waveFlashText;
+                    waveProgressText.color = Color.Lerp(GothicUiTheme.BoneText, Color.Lerp(_waveFlashColor, Color.white, 0.35f), k);
+                }
+            }
+            else if (waveProgressText != null) waveProgressText.color = GothicUiTheme.BoneText;
+            if (_waveBarImage != null) _waveBarImage.color = Color.Lerp(Color.white, _waveFlashColor, 0.55f * k);
+            if (_waveBarRect != null)
+            {
+                float pulse = 1f + 0.05f * k * Mathf.Sin(Mathf.Clamp01(1f - _waveFlashT / Mathf.Max(0.01f, _waveFlashDur)) * Mathf.PI);
+                _waveBarRect.localScale = new Vector3(pulse, pulse, 1f);
+            }
+        }
         void OnSafehouseReached(SafehouseReached evt) => ShowToast($"安全屋前哨解锁！驻守岗已扩建至 {evt.unlockedBaseSlots}/3", GothicUiTheme.ReadyGreen);
 
         void RefreshPrologueBanner(ProloguePhase phase)

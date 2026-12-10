@@ -530,12 +530,12 @@ namespace SOA.EditorTools
             // 3.5 顶部遭遇与波次进度条（含撤退按钮）
             var encBar = GothicUiTheme.CreatePanel("Top_EncounterWaveBar", canvasGo.transform,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -116f), new Vector2(480f, 48f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder); // 顶部居中：首领血条正下方的波次 / 剩余敌人
+                new Vector2(0f, -22f), new Vector2(400f, 40f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder); // 顶部居中紧凑条带：无首领时贴顶，首领血条出现时由 HUD 平滑让到血条下方（-116）
             GothicUiTheme.ApplyEtchedFrame(encBar);
             var encNameTxt = GothicUiTheme.CreateText("EncounterName", encBar.transform, "一区·锈蚀高架", 22, TextAnchor.MiddleLeft, GothicUiTheme.GoldTrim, true);
             encNameTxt.rectTransform.offsetMin = new Vector2(20f, 6f);
             encNameTxt.rectTransform.offsetMax = new Vector2(-600f, -6f);
-            var waveProgTxt = GothicUiTheme.CreateText("WaveProgress", encBar.transform, "Wave 1/3 · 剩余敌人 4", 21, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            var waveProgTxt = GothicUiTheme.CreateText("WaveProgress", encBar.transform, "WAVE 1/3  ·  剩余 4", 20, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
             waveProgTxt.rectTransform.offsetMin = new Vector2(12f, 6f);
             waveProgTxt.rectTransform.offsetMax = new Vector2(-12f, -6f);
             var retreatBtn = GothicUiTheme.CreateButton("Btn_Retreat", encBar.transform, "撤退", 20,

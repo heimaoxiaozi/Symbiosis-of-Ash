@@ -55,5 +55,23 @@ namespace SOA.Tests
             Assert.That(src.Contains("\"Mid_TeamHpBar\", hpSection.transform"), Is.True, "队伍总血量条应位于底部状态带内");
             Assert.That(src.Contains("\"Mid_CoverDurabilityBar\", coverSection.transform"), Is.True, "掩体耐久条应位于底部状态带内");
         }
+
+        [Test]
+        public void WaveBar_IsCompactTopStrip_AndWaveEventsDoNotUseToast()
+        {
+            var src = BuilderSource();
+            var bar = Rect(src, "\"Top_EncounterWaveBar\"");   // 顶部居中锚点
+            Assert.That(bar.w, Is.LessThanOrEqualTo(420f), "波次条应是紧凑条带");
+            Assert.That(bar.h, Is.LessThanOrEqualTo(44f));
+            Assert.That(bar.y, Is.GreaterThanOrEqualTo(-130f), "贴近顶部，不进入战场中段");
+
+            var d = new DirectoryInfo(Directory.GetCurrentDirectory());
+            while (d != null && !File.Exists(Path.Combine(d.FullName, "Assets/_Project/Scripts/Runtime/UI/CombatHudController.cs"))) d = d.Parent;
+            var hud = File.ReadAllText(Path.Combine(d.FullName, "Assets/_Project/Scripts/Runtime/UI/CombatHudController.cs"));
+            var m = Regex.Match(hud, @"void OnWaveStarted\(WaveStarted evt\)[\s\S]*?void OnWaveCleared[^\n]*");
+            Assert.That(m.Success, Is.True);
+            Assert.That(m.Value, Does.Not.Contain("ShowToast"), "波次提示在顶部条带内原位显示，不再弹出横跨战场的大提示条");
+            Assert.That(m.Value, Does.Contain("FlashWaveBar"));
+        }
     }
 }

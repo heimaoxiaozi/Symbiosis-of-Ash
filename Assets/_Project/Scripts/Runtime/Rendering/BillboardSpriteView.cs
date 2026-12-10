@@ -235,6 +235,8 @@ namespace SOA.Runtime
         GameObject _weaponSprite;
         Material _weaponMat;
         float _coverBlend;            // 0 = Aiming，1 = Cover（平滑后）
+        SpringState _coverSpring;
+        bool _coverShownPrev;
         float _aimX, _aimY;           // 准星偏移 -1..1（Actor 推送，已由 Core 平滑）
         float _appliedBrightness = 1f;
         float _attackT = -1f, _flashT, _flashDur, _jitter;
@@ -265,7 +267,30 @@ namespace SOA.Runtime
             if (Application.isPlaying && _built) Initialize(artKey);
         }
 
-        void Awake() => _noiseSeed = UnityEngine.Random.value * 100f;
+        void Awake()
+        {
+            _noiseSeed = UnityEngine.Random.value * 100f;
+            // 个体差异：同屏同类怪 / 小队成员的步态、呼吸不再同相同速（取消“复制粘贴”感）
+            _phase = UnityEngine.Random.value * Mathf.PI * 2f;
+            _tempo = UnityEngine.Random.Range(0.88f, 1.12f);
+            _breathOffset = UnityEngine.Random.value * Mathf.PI * 2f;
+        }
+
+        float _tempo = 1f, _breathOffset, _extraShade = 1f, _sideLean, _quadRock;
+
+        [Header("场景融合")]
+        [Tooltip("小队 / 伙伴立绘的环境色调（废墟暖尘光），乘在原画上，减轻“贴图感”")]
+        [SerializeField] Color squadEnvTint = new Color(1f, 0.95f, 0.88f, 1f);
+        [Tooltip("敌人纵深雾化：远于该距离（米，距镜头）开始压暗")]
+        [SerializeField] float hazeNear = 14f;
+        [Tooltip("敌人纵深雾化：该距离及更远时的明暗")]
+        [SerializeField] float hazeFar = 38f;
+        [Range(0.4f, 1f)] [SerializeField] float hazeFarBrightness = 0.72f;
+        [Tooltip("横向移动时朝移动方向的侧倾（度 / 满速）")]
+        [Range(0f, 15f)] [SerializeField] float strafeLeanDegrees = 7f;
+
+        /// <summary>额外明暗倍率（进场从烟尘中显形等），1 = 原画。</summary>
+        public void SetShadeMultiplier(float k) => _extraShade = Mathf.Clamp(k, 0f, 1.5f);
 
         void Start()
         {
@@ -305,7 +330,7 @@ namespace SOA.Runtime
         }
 
         /// <summary>整体明暗（Cover 压暗）：改材质主色，只在变化时写，避免每帧 SetColor。</summary>
-        float _shadeBrightness = 1f, _appliedFlashK = -1f;
+        float _shadeBrightness = 1f, _appliedFlashK = -1f, _hazeShade = 1f;
 
         /// <summary>记录当前明暗（Cover 压暗等），实际写材质在 ApplyShading。</summary>
         void ApplyBrightness(float b) => _shadeBrightness = b;
@@ -317,7 +342,7 @@ namespace SOA.Runtime
         void ApplyShading(float flashK)
         {
             if (_mat == null) return;
-            float b = _shadeBrightness;
+            float b = _shadeBrightness * _extraShade * _hazeShade;
             if (Mathf.Abs(b - _appliedBrightness) < 0.004f && Mathf.Abs(flashK - _appliedFlashK) < 0.004f) return;
             _appliedBrightness = b;
             _appliedFlashK = flashK;
@@ -325,7 +350,8 @@ namespace SOA.Runtime
             var baseCol = new Color(lit, lit, lit, 1f);
             if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", baseCol);
             if (_mat.HasProperty("_Color")) _mat.SetColor("_Color", baseCol);
-            var emis = Color.white * (artFidelity * b);
+            var tint = faction == ActorFaction.Enemy ? Color.white : squadEnvTint;
+            var emis = tint * (artFidelity * b);
             if (flashK > 0f) emis += _flashColor * (Mathf.Min(hitFlashIntensity, 1f) * flashK);
             emis.a = 1f;
             if (_mat.HasProperty(ActorMaterialFactory.EmissionColor)) _mat.SetColor(ActorMaterialFactory.EmissionColor, emis);
@@ -886,6 +912,12 @@ namespace SOA.Runtime
                 if (toCam.sqrMagnitude > 0.0001f)
                     transform.rotation = Quaternion.LookRotation(-toCam.normalized, Vector3.up) * Quaternion.Euler(backTiltDegrees, 0f, 0f);
             }
+            if (faction == ActorFaction.Enemy && _cam != null)
+            {
+                float camDist = Vector3.Distance(_cam.transform.position, transform.position);
+                float hz = Mathf.InverseLerp(hazeNear, hazeFar, camDist);
+                _hazeShade = Mathf.Lerp(1f, hazeFarBrightness, hz * hz * (3f - 2f * hz));
+            }
             _ground.rotation = Quaternion.identity;
             // 底圈/投影紧贴地面基准面（y=0），不随角色根节点的离地高度漂移
             _ground.position = new Vector3(transform.position.x, 0f, transform.position.z);
@@ -901,10 +933,20 @@ namespace SOA.Runtime
             _flip = Mathf.MoveTowards(_flip, targetFlip, dt * 2f / Mathf.Max(0.01f, flipTime));
             float fx = Mathf.Abs(_flip) < 0.06f ? 0.06f * Mathf.Sign(targetFlip) : _flip;
             // ---- 越肩战斗姿态：Cover 平滑下沉 + 缩放 + 压暗；Aiming 探身复位，并随准星水平位移 / 微倾 ----
-            float coverK = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, coverBlendTime));
-            _coverBlend = Mathf.Lerp(_coverBlend, _inCover ? 1f : 0f, coverK);
+            // 蹲伏 / 起身：微欠阻尼弹簧（Core SpringDamper），起步柔、到位带一点点沉落回弹，不再指数式“一下子缩进去”
+            float wn = 4.6f / Mathf.Max(0.05f, coverBlendTime * 1.6f);       // 约 coverBlendTime×1.6 内基本到位
+            _coverSpring = SpringDamper.Step(_coverSpring, _inCover ? 1f : 0f, wn * wn, 2f * 0.82f * wn, dt);
+            _coverBlend = Mathf.Clamp(_coverSpring.value, -0.04f, 1.06f);
+            bool coverShown = _coverBlend > 0.45f;
+            if (coverShown != _coverShownPrev && faction != ActorFaction.Enemy)
+            {
+                // 换图那一拍给身体一个挤压 / 拉伸，把整图切换“藏”进动作里（蹲下压扁、起身拉长）+ 臀部冲量
+                Squash(coverShown ? 0.45f : -0.35f);
+                KickHip(0.6f);
+            }
+            _coverShownPrev = coverShown;
             float poseScale = Mathf.Lerp(1f, coverScale, _coverBlend);
-            float aimFree = 1f - _coverBlend; // 蹲伏时准星跟随减弱（人缩在掩体后）
+            float aimFree = Mathf.Clamp01(1f - _coverBlend); // 蹲伏时准星跟随减弱（人缩在掩体后）
             float airS = poseScale * _airScale;
             _rigRoot.localScale = new Vector3(fx * airS, airS, airS);
             _rigRoot.localPosition = new Vector3(
@@ -918,12 +960,17 @@ namespace SOA.Runtime
             float blend = _moveBlend;
             float idle = 1f - blend;
             float H = _height;
-            _phase += dt * anim.stepFrequency * Mathf.PI * 2f * Mathf.Max(blend, 0f);
+            _phase += dt * anim.stepFrequency * _tempo * Mathf.PI * 2f * Mathf.Max(blend, 0f);
             float s = Mathf.Sin(_phase);
 
             // 移动步伐整体侧倾摇摆（随 flip 自然镜像）+ 准星偏转微倾（向准星方向倾身）
             float sway = s * anim.moveSideSway * blend;
-            _rigRoot.localRotation = Quaternion.Euler(0f, 0f, -sway - _aimX * aimTiltDegrees * aimFree + _airTilt);
+            // 横移侧倾：按镜头右方向的横向速度向移动方向倾身（重心偏移），平滑过渡
+            float lateral = Mathf.Clamp(Vector3.Dot(_vel, CameraRight()) / Mathf.Max(0.5f, anim.runSpeedReference * 0.6f), -1f, 1f);
+            _sideLean = Mathf.Lerp(_sideLean, -lateral * strafeLeanDegrees, 1f - Mathf.Exp(-8f * dt));
+            // 敌人待机的局部朝向微调：极慢的 Perlin 摆动（±1.5°），同类怪各自不同
+            float idleDrift = faction == ActorFaction.Enemy ? (Mathf.PerlinNoise(t * 0.23f, _noiseSeed + 7f) * 2f - 1f) * 1.5f * idle : 0f;
+            _rigRoot.localRotation = Quaternion.Euler(0f, 0f, -sway - _aimX * aimTiltDegrees * aimFree + _airTilt + _sideLean + idleDrift);
 
             // ---- 攻击曲线 ----
             float atkHand = 0f, atkHead = 0f, atkBody = 0f, atkReach = 0f;
@@ -996,12 +1043,20 @@ namespace SOA.Runtime
             }
 
             // ---- 躯干 ----
-            float breath = Mathf.Sin(t * anim.breathFrequency * Mathf.PI * 2f);
+            float breath = Mathf.Sin(t * anim.breathFrequency * _tempo * Mathf.PI * 2f + _breathOffset);
             float bob, bodyAngle;
             if (_rig.locomotion == Locomotion.Hover)
             {
                 bob = Mathf.Sin(t * anim.hoverBobFrequency * Mathf.PI * 2f) * anim.hoverBobHeight * H;
                 bodyAngle = -anim.leanAngle * 0.6f * blend * fwd;
+            }
+            else if (_rig.locomotion == Locomotion.Quadruped)
+            {
+                // 四足：前后肢交替带来的躯干俯仰摇摆（2 倍步频）+ 落地下沉，待机时肩背随呼吸起伏
+                float rock = Mathf.Sin(_phase * 2f) * anim.stepAngle * 0.16f * blend;
+                bob = (Mathf.Abs(s) - 0.5f) * anim.bobHeight * 1.3f * H * blend + breath * anim.breathAmount * 1.4f * H * idle;
+                bodyAngle = -anim.leanAngle * 0.7f * blend * fwd + rock * fwd;
+                _quadRock = rock;
             }
             else
             {
@@ -1020,6 +1075,7 @@ namespace SOA.Runtime
                               - anim.lookTiltAngle * blend * fwd
                               + atkHead * fwd
                               + jA * _jitterSigns.w;
+            if (_rig.locomotion == Locomotion.Quadruped) headAngle -= _quadRock * 0.7f * fwd;   // 头部稳定：抵消躯干摇摆，视线锁定目标（像真实四足兽）
             headAngle *= Mathf.Lerp(0.25f, 1f, _poseRig);
             _head.localRotation = Quaternion.Euler(0f, 0f, headAngle);
             _head.localPosition = _headRest + new Vector3(

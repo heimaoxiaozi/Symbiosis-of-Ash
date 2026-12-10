@@ -79,7 +79,11 @@ namespace SOA.Runtime
             All.Add(this);
         }
 
-        void OnDisable() => All.Remove(this);
+        void OnDisable()
+        {
+            All.Remove(this);
+            if (s_boss == this) s_boss = null;
+        }
 
         void Start()
         {
@@ -101,7 +105,96 @@ namespace SOA.Runtime
                 else
                     _baseColors[i] = Color.white;
             }
+            _seed = UnityEngine.Random.value;
             if (IsBoss) BeginBossEntrance();
+            else BeginEntrance();
+        }
+
+        // ================= 普通 / 精英进场：取消“凭空闪现”——地面怪从纵深巷口缓出滑入，悬浮怪从高空俯冲落位 =================
+        [Header("进场 / 走位")]
+        [Tooltip("进场起点的明暗（从远景烟尘里显形）")]
+        [Range(0f, 1f)] [SerializeField] float entranceStartShade = 0.3f;
+        [Tooltip("推进时横向蛇形走位幅度（米），同类怪按个体相位错开")]
+        [SerializeField] float weaveAmplitude = 0.7f;
+        [Tooltip("首领在场时让出躯干通道的横移速度（米/秒）")]
+        [SerializeField] float laneClearSpeed = 3.2f;
+        [SerializeField] Vector2 streetBoundsX = new Vector2(-7.5f, 7.5f);
+
+        static EnemyActor s_boss;              // 当前在场首领（让位参照）
+        float _seed;                           // 个体随机数：错开进场 / 走位 / 动画相位
+        MonsterEntrancePlan _enter;
+        float _enterClock = -1f, _lastWeave;
+        Vector3 _enterFrom, _enterTo, _prevPos;
+
+        void BeginEntrance()
+        {
+            bool hover = _spriteView != null && _spriteView.IsHover;
+            float lateral = Mathf.Clamp(transform.position.x / Mathf.Max(1f, streetBoundsX.y), -1f, 1f);
+            _enter = MonsterStaging.PlanEntrance(hover, lateral, ViewHeight, _seed);
+            _enterTo = transform.position;
+            _enterFrom = _enterTo + new Vector3(_enter.offsetLateral, 0f, _enter.offsetDepth);
+            _enterFrom.x = Mathf.Clamp(_enterFrom.x, streetBoundsX.x - 2f, streetBoundsX.y + 2f);
+            transform.position = _enterFrom;
+            _prevPos = _enterFrom;
+            _enterClock = 0f;
+            ApplyEntrancePose(0f);
+        }
+
+        void ApplyEntrancePose(float u)
+        {
+            float k = MonsterStaging.EaseOutCubic(u);
+            var p = Vector3.Lerp(_enterFrom, _enterTo, k);
+            transform.position = p;
+            _spriteView?.SetShadeMultiplier(Mathf.Lerp(entranceStartShade, 1f, MonsterStaging.EaseOutCubic(u * 1.3f)));
+            if (_enter.kind == MonsterEntranceKind.Dive)
+            {
+                // 高空俯冲：高度缓出下降，末段略微沉过悬停高度再回弹；俯冲时前倾，落位回正
+                float h = _enter.startHeight * (1f - MonsterStaging.EaseOutBack(u, 1.1f));
+                float tilt = -14f * (1f - k) * Mathf.Sign(_enterTo.x - _enterFrom.x + 1e-4f);
+                _air = Mathf.Max(0f, h);
+                _spriteView?.SetAirborne(h, 1f, tilt);
+            }
+        }
+
+        /// <summary>返回 true 表示仍在进场（本帧不推进、不出招）。</summary>
+        bool TickEntrance(float dt)
+        {
+            if (_enterClock < 0f) return false;
+            _enterClock += dt;
+            float u = Mathf.Clamp01((_enterClock - _enter.delay) / Mathf.Max(0.05f, _enter.duration));
+            ApplyEntrancePose(u);
+            // 用实际位移喂步态：起步快、到位前收步，四足 / 两足步频自然缓停
+            var v = (transform.position - _prevPos) / Mathf.Max(1e-4f, dt);
+            _prevPos = transform.position;
+            _view?.SetMoveVelocity(_enter.kind == MonsterEntranceKind.Ground ? v : v * 0.4f);
+            if (u >= 1f)
+            {
+                _enterClock = -1f;
+                _spriteView?.SetShadeMultiplier(1f);
+                if (_enter.kind == MonsterEntranceKind.Dive) { _air = 0f; _spriteView?.SetAirborne(0f, 1f, 0f); _spriteView?.Squash(0.5f); }
+                else _spriteView?.Squash(0.35f);   // 到位一顿：重心落下
+            }
+            return true;
+        }
+
+        /// <summary>首领在场时：本怪若挡在首领躯干前（按镜头纵深换算的屏幕通道），横移到通道外。</summary>
+        void ClearBossLane(float dt)
+        {
+            if (IsBoss || s_boss == null || !s_boss.IsAlive || !s_boss.isActiveAndEnabled) return;
+            var cam = Camera.main;
+            float camZ = cam != null ? cam.transform.position.z : -6f;
+            float myDist = Mathf.Max(1f, transform.position.z - camZ);
+            float bossDist = Mathf.Max(1f, s_boss.transform.position.z - camZ);
+            if (myDist >= bossDist) return;                                  // 在首领身后：被首领挡，不影响首领可读性
+            float bossHalf = s_boss.ViewHeight * 0.3f * (myDist / bossDist);  // 首领躯干半宽投影到本怪纵深
+            float half = bossHalf + ViewHeight * 0.28f;
+            float tx = MonsterStaging.ClearLaneTargetX(transform.position.x, s_boss.transform.position.x, half, streetBoundsX.x, streetBoundsX.y);
+            float nx = Mathf.MoveTowards(transform.position.x, tx, laneClearSpeed * dt);
+            if (Mathf.Abs(nx - transform.position.x) > 1e-4f)
+            {
+                _view?.SetMoveVelocity(new Vector3((nx - transform.position.x) / Mathf.Max(1e-4f, dt), 0f, 0f));
+                transform.position = new Vector3(nx, transform.position.y, transform.position.z);
+            }
         }
 
         // ================= 首领登场：从高空砸落到中景街道 → 落地冲击 → 怒吼停顿 → 开始推进 =================
@@ -128,6 +221,7 @@ namespace SOA.Runtime
                 _spawnDistance = Mathf.Max(attackRange + 0.01f, d.magnitude + 8f);   // 落地后仍有一段推进
             }
             _entranceT = 0f;
+            s_boss = this;
             _spriteView?.SetAirborne(entranceDropHeight, 1f, 0f);
             CombatFeedbackBus.RaiseBossEntrance(MonsterId);
         }
@@ -182,6 +276,7 @@ namespace SOA.Runtime
             if (!IsAlive || _player == null || GameBootstrap.Session == null) return;
             float dt = Time.deltaTime;
             if (TickBossEntrance(dt)) return;
+            if (TickEntrance(dt)) { UpdateAttackMotion(dt, 0f, true); return; }
 
             var to = _player.transform.position - transform.position;
             to.y = 0f;
@@ -238,19 +333,33 @@ namespace SOA.Runtime
                 if (Style == MonsterAttackStyle.Lunge)
                 {
                     // 四足爬行者：贴地快步窜行（步频带一点急停急走的顿挫），不再全程弹跳；只在跃扑出手时起跳一次
-                    _hopPhase = (_hopPhase + dt * ScurryRate) % 1f;
+                    // 窜行节奏按个体错开（±15%），速度起伏收小，避免整群同频“一顿一顿”
+                    _hopPhase = (_hopPhase + dt * ScurryRate * (0.85f + 0.3f * _seed)) % 1f;
                     float pulse = Mathf.Sin(_hopPhase * Mathf.PI);
-                    speed *= 0.8f + 0.45f * pulse;
+                    speed *= 0.88f + 0.24f * pulse;
                     hop = 0f;
                 }
                 transform.position += dir * speed * dt;
                 transform.forward = dir;
-                _view?.SetMoveVelocity(dir * _curSpeed);   // 步频 / 颠簸随实际速度缓起缓停
+                // 横向蛇形走位（同类怪相位错开），立绘按横移速度自然侧倾
+                float progress = attackDepth > 1e-3f ? Mathf.Clamp01(approachDepth / attackDepth) : 1f;
+                float weave = MonsterStaging.WeaveOffset(Time.time, _seed, weaveAmplitude, progress);
+                float dw = weave - _lastWeave;
+                _lastWeave = weave;
+                var side = new Vector3(dir.z, 0f, -dir.x);
+                transform.position += side * dw;
+                _view?.SetMoveVelocity(dir * _curSpeed + side * (dw / Mathf.Max(1e-4f, dt)));   // 步频 / 颠簸 / 侧倾随实际速度缓起缓停
             }
             else
             {
                 _hopPhase = 0f;
                 _view?.SetMoveVelocity(Vector3.zero);
+            }
+            ClearBossLane(dt);
+            if (_knockVel.sqrMagnitude > 1e-4f && _leapT < 0f)
+            {
+                transform.position += _knockVel * dt;
+                _knockVel *= Mathf.Exp(-10f * dt);
             }
             UpdateAttackMotion(dt, hop);
         }
@@ -263,7 +372,8 @@ namespace SOA.Runtime
         const float LeapSeconds = 0.42f; // 扑击滞空时长
 
         static CoverLineFitter s_cover;
-        float _hopPhase, _leapT = -1f, _press, _lungePunch;
+        float _hopPhase, _leapT = -1f, _press, _lungePunch, _crouch;
+        Vector3 _knockVel;   // 受击击退速度（弹性衰减，不再瞬移）
         Vector3 _leapFrom, _leapTo;
         Action _leapLand;
 
@@ -381,8 +491,9 @@ namespace SOA.Runtime
         }
 
         /// <summary>逐帧驱动跃扑抛物线、首领 / 精英前倾压迫，写入立绘的 RigRoot（脚底投影留在地面）。</summary>
-        void UpdateAttackMotion(float dt, float hop)
+        void UpdateAttackMotion(float dt, float hop, bool entering = false)
         {
+            if (entering && _enter.kind == MonsterEntranceKind.Dive) return;   // 俯冲期间高度 / 侧倾由进场曲线接管
             float air = hop;
             if (_leapT >= 0f)
             {
@@ -407,7 +518,12 @@ namespace SOA.Runtime
             _lungePunch = Mathf.MoveTowards(_lungePunch, 0f, dt * 4f);
             float pressAmt = IsBoss ? 0.09f : 0.05f, punchAmt = IsBoss ? 0.12f : 0.07f;
             float scale = 1f + _press * pressAmt + _lungePunch * punchAmt;
-            float crouch = (Style == MonsterAttackStyle.Lunge && _planner != null && _planner.Phase == MonsterCombatPhase.Telegraphing) ? -0.08f * ViewHeight : 0f;
+            // 扑击前摇伏低：平滑压低（不再一帧瞬切），出手时随跃起释放
+            bool crouching = Style == MonsterAttackStyle.Lunge && _planner != null && _planner.Phase == MonsterCombatPhase.Telegraphing;
+            _crouch = Mathf.MoveTowards(_crouch, crouching ? 1f : 0f, dt * (crouching ? 3.5f : 8f));
+            float cz = _crouch * _crouch * (3f - 2f * _crouch);
+            float crouch = -0.08f * ViewHeight * cz;
+            if (crouching) scale *= 1f + 0.03f * cz;   // 伏低蓄力时身体微鼓（蓄势感）
             _air = Mathf.Max(0f, air);
             _spriteView?.SetAirborne(air + crouch - _press * 0.03f * ViewHeight, scale, 0f);
         }
@@ -443,7 +559,7 @@ namespace SOA.Runtime
                 var push = (transform.position - _player.transform.position);
                 push.y = 0f;
                 if (push.sqrMagnitude > 0.01f)
-                    transform.position += push.normalized * (isCritical ? 0.35f : 0.14f);
+                    _knockVel += push.normalized * (isCritical ? 3.2f : 1.3f);   // 冲量：约 0.1s 内滑退 0.35 / 0.14m 再停稳
             }
 
             if (!IsAlive) Die();
@@ -489,6 +605,7 @@ namespace SOA.Runtime
             else if (isElite) { CombatFeedbackBus.RaiseCameraShake(0.28f, 0.2f); CombatFeedbackBus.RaiseHitStop(0.035f); }
             else CombatFeedbackBus.RaiseCameraShake(0.14f, 0.18f);
 
+            if (s_boss == this) s_boss = null;
             if (!_managedByEncounter)
             {
                 var s = GameBootstrap.Session;
