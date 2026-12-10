@@ -473,6 +473,7 @@ namespace SOA.Runtime
                 WeaponFx.HitBurst(impact, Style == MonsterAttackStyle.Spit ? FxTint(new Color(1f, 0.6f, 0.25f, 1f)) : new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 1.6f : 0.8f, 0.2f);
                 // 掩体被打的实感：水泥碎块飞溅 + 灰尘（首领 / 精英更多更猛）
                 WeaponFx.Debris(impact, new Color(0.62f, 0.6f, 0.56f, 1f), IsBoss ? 18 : isElite ? 12 : 7, IsBoss ? 2.2f : 1.3f, IsBoss ? 1.5f : 1f);
+                VfxLibrary.Play(VfxKey.CoverHit, impact + Vector3.forward * 0.4f, IsBoss ? 1.6f : isElite ? 1.2f : 0.9f);
                 Sfx.Play(SfxId.CoverHit, IsBoss ? 1f : isElite ? 0.85f : 0.65f, null, IsBoss ? 0.8f : 1f);
                 WeaponFx.HitBurst(impact + Vector3.up * 0.3f, new Color(0.55f, 0.52f, 0.48f, 0.55f), IsBoss ? 2.6f : 1.4f, 0.5f);
                 // 命中小队 / 掩体：不震镜头（受击者自身抖、掩体按耐久下降自己抖）；首领重击仍用顿帧表达分量
@@ -538,6 +539,7 @@ namespace SOA.Runtime
                     WeaponFx.ImpactRing(transform.position, new Color(1f, 0.35f, 0.08f, 0.9f), 6f, 0.6f);     // 双拳砸地：大熔光环
                     WeaponFx.Debris(transform.position + Vector3.up * 0.3f, new Color(0.35f, 0.25f, 0.2f, 1f), 22, 3f, 1.8f);
                     CombatFeedbackBus.RaiseCameraShake(0.32f, 0.35f);                                         // 首领砸地：远处震源，镜头大震
+                    VfxLibrary.Play(VfxKey.BossSlam, transform.position + Vector3.up * 0.5f, 1f);
                     Sfx.Play(SfxId.Slam, 1f, null, 0.9f);
                     WeaponFx.GroundShockwave(transform.position, impact, 7f, 2.8f, false, hit);
                     // 弹幕：三团熔岩火球砸向掩体线（纯表现，伤害只随冲击波结算一次）
@@ -682,6 +684,7 @@ namespace SOA.Runtime
         {
             Sfx.Play(SfxId.MonsterDeath, IsBoss ? 1f : isElite ? 0.85f : 0.6f, transform.position, IsBoss ? 0.7f : isElite ? 0.85f : 1.1f);
             if (IsBoss) Sfx.Play(SfxId.BossRoar, 1f, null, 0.8f);
+            VfxLibrary.Play(VfxKey.MonsterDeath, AimPoint, Mathf.Clamp(ViewHeight / 3f, 0.8f, 3.5f));   // 成品死亡爆散
             // 击杀 / 处决镜头微震：按体型收敛，杂兵几乎只是一顿，精英/首领略强，始终不破坏竖屏阅读
             if (IsBoss) { CombatFeedbackBus.RaiseCameraShake(0.5f, 0.4f); CombatFeedbackBus.RaiseHitStop(0.06f); }
             else if (isElite) { CombatFeedbackBus.RaiseCameraShake(0.28f, 0.2f); CombatFeedbackBus.RaiseHitStop(0.035f); }

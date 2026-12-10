@@ -51,6 +51,8 @@ namespace SOA.EditorTools
             bso.FindProperty("conceptArtRegistry").objectReferenceValue = conceptRegistry;
             bso.FindProperty("characterSpriteRegistry").objectReferenceValue = spriteRegistry;
             if (renderingShaders != null) bso.FindProperty("renderingShaders").objectReferenceValue = renderingShaders;
+            var vfxLib = VfxLibraryBuilder.Rebuild();   // 按已导入的素材包重建成品特效库
+            bso.FindProperty("vfxLibrary").objectReferenceValue = vfxLib;
             var grant = bso.FindProperty("grantOnStart");
             grant.arraySize = 2;
             grant.GetArrayElementAtIndex(0).stringValue = "ironjaw";

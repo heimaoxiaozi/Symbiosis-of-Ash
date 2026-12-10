@@ -95,6 +95,11 @@ namespace SOA.Runtime
             float h = Height;
             WeaponFx.ImpactRing(feet, c, 1.3f * power, 0.5f);
             WeaponFx.ImpactRing(feet, Color.white, 0.8f * power, 0.3f);
+            // 成品特效：武器处一团白闪 + 角色专属爆发（烬光爆 / 铁证熔火爆炸 / 泣环紫电缠绕）
+            VfxLibrary.Play(VfxKey.BurstFlash, m, power);
+            var who = WeaponArchetypes.DeliveryOf(_weapon);
+            VfxLibrary.Play(who == WeaponDelivery.GroundShockwave ? VfxKey.BurstIronjaw : who == WeaponDelivery.ReturningProjectile ? VfxKey.BurstHalo : VfxKey.BurstAsh,
+                feet + Vector3.up * h * 0.45f, power);
             WeaponFx.HitBurst(m, Color.white, h * 0.28f * power, 0.16f);          // 武器白闪
             WeaponFx.HitBurst(m, c, h * 0.5f * power, 0.38f);                      // 主题色爆光
             WeaponFx.Debris(m, c, Mathf.RoundToInt(10 * power), 0.35f, 1.3f);      // 火星迸射
@@ -165,11 +170,13 @@ namespace SOA.Runtime
             // 开火姿态脉冲（ash_fire；Full Burst 时用爆发过载图 ash_burst_overload），缺图自动降级
             // Full Burst 期间也用普通开火姿态（越肩同角度、枪在动）；大招整图只在开场和 Burst 段技能时短暂出现
             _mount?.PulsePose(ActorPose.Attack, 0.14f);
-            // 命中火花（hitVfxSprite，如 vfx_rifle_hit_spark；缺图回退程序化爆闪）
-            if (target.IsAlive)
+            // 命中：优先成品粒子特效（VfxLibrary），没导入素材时回退 hitVfxSprite / 程序化爆闪
+            var hitPos = impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.35f;
+            bool usedVfx = target.IsAlive && VfxLibrary.Play(crit ? VfxKey.RifleCrit : VfxKey.RifleHit, hitPos, fullBurst ? 1.3f : 1f);
+            if (target.IsAlive && !usedVfx)
                 WeaponFx.SpriteBurst(impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.3f,
                     _mount != null ? _mount.HitVfxTexture : null, new Color(1f, 0.7f, 0.3f, 1f), (crit ? 1.1f : 0.75f) * (fullBurst ? 1.3f : 1f), 0.14f);
-            if (target.IsAlive)
+            if (target.IsAlive && !usedVfx)
                 WeaponFx.HitBurst(impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.35f, crit ? new Color(1f, 0.35f, 0.2f, 1f) : new Color(1f, 0.8f, 0.45f, 0.95f), crit ? 0.7f : 0.4f, 0.08f);
             onHit?.Invoke(target.IsAlive ? target : null);
             return true;
@@ -201,6 +208,7 @@ namespace SOA.Runtime
             WeaponFx.ImpactShockwave(from, to, speed, width, fullBurst, () =>
             {
                 CombatFeedbackBus.RaiseCameraShake(0.08f, 0.1f);
+                VfxLibrary.Play(VfxKey.HammerImpact, to + Vector3.up * 0.2f, fullBurst ? 1.4f : 1f);   // 落点：成品地面重击
                 onHit?.Invoke(target != null && target.IsAlive ? target : null);
             });
         }
@@ -235,7 +243,12 @@ namespace SOA.Runtime
 
         bool ReleaseNow(EnemyActor target, float speedScale, bool heavy, Action<EnemyActor> onHit)
         {
-            Action<EnemyActor> zapHit = e => { Sfx.Play(SfxId.Zap, 0.6f, e != null ? e.transform.position : (Vector3?)null); onHit?.Invoke(e); };
+            Action<EnemyActor> zapHit = e =>
+            {
+                Sfx.Play(SfxId.Zap, 0.6f, e != null ? e.transform.position : (Vector3?)null);
+                if (e != null) VfxLibrary.Play(VfxKey.ChakramHit, e.AimPoint, Mathf.Clamp(e.ViewHeight / 4f, 0.8f, 2f));
+                onHit?.Invoke(e);
+            };
             if (!_chakram.Throw(MuzzlePos, target, zapHit, speedScale, () => _mount?.SetHandEmpty(false), HoldPos)) return false;
             {
                 _mount?.SetHandEmpty(true);                     // 出手瞬间：本体切空手挥掷姿态，手心只留紫电残光

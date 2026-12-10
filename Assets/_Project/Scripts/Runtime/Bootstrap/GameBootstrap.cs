@@ -22,6 +22,8 @@ namespace SOA.Runtime
 
         [Header("渲染（运行时创建材质用的 Shader，被引用才会进包）")]
         [SerializeField] RenderingShaders renderingShaders;
+        [Tooltip("成品粒子特效库（菜单 SOA → Rebuild VFX Library 生成）；被引用的预制体才会进包")]
+        [SerializeField] VfxLibrary vfxLibrary;
 
         [Header("主角")]
         [SerializeField] float playerMaxHp = 1200f;
@@ -36,6 +38,7 @@ namespace SOA.Runtime
 #if UNITY_EDITOR
         public const string RenderingShadersPath = "Assets/_Project/Data/RenderingShaders.asset";
         public const string CharacterSpriteRegistryPath = "Assets/_Project/Data/CharacterSpriteRegistry.asset";
+        public const string VfxLibraryPath = "Assets/_Project/Data/VfxLibrary.asset";
 
         // 编辑器里自动把 RenderingShaders.asset 挂上，避免场景漏配导致打包后 Shader 被剔除。
         void OnValidate()
@@ -44,6 +47,8 @@ namespace SOA.Runtime
                 renderingShaders = UnityEditor.AssetDatabase.LoadAssetAtPath<RenderingShaders>(RenderingShadersPath);
             if (characterSpriteRegistry == null)
                 characterSpriteRegistry = UnityEditor.AssetDatabase.LoadAssetAtPath<CharacterSpriteRegistry>(CharacterSpriteRegistryPath);
+            if (vfxLibrary == null)
+                vfxLibrary = UnityEditor.AssetDatabase.LoadAssetAtPath<VfxLibrary>(VfxLibraryPath);
         }
 #endif
 
@@ -51,6 +56,7 @@ namespace SOA.Runtime
         {
             if (conceptArtRegistry != null) ConceptArtRegistry.Current = conceptArtRegistry;
             if (renderingShaders != null) RenderingShaders.Current = renderingShaders;
+            VfxLibrary.Current = vfxLibrary;
             if (characterSpriteRegistry != null) CharacterSpriteRegistry.Current = characterSpriteRegistry;
             Application.targetFrameRate = targetFrameRate;
             Screen.orientation = ScreenOrientation.Portrait;
