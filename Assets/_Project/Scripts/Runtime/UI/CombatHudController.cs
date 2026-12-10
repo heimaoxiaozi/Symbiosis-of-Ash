@@ -195,8 +195,13 @@ namespace SOA.Runtime
 
         void ApplyProceduralSprites()
         {
-            if (weakPointReticleRing != null && !RuntimeSpriteFactory.IsUsable(weakPointReticleRing.sprite))
-                weakPointReticleRing.sprite = RuntimeSpriteFactory.GetGothicReticleSprite(512);
+            if (weakPointReticleRing != null)
+            {
+                var kr = KenneySprites.Get("reticle");                       // Kenney 发光准星（CC0）；缺图回退程序化哥特准星
+                if (kr != null) weakPointReticleRing.sprite = kr;
+                else if (!RuntimeSpriteFactory.IsUsable(weakPointReticleRing.sprite))
+                    weakPointReticleRing.sprite = RuntimeSpriteFactory.GetGothicReticleSprite(512);
+            }
             if (burstBtn != null)
             {
                 var baseImg = burstBtn.GetComponent<Image>();

@@ -12,3 +12,13 @@
 | 其余 | 程序合成（tools 无，生成脚本见提交 29a207f 说明） | 自制 |
 
 CC0 无需署名；此处记录仅便于追溯。原始程序合成版本备份在本地 `_to_delete/backup_sfx_synth/`。
+
+# 美术素材来源（Kenney，CC0）
+
+`Assets/_Project/Resources/KenneyUI/`：
+- ui_frame：Fantasy UI Borders（Double / Border / panel-border-030），九宫格 28px
+- btn_circle / btn_highlight / icon_crosshair / icon_shield / icon_burst：Mobile Controls 1.0（Style A、Highlights A、Icons，Large 2×）
+- puff_0..5 / flash_0..2 / smoke_0..2：Smoke Particles（White puff / Flash / Black smoke）
+- reticle：Crosshair Pack（Glow / crosshair-051）
+
+全部 Kenney（www.kenney.nl）CC0，可商用，无需署名。原始包在本地 D:\GameResources。
