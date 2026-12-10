@@ -280,7 +280,7 @@ namespace SOA.EditorTools
                 var blocks = new[]
                 {
                     new { name = "CoverBlock_Ironjaw",     art = "center", x = -FlankOffsetX - 0.55f, z = FlankOffsetZ + 0.6f, h = 2.7f, w = 1f },
-                    new { name = "CoverBlock_Ash",         art = "right",  x = 0.1f,                 z = 0.75f,               h = 2.1f, w = 0.7f },   // 宽度收窄 30%
+                    new { name = "CoverBlock_Ash",         art = "right",  x = 0.1f,                 z = 0.75f,               h = 2.1f, w = 0.49f },  // 宽度两次各收窄 30%（1 → 0.7 → 0.49）
                     new { name = "CoverBlock_WeepingHalo", art = "left",   x = FlankOffsetX + 0.25f, z = FlankOffsetZ + 0.6f, h = 2.1f, w = 1f },
                 };
                 var renderers = new SpriteRenderer[blocks.Length];
