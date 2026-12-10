@@ -1,6 +1,7 @@
 // 怪物进场 / 走位 / 首领让位的纯规则（纯 C#，不依赖 UnityEngine）。
 // Runtime 只负责读位置、把这里算出的进度 / 目标横移写回 Transform 与立绘。
 using System;
+using SOA.Core.Data;
 
 namespace SOA.Core.Combat
 {
@@ -95,6 +96,21 @@ namespace SOA.Core.Combat
             float phase = seed01 * 6.2831853f;
             float fade = 1f - Clamp01(progress01);
             return (float)Math.Sin(time * freq * 6.2831853f + phase) * amplitude * fade;
+        }
+
+        /// <summary>
+        /// 首领波里哪些怪按“首领”登场：只有首领级（rank == Boss）的怪物；波次标了首领但没有首领级怪物时（旧配置）取第一只。
+        /// 非首领波全部为 false。随行小怪因此按普通编队从两翼进场，不会全部从天而降挤到首领落点。
+        /// </summary>
+        public static bool[] ResolveBossUnits(MonsterRank[] ranks, bool bossWave)
+        {
+            int n = ranks != null ? ranks.Length : 0;
+            var flags = new bool[n];
+            if (!bossWave || n == 0) return flags;
+            bool any = false;
+            for (int i = 0; i < n; i++) if (ranks[i] == MonsterRank.Boss) { flags[i] = true; any = true; }
+            if (!any) flags[0] = true;
+            return flags;
         }
 
         static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);

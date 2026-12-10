@@ -448,7 +448,11 @@ namespace SOA.Runtime
                     var to = transform.position;
                     // 落点停在掩体前方 frontRowGap 处（不贴墙），爪击特效仍打在掩体迎敌面
                     float landZ = s_cover != null ? s_cover.WallZ + frontRowGap : impact.z + frontRowGap;
-                    var target = new Vector3(impact.x, transform.position.y, Mathf.Max(landZ, Mathf.Min(transform.position.z, landZ + 0.01f)));
+                    // 落点横向保持本怪自己的车道（只向中线收 25%），不再整群扑向画面正中；首领在场时再让出首领躯干通道
+                    float laneX = Mathf.Lerp(Mathf.Clamp(transform.position.x, streetBoundsX.x + 1f, streetBoundsX.y - 1f), 0f, 0.25f);
+                    if (s_boss != null && s_boss != this && s_boss.IsAlive)
+                        laneX = MonsterStaging.ClearLaneTargetX(laneX, s_boss.transform.position.x, s_boss.ViewHeight * 0.3f + ViewHeight * 0.3f, streetBoundsX.x + 1f, streetBoundsX.y - 1f);
+                    var target = new Vector3(laneX, transform.position.y, Mathf.Max(landZ, Mathf.Min(transform.position.z, landZ + 0.01f)));
                     var flat = target - to; flat.y = 0f;
                     float reach = Vector3.Dot(flat, dir) > 0f ? Mathf.Min(flat.magnitude, 2.4f) : 0f; // 已贴近掩体：原地跃起再扑
                     _leapFrom = to;

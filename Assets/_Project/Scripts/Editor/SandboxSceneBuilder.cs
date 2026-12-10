@@ -421,7 +421,8 @@ namespace SOA.EditorTools
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = 0f;   // 竖屏按宽匹配：19.5:9 等细长屏横向仍是 1080 单位，左下状态带不会和右下拇指键重叠（SafeAreaRoot 运行时按屏幕比例再校正）
+            canvasGo.AddComponent<SafeAreaRoot>();   // 刘海 / 打孔前摄 / 手势条安全区
 
             var hud = canvasGo.AddComponent<CombatHudController>();
             var safehouse = canvasGo.AddComponent<SafehousePanelController>();

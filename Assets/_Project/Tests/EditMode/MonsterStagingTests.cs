@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using SOA.Core.Combat;
+using SOA.Core.Data;
 
 namespace SOA.Tests
 {
@@ -69,6 +70,30 @@ namespace SOA.Tests
         {
             Assert.That(MonsterStaging.WeaveOffset(1.3f, 0.4f, 0.6f, 1f), Is.EqualTo(0f).Within(1e-5f));
             Assert.That(System.Math.Abs(MonsterStaging.WeaveOffset(0.37f, 0.4f, 0.6f, 0f)), Is.LessThanOrEqualTo(0.6f + 1e-5f));
+        }
+
+        [Test]
+        public void BossWave_OnlyBossRankUnitsGetBossEntrance()
+        {
+            var f = MonsterStaging.ResolveBossUnits(new[] { MonsterRank.Boss, MonsterRank.Normal, MonsterRank.Normal }, true);
+            Assert.That(f, Is.EqualTo(new[] { true, false, false }), "随行小怪不应被当成首领（否则全部从天而降挤到首领落点）");
+            Assert.That(MonsterStaging.ResolveBossUnits(new[] { MonsterRank.Normal, MonsterRank.Normal }, true), Is.EqualTo(new[] { true, false }));
+            Assert.That(MonsterStaging.ResolveBossUnits(new[] { MonsterRank.Boss }, false), Is.EqualTo(new[] { false }));
+        }
+
+        [Test]
+        public void SandboxBossWave_HasExactlyOneBossUnit()
+        {
+            var db = TestConfig.Load();
+            var enc = db.Encounter("enc_mutant_sandbox");
+            foreach (var w in enc.waves)
+            {
+                if (!w.isBoss) continue;
+                var ranks = new System.Collections.Generic.List<MonsterRank>();
+                foreach (var m in w.monsters) for (int i = 0; i < m.count; i++) ranks.Add(db.Monster(m.monsterId).rank);
+                var flags = MonsterStaging.ResolveBossUnits(ranks.ToArray(), true);
+                Assert.That(System.Array.FindAll(flags, x => x).Length, Is.EqualTo(1), w.waveId);
+            }
         }
     }
 }

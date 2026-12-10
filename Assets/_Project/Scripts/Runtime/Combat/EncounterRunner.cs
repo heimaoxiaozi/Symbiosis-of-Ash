@@ -183,37 +183,51 @@ namespace SOA.Runtime
             var slots = WaveFormationResolver.Resolve(total, wave.formation, wave.depthBias);
             float stagger = Mathf.Max(0f, wave.spawnStagger);
 
+            // 首领波：只有首领级怪物才算首领（从天而降、居中落位）；随行小怪按编队槽位从两侧进场，
+            // 不再全部被当成首领挤到同一个落点（旧逻辑会让护卫小怪也从天上砸到首领正中间）。
+            var ranks = new MonsterRank[total];
+            for (int i = 0; i < total; i++) ranks[i] = queue[i].def != null ? queue[i].def.rank : MonsterRank.Normal;
+            var bossFlags = MonsterStaging.ResolveBossUnits(ranks, wave.isBoss);
+
             if (stagger <= 0f)
             {
                 for (int i = 0; i < total; i++)
-                    SpawnMonster(queue[i].def, queue[i].id, wave.isElite, wave.isBoss, SlotToWorld(slots[i], wave.isBoss));
+                    SpawnMonster(queue[i].def, queue[i].id, wave.isElite, bossFlags[i], SlotToWorld(slots[i], bossFlags[i], wave.isBoss));
             }
             else
             {
-                StartCoroutine(SpawnStaggered(queue, slots, wave.isElite, wave.isBoss, stagger, _spawnEpoch));
+                StartCoroutine(SpawnStaggered(queue, slots, wave.isElite, bossFlags, wave.isBoss, stagger, _spawnEpoch));
             }
         }
 
         IEnumerator SpawnStaggered(List<(MonsterDef def, string id)> queue, FormationSlot[] slots,
-            bool waveElite, bool waveBoss, float stagger, int epoch)
+            bool waveElite, bool[] bossFlags, bool bossWave, float stagger, int epoch)
         {
             for (int i = 0; i < queue.Count; i++)
             {
                 // 清场/重开/遭遇切换会自增 _spawnEpoch，令本协程安全失效，避免往已结束的遭遇里继续刷怪。
                 if (epoch != _spawnEpoch || _session == null) yield break;
-                SpawnMonster(queue[i].def, queue[i].id, waveElite, waveBoss, SlotToWorld(slots[i], waveBoss));
+                SpawnMonster(queue[i].def, queue[i].id, waveElite, bossFlags[i], SlotToWorld(slots[i], bossFlags[i], bossWave));
                 if (i < queue.Count - 1) yield return new WaitForSeconds(stagger);
             }
         }
 
-        /// <summary>归一化编队槽位 → 世界刷怪坐标；Boss 永远居中靠后单刷。</summary>
-        Vector3 SlotToWorld(FormationSlot slot, bool isBoss)
+        /// <summary>归一化编队槽位 → 世界刷怪坐标；Boss 永远居中靠后单刷；首领波的随行小怪左右交替分到两翼，避开首领躯干通道。</summary>
+        Vector3 SlotToWorld(FormationSlot slot, bool isBoss, bool bossWave = false)
         {
             if (isBoss) return new Vector3(0f, 0f, 15f);
             float x = Mathf.Lerp(spawnAreaX.x, spawnAreaX.y, (slot.lateral + 1f) * 0.5f) + UnityEngine.Random.Range(-0.6f, 0.6f);
             float z = Mathf.Lerp(spawnAreaZ.x, spawnAreaZ.y, slot.depth) + UnityEngine.Random.Range(-0.8f, 0.8f);
+            if (bossWave)
+            {
+                float side = (slot.order % 2 == 0) ? -1f : 1f;
+                x = side * Mathf.Lerp(escortLaneMinX, spawnAreaX.y, Mathf.Abs(slot.lateral) * 0.5f + UnityEngine.Random.Range(0f, 0.25f));
+            }
             return new Vector3(x, 0f, z);
         }
+
+        [Tooltip("首领波随行小怪离中线的最小横向距离（米），保证不挡首领躯干")]
+        [SerializeField] float escortLaneMinX = 4f;
 
         void OnWaveCleared(WaveCleared evt)
         {

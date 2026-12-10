@@ -73,5 +73,13 @@ namespace SOA.Tests
             Assert.That(m.Value, Does.Not.Contain("ShowToast"), "波次提示在顶部条带内原位显示，不再弹出横跨战场的大提示条");
             Assert.That(m.Value, Does.Contain("FlashWaveBar"));
         }
+
+        [Test]
+        public void Canvas_MatchesWidth_AndUsesSafeArea()
+        {
+            var src = BuilderSource();
+            Assert.That(src, Does.Contain("scaler.matchWidthOrHeight = 0f;"), "竖屏按宽匹配：细长屏（19.5:9）上左下状态带与右下拇指键不重叠");
+            Assert.That(src, Does.Contain("AddComponent<SafeAreaRoot>()"), "HUD 需避开刘海 / 打孔前摄");
+        }
     }
 }
