@@ -42,7 +42,7 @@ namespace SOA.Runtime
         Vector3 Destack(Vector3 p)
         {
             float now = Time.unscaledTime;
-            _recent.RemoveAll(r => now - r.time > 0.45f);
+            for (int i = _recent.Count - 1; i >= 0; i--) if (now - _recent[i].time > 0.45f) _recent.RemoveAt(i);   // 不用 RemoveAll(lambda)：闭包捕获 now，每次生成跳字都分配
             int n = 0;
             foreach (var r in _recent) if ((r.pos - p).sqrMagnitude < 1.44f) n++;
             _recent.Add((p, now));
@@ -77,11 +77,33 @@ namespace SOA.Runtime
             }
         }
 
+        // ---- 跳字对象池：原来每个数字 Instantiate + 0.85s 后 Destroy，连射时每秒十几次 GameObject 创建销毁 ----
+        readonly System.Collections.Generic.Stack<(FloatingDamageText inst, Text text)> _pool = new System.Collections.Generic.Stack<(FloatingDamageText, Text)>();
+        readonly System.Collections.Generic.Dictionary<FloatingDamageText, Text> _texts = new System.Collections.Generic.Dictionary<FloatingDamageText, Text>();
+        System.Action<FloatingDamageText> _releaseCb;
+
+        void Release(FloatingDamageText inst)
+        {
+            if (inst == null) return;
+            inst.gameObject.SetActive(false);
+            _pool.Push((inst, _texts.TryGetValue(inst, out var t) ? t : null));
+        }
+
         void Spawn(CombatFeedbackBus.DamagePopupEvent evt)
         {
             evt.worldPosition = Destack(evt.worldPosition);
             FloatingDamageText inst;
             Text textComp;
+
+            while (_pool.Count > 0)
+            {
+                var (pi, pt) = _pool.Pop();
+                if (pi == null) continue;                 // 换场景被销毁
+                pi.gameObject.SetActive(true);
+                pi.transform.SetAsLastSibling();          // 新数字画在最上层
+                pi.Initialize(pt, worldCamera, evt.worldPosition, evt.amount, evt.isCritical, evt.isPlayerTarget);
+                return;
+            }
 
             if (prefab != null)
             {
@@ -105,6 +127,9 @@ namespace SOA.Runtime
                 inst = go.GetComponent<FloatingDamageText>();
             }
 
+            if (_releaseCb == null) _releaseCb = Release;
+            inst.SetReleaseCallback(_releaseCb);
+            _texts[inst] = textComp;
             inst.Initialize(textComp, worldCamera, evt.worldPosition, evt.amount, evt.isCritical, evt.isPlayerTarget);
         }
 

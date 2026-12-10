@@ -440,18 +440,25 @@ namespace SOA.Runtime
             if (sanityPenaltyOverlay != null)
             {
                 // 从理智条右端向左侵蚀的暗紫腐蚀段
-                sanityPenaltyOverlay.anchorMin = new Vector2(1f - penaltyRatio, 0f);
-                sanityPenaltyOverlay.anchorMax = Vector2.one;
-                sanityPenaltyOverlay.offsetMin = Vector2.zero;
-                sanityPenaltyOverlay.offsetMax = Vector2.zero;
-                sanityPenaltyOverlay.gameObject.SetActive(penaltyRatio > 0.001f);
+                var amin = new Vector2(1f - penaltyRatio, 0f);
+                if (sanityPenaltyOverlay.anchorMin != amin)   // 侵蚀值变了才改锚点（原来每帧写 4 个 RectTransform 属性）
+                {
+                    sanityPenaltyOverlay.anchorMin = amin;
+                    sanityPenaltyOverlay.anchorMax = Vector2.one;
+                    sanityPenaltyOverlay.offsetMin = Vector2.zero;
+                    sanityPenaltyOverlay.offsetMax = Vector2.zero;
+                }
+                bool penOn = penaltyRatio > 0.001f;
+                if (sanityPenaltyOverlay.gameObject.activeSelf != penOn) sanityPenaltyOverlay.gameObject.SetActive(penOn);
             }
-            if (sanityText != null)
+            // 理智 / 侵蚀文字：只在显示的整数变化时重建字符串（原来每帧拼 2 个插值字符串）
+            int sanShown = Mathf.RoundToInt(p.sanity), sanMaxShown = Mathf.RoundToInt(p.SanityMax), penShown = Mathf.RoundToInt(p.sanityMaxPenalty);
+            if (TextDirty(sanityText, ((long)sanShown << 40) ^ ((long)sanMaxShown << 20) ^ (p.sanityMaxPenalty > 0f ? penShown + 1 : 0)))
             {
                 string pen = p.sanityMaxPenalty > 0f ? $" (-{p.sanityMaxPenalty:0} 侵蚀)" : "";
                 sanityText.text = $"SAN: {p.sanity:0} / {p.SanityMax:0}{pen}";
             }
-            if (corruptionBadgeText != null)
+            if (TextDirty(corruptionBadgeText, p.corruptionLevel))
                 corruptionBadgeText.text = $"侵蚀 Lv.{p.corruptionLevel}";
         }
 
@@ -536,7 +543,8 @@ namespace SOA.Runtime
             {
                 bool readyPulse = b.Stage == BurstStage.None && b.GaugeFull;
                 float sc = readyPulse ? 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 5f) : 1f;
-                burstRingBorder.transform.localScale = new Vector3(sc, sc, 1f);
+                var want = new Vector3(sc, sc, 1f);
+                if (burstRingBorder.transform.localScale != want) burstRingBorder.transform.localScale = want;   // 未就绪时不再每帧写同一缩放
             }
 
             // I/II/III 分阶指示灯：已达到的阶位点亮（Full 时三段全亮）。
@@ -579,7 +587,8 @@ namespace SOA.Runtime
 
                 if (burstOwnerLabels != null && i < burstOwnerLabels.Length && burstOwnerLabels[i] != null)
                 {
-                    burstOwnerLabels[i].text = $"【{BurstOwnerName(owner)}】";
+                    if (TextDirty(burstOwnerLabels[i], owner == null ? 0L : owner.GetHashCode() | (1L << 40)))   // 担当者变了才重建
+                        burstOwnerLabels[i].text = $"【{BurstOwnerName(owner)}】";
                     burstOwnerLabels[i].color = owner == null ? GothicUiTheme.MutedText
                         : (canFire || done ? GothicUiTheme.BoneText : GothicUiTheme.MutedText);
                 }
@@ -754,7 +763,7 @@ namespace SOA.Runtime
                 bossBarFill.fillAmount = target.HpRatio;
                 bossBarFill.color = new Color(0.93f, 0.22f, 0.17f, 1f);   // 参考图：亮红分段血条
             }
-            if (bossBarNameText != null)
+            if (bossBarNameText != null && TextDirty(bossBarNameText, (target.MonsterId ?? "").GetHashCode()))   // 换了首领才重建
             {
                 string name = (!string.IsNullOrEmpty(target.MonsterId) && _session.Db.HasMonster(target.MonsterId))
                     ? _session.Db.Monster(target.MonsterId).nameZh : "首领";
@@ -865,7 +874,7 @@ namespace SOA.Runtime
             weakPointReticleRoot.localScale = Vector3.one * pulse;
             if (weakPointReticleRing != null)
                 weakPointReticleRing.transform.Rotate(0f, 0f, -55f * Time.unscaledDeltaTime);
-            if (weakPointCritLabel != null)
+            if (weakPointCritLabel != null && TextDirty(weakPointCritLabel, Mathf.RoundToInt(_session.WeakPoints.critMultiplier * 10f)))
                 weakPointCritLabel.text = $"弱点锁定 ×{_session.WeakPoints.critMultiplier:0.0}";
         }
 

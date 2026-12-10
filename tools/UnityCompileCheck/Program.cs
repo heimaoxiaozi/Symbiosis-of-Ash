@@ -55,6 +55,7 @@ namespace SOA.UnityCompileCheck
                 if (!isGap || verbose)
                     Console.WriteLine($"{(isGap ? "缺存根" : "错误")} [{group}] {Rel(d.Location)} {d.Id}: {d.GetMessage()}");
             }
+            hard += s_stubErrors;
             if (gap > 0)
                 Console.WriteLine($"提示：{gap} 处用到了存根里还没有的 Unity API（不影响结果；加 --verbose 查看，并把签名补进 Stubs/unity-api.manual.txt）。");
             Console.WriteLine(hard == 0 ? "Unity 编译检查通过：0 个错误。" : $"Unity 编译检查失败：{hard} 个错误。");
@@ -242,6 +243,7 @@ namespace SOA.UnityCompileCheck
             foreach (var (c, n) in new[] { (ce, "UnityEngine"), (cj, "Newtonsoft.Json"), (ced, "UnityEditor") })
             {
                 var bad = c.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Take(10).ToList();
+                if (bad.Count > 0) s_stubErrors += bad.Count;
                 foreach (var d in bad) Console.WriteLine($"存根自身有错（{n}）：{d.Location.GetLineSpan().StartLinePosition.Line + 1} {d.Id} {d.GetMessage()}");
                 comps["stub:" + n] = c;
             }
@@ -274,6 +276,7 @@ namespace SOA.UnityCompileCheck
             return false;
         }
         static HashSet<string> s_stubTypeNames;
+        static int s_stubErrors;   // 存根本身编不过（如 manual 里写了重复签名）：检查结果不可信，按错误处理
 
         static readonly HashSet<string> StubAssemblies = new HashSet<string> { "UnityEngine", "UnityEditor", "Newtonsoft.Json" };
 
