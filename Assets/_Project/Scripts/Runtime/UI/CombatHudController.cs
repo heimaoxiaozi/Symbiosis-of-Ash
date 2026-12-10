@@ -547,8 +547,7 @@ namespace SOA.Runtime
 
                 if (burstOwnerLabels != null && i < burstOwnerLabels.Length && burstOwnerLabels[i] != null)
                 {
-                    string roman = i == 0 ? "I" : i == 1 ? "II" : "III";
-                    burstOwnerLabels[i].text = $"{BurstOwnerName(owner)} · BURST {roman}";
+                    burstOwnerLabels[i].text = $"【{BurstOwnerName(owner)}】";
                     burstOwnerLabels[i].color = owner == null ? GothicUiTheme.MutedText
                         : (canFire || done ? GothicUiTheme.BoneText : GothicUiTheme.MutedText);
                 }
@@ -615,7 +614,7 @@ namespace SOA.Runtime
                     foreach (var c in _session.Roster.Active)
                         if (c != null && c.defId == owner) { hp = c.maxHp > 0f ? c.hp / c.maxHp : 0f; break; }
                 burstOwnerHpFills[i].fillAmount = Mathf.Clamp01(hp);
-                burstOwnerHpFills[i].color = hp < 0.3f ? GothicUiTheme.ErrorCrimson : GothicUiTheme.HpCrimson;
+                burstOwnerHpFills[i].color = hp < 0.3f ? GothicUiTheme.ErrorCrimson : GothicUiTheme.SanityCyan;   // 参考图：卡片 HP 条青色
             }
         }
 
@@ -724,7 +723,7 @@ namespace SOA.Runtime
             {
                 string name = (!string.IsNullOrEmpty(target.MonsterId) && _session.Db.HasMonster(target.MonsterId))
                     ? _session.Db.Monster(target.MonsterId).nameZh : "首领";
-                bossBarNameText.text = $"◆ 首领 {name}";
+                bossBarNameText.text = $"BOSS: {name}";
             }
         }
 
@@ -873,6 +872,7 @@ namespace SOA.Runtime
 
         void OnStanceChanged(StanceChanged evt)
         {
+            if (player != null && player.HoldToAim) return;   // 按住射击模式：起身 / 蹲回非常频繁，看人物姿态即可，不弹提示
             if (evt.to == CombatStance.Cover)
                 ShowToast("全队蹲伏 · 掩体承伤中（起身恢复射击）", GothicUiTheme.SanityCyan, 1.6f);
             else

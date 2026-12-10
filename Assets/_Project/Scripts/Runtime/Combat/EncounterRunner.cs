@@ -22,8 +22,8 @@ namespace SOA.Runtime
         [Tooltip("开局默认启动的遭遇 ID（对应 StreamingAssets/Config/encounters.json）")]
         [SerializeField] string defaultEncounterId = "enc_mutant_sandbox";
         [SerializeField] bool autoStartOnSessionReady = true;
-        [SerializeField] Vector2 spawnAreaX = new Vector2(-6.5f, 6.5f);
-        [SerializeField] Vector2 spawnAreaZ = new Vector2(8.5f, 18.5f);
+        [SerializeField] Vector2 spawnAreaX = new Vector2(-7.5f, 7.5f);
+        [SerializeField] Vector2 spawnAreaZ = new Vector2(30f, 42f);   // 远景出生，向中景（约 14~24m）推进停靠
 
         [Header("场景引用")]
         [SerializeField] PlayerActor player;
@@ -289,20 +289,26 @@ namespace SOA.Runtime
                 isBoss ? Billboard25D.Archetype.BossTyrant : Billboard25D.Archetype.EnemyGhoul,
                 bodyCol, accentCol, eyeCol);
             view.Initialize(artKey);
+            // 点击 / 弱点按立绘实际高度摆放（art.json worldHeight 放大后，旧的固定 1.35m 会落在脚上）
+            float vh = view.WorldHeight > 0.1f ? view.WorldHeight : 2f * scale;
+            float vhov = view.HoverHeight;
+            col.center = new Vector3(0f, vhov + vh * 0.5f, 0f);
+            col.height = vh;
+            col.radius = Mathf.Max(0.55f * scale, vh * 0.22f);
 
-            // 弱点准星子物体
+            // 弱点准星子物体（胸口偏上）
             var wp = new GameObject("WeakPoint");
             wp.transform.SetParent(go.transform, false);
-            wp.transform.localPosition = new Vector3(0f, 1.35f * scale, 0.4f * scale);
+            wp.transform.localPosition = new Vector3(0f, vhov + vh * 0.6f, -0.3f);
             var wpCol = wp.AddComponent<SphereCollider>();
             wpCol.isTrigger = true;
-            wpCol.radius = 0.65f * scale;
+            wpCol.radius = Mathf.Max(0.65f * scale, vh * 0.12f);
 
             // 世界空间弱点标记：细红环（原来是实心红球，会整块挡住怪物与飘字）。
             // 用 SpriteRenderer + 程序化圆环，与脚底阵营光圈同一路径，不新建运行时 Shader / 材质。
             var vis = new GameObject("WeakPointVisual");
             vis.transform.SetParent(wp.transform, false);
-            vis.transform.localScale = Vector3.one * (0.55f * scale);
+            vis.transform.localScale = Vector3.one * Mathf.Max(0.55f * scale, vh * 0.11f);
             var vsr = vis.AddComponent<SpriteRenderer>();
             vsr.sprite = ActorMaterialFactory.FactionRing;
             vsr.color = new Color(1f, 0.24f, 0.18f, 0.9f);

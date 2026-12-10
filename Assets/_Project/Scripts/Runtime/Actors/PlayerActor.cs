@@ -19,6 +19,13 @@ namespace SOA.Runtime
         [SerializeField] OneThumbInput input;
         [SerializeField] Camera cam;
         [SerializeField] bool enableAutoFire = true;
+        [Tooltip("NIKKE 式按住射击：默认蹲在掩体后（Cover），按住射击键起身探出并开火，松手蹲回。\n关闭则回到旧的“蹲伏键切换”模式")]
+        [SerializeField] bool holdToAim = true;
+        [Tooltip("发动 Burst 时即便没按住也起身多久（秒），让连携技能能打出去")]
+        [SerializeField] float burstStandSeconds = 2.5f;
+        bool _holding, _latched, _stanceInit;
+        float _standUntil = -1f;
+        public bool HoldToAim => holdToAim;
         [SerializeField] LayerMask tapMask = ~0;
 
         IActorView _view;
@@ -76,6 +83,15 @@ namespace SOA.Runtime
             if (s == null) return;
             _burstSkill.Bind(s, OnBurstStage);
 
+            // 按住射击模式：开局蹲在掩体后；没按住、也不在 Burst 起身窗口内时自动蹲回
+            if (holdToAim)
+            {
+                if (!_stanceInit) { _stanceInit = true; if (!_holding && !_latched) s.Stance.EnterCover(); }
+                bool wantUp = _holding || _latched || Time.time < _standUntil;
+                if (wantUp && s.Stance.InCover) s.Stance.EnterAiming();
+                else if (!wantUp && !s.Stance.InCover) s.Stance.EnterCover();
+            }
+
             // 准星拖拽 → 安全扇形内偏转朝向（不做横向翻转）。
             UpdateAim(s, Time.deltaTime);
 
@@ -131,11 +147,25 @@ namespace SOA.Runtime
             FireAt(target, true);
         }
 
-        /// <summary>一键全队蹲伏 / 起身：Aiming ↔ Cover。</summary>
+        /// <summary>按住射击键：全队起身探出掩体，立即补一发，之后由自动开火接管。</summary>
+        public void BeginHoldAim()
+        {
+            _holding = true;
+            var s = GameBootstrap.Session;
+            if (s == null) return;
+            if (s.Stance.InCover) s.Stance.EnterAiming();
+            TriggerBasicShot();
+        }
+
+        /// <summary>松开射击键：蹲回掩体（Burst 起身窗口内延后到窗口结束）。</summary>
+        public void EndHoldAim() => _holding = false;
+
+        /// <summary>一键全队蹲伏 / 起身：Aiming ↔ Cover。按住射击模式下 = 锁定起身 / 解除（键盘 C、下划手势）。</summary>
         public void ToggleCover()
         {
             var s = GameBootstrap.Session;
             if (s == null) return;
+            if (holdToAim) { _latched = !_latched; return; }
             var next = s.Stance.Toggle();
             Debug.Log($"[SOA] 架势: {next}");
         }
@@ -146,6 +176,7 @@ namespace SOA.Runtime
             var s = GameBootstrap.Session;
             if (s == null) return;
             var want = s.Burst.NextStage;
+            StandForBurst(s);
             bool ok = s.TryBurstNext();
             Debug.Log($"[SOA] Burst {want}（{s.BurstOwnerOf(want) ?? "无人担当"}）: {(ok ? "成功" : "失败")}，当前阶位 {s.Burst.Stage}");
         }
@@ -155,9 +186,18 @@ namespace SOA.Runtime
         {
             var s = GameBootstrap.Session;
             if (s == null) return false;
+            StandForBurst(s);
             bool ok = s.TryBurstBy(ownerId);
             Debug.Log($"[SOA] {ownerId} 触发 Burst {s.BurstStageOf(ownerId)}: {(ok ? "成功" : "失败")}，当前阶位 {s.Burst.Stage}");
             return ok;
+        }
+
+        /// <summary>Burst 需要起身才能打出（WeaponPresenter 在 Cover 中不出手）：按住射击模式下临时起身一个窗口。</summary>
+        void StandForBurst(SOA.Core.GameSession s)
+        {
+            if (!holdToAim) return;
+            _standUntil = Time.time + burstStandSeconds;
+            if (s.Stance.InCover) s.Stance.EnterAiming();
         }
 
         public void ToggleWhistle()

@@ -429,9 +429,18 @@ namespace SOA.Runtime
             if (tex == null) return;
 
             float aspect = (crop.width * tex.width) / Mathf.Max(1f, crop.height * tex.height);
-            _height = Mathf.Max(0.1f, _rig.worldHeight) * scaleMul;
+            // 体型以运行时读取的 art.json 为准（数据驱动单一来源）；注册表里烘焙的高度只作缺省 —— 改 art.json 后
+            // 忘了 Rebuild Registry 也不会出现“配置改了、画面没变”
+            float worldH = _rig.worldHeight, hoverH = _rig.hoverHeight;
+            var db = GameBootstrap.Session != null ? GameBootstrap.Session.Db : null;
+            if (db != null && db.HasArt(artKey))
+            {
+                var artRig = db.Art(artKey).rig;
+                if (artRig != null && artRig.worldHeight > 0f) { worldH = artRig.worldHeight; hoverH = artRig.hoverHeight; }
+            }
+            _height = Mathf.Max(0.1f, worldH) * scaleMul;
             _width = _height * aspect;
-            _hover = _rig.hoverHeight * scaleMul;
+            _hover = hoverH * scaleMul;
 
             // 2. 地面：投影 + 阵营底圈
             _ground = new GameObject("Ground").transform;

@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace SOA.Tests
 {
     /// <summary>
-    /// 1080×1920 HUD 布局回归：底部掩体耐久条不得与左下“蹲伏 COVER”、右下“射击 FIRE”按钮重叠。
+    /// 1080×1920 HUD 布局回归：底部掩体耐久条不得与右下“射击 FIRE”（射击 / 蹲伏合一）按钮重叠。
     /// 直接解析 SandboxSceneBuilder 里的布局常量（场景由它生成）。
     /// </summary>
     public class HudLayoutTests
@@ -29,22 +29,27 @@ namespace SOA.Tests
         }
 
         [Test]
-        public void CoverBar_DoesNotOverlap_CoverAndFireButtons()
+        public void CoverBar_DoesNotOverlap_FireButton()
         {
             const float W = 1080f;
             var src = BuilderSource();
             var bar = Rect(src, "\"Mid_CoverDurabilityBar\"");     // 底部居中锚点，pivot (0.5, 0)
-            var cover = Rect(src, "\"UI05_CoverBtn\"");            // 左下锚点，pivot (0, 0)
-            var fire = Rect(src, "\"Btn_BasicAttack\"");           // 右下锚点，pivot (1, 0)
+            var fire = Rect(src, "\"Btn_BasicAttack\"");           // 右下锚点，pivot (1, 0)：射击 / 蹲伏合一（按住起身）
 
             float barL = W / 2 + bar.x - bar.w / 2, barR = W / 2 + bar.x + bar.w / 2;
             float barB = bar.y, barT = bar.y + bar.h;
-            float coverR = cover.x + cover.w, fireL = W + fire.x - fire.w;
-            bool vOverlapCover = barB < cover.y + cover.h && barT > cover.y;
+            float fireL = W + fire.x - fire.w;
+            Assert.That(barL, Is.GreaterThanOrEqualTo(8f), "掩体条超出左边界");
             bool vOverlapFire = barB < fire.y + fire.h && barT > fire.y;
-
-            if (vOverlapCover) Assert.That(barL, Is.GreaterThanOrEqualTo(coverR + 8f), "掩体条与蹲伏 COVER 按钮重叠");
             if (vOverlapFire) Assert.That(barR, Is.LessThanOrEqualTo(fireL - 8f), "掩体条与射击 FIRE 按钮重叠");
+        }
+
+        [Test]
+        public void CoverAndFire_AreOneHoldButton()
+        {
+            var src = BuilderSource();
+            Assert.That(src.Contains("\"UI05_CoverBtn\""), Is.False, "蹲伏键已并入射击键（按住起身 / 松手蹲回），不应再单独生成");
+            Assert.That(src.Contains("AddComponent<HoldToAimButton>()"), Is.True, "射击键需要挂 HoldToAimButton");
         }
     }
 }

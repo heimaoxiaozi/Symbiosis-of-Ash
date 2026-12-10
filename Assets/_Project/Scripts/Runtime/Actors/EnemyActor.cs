@@ -49,8 +49,10 @@ namespace SOA.Runtime
                 attackDamage = Mathf.Max(1f, def.baseAttack);
                 IsBoss = def.rank == MonsterRank.Boss || waveBoss;
                 isElite = IsBoss || def.rank == MonsterRank.Elite || waveElite;
-                moveSpeed = IsBoss ? 2.1f : (isElite ? 2.5f : 2.9f);
-                attackRange = IsBoss ? 2.6f : (isElite ? 2.0f : 1.6f);
+                // 纵深交火（NIKKE 式）：怪物停在掩体外的中远景施压，不贴脸——体型放大后站在画面中段才看得清、有压迫感。
+                // 停靠距离 = 与主角的水平距离（米），配合 combat.attackDepth 决定实际停在哪。
+                moveSpeed = IsBoss ? 2.8f : (isElite ? 3.2f : 4.2f);
+                attackRange = IsBoss ? 20f : (isElite ? 16f : 13f);
                 _combat = def.combat;
             }
             // 出手伤害以交火配置的 coverDamage 为准（命中会按架势由掩体或主角承受），缺省回退 baseAttack
@@ -210,7 +212,7 @@ namespace SOA.Runtime
 
         [Header("前排停靠（可见性）")]
         [Tooltip("跃扑落点与掩体墙面的最小纵深间隔（米）：落在掩体前方而不是贴墙，保证上半身露出墙顶、可锁定可命中")]
-        [SerializeField] float frontRowGap = 2.2f;
+        [SerializeField] float frontRowGap = 10f;
         float _air;
         float BodyScale => IsBoss ? 2.15f : (isElite ? 1.45f : 1f);
         float ViewHeight => _spriteView != null && _spriteView.WorldHeight > 0.1f ? _spriteView.WorldHeight : 2f * BodyScale;
@@ -267,7 +269,9 @@ namespace SOA.Runtime
                     _leapFrom = to;
                     _leapTo = to + (flat.sqrMagnitude > 1e-4f ? flat.normalized * reach : Vector3.zero);
                     _leapT = 0f;
-                    _leapLand = () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.35f, 0.2f, 1f), 1.1f); hit(); };
+                    // 落地后爪击掀起一道贴地裂痕冲向掩体，抵达时在掩体迎敌面爪痕 + 结算（怪物站在中景，不再瞬间“隔空”爪到掩体）
+                    _leapLand = () => WeaponFx.GroundShockwave(transform.position, impact, 26f, 0.9f, false,
+                        () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.35f, 0.2f, 1f), 1.1f); hit(); });
                     break;
                 }
                 case MonsterAttackStyle.Spit:

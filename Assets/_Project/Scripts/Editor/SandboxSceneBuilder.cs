@@ -77,7 +77,7 @@ namespace SOA.EditorTools
             playerGo.AddComponent<RecoilShaker>(); // 后坐力挫动（连射/重击档，参数来自 combat.recoil；TODO(Antigravity) 可改挂枪口骨骼）
 
             var camGo = Camera.main.gameObject;
-            camGo.transform.position = new Vector3(0f, 3.0f, -7.8f); // 贴地超低机位越肩（与 PortraitCameraRig.offset 一致，首帧不跳）
+            camGo.transform.position = new Vector3(0f, 3.75f, -7.0f); // 贴地超低机位越肩（与 PortraitCameraRig.offset 一致，首帧不跳）
             var mainCam = camGo.GetComponent<Camera>();
             mainCam.backgroundColor = new Color(0.06f, 0.04f, 0.06f, 1f);
             SetRef(pa, "input", input);
@@ -87,9 +87,9 @@ namespace SOA.EditorTools
             var rig = camGo.AddComponent<PortraitCameraRig>();
             SetRef(rig, "target", playerGo.transform);
             var rso = new SerializedObject(rig);
-            rso.FindProperty("offset").vector3Value = new Vector3(0f, 3.0f, -7.8f);   // 贴地低机位、拉近
+            rso.FindProperty("offset").vector3Value = new Vector3(0f, 3.7f, -7.0f);   // 越肩略高机位微俯：小队占下半屏，地平线约 38% 屏高，中景敌群露在小队头顶之上
             rso.FindProperty("lookAheadDistance").floatValue = 18f;                   // 平视向纵深
-            rso.FindProperty("lookAtHeight").floatValue = 2.2f;
+            rso.FindProperty("lookAtHeight").floatValue = 0.25f;
             rso.ApplyModifiedPropertiesWithoutUndo();
 
             // 4. 两只随行伙伴：越肩横排站位（烬居中视觉核心，铁证左翼、泣环右翼，同依托前排掩体线）
@@ -501,7 +501,8 @@ namespace SOA.EditorTools
             // 3.5 顶部遭遇与波次进度条（含撤退按钮）
             var encBar = GothicUiTheme.CreatePanel("Top_EncounterWaveBar", canvasGo.transform,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -94f), new Vector2(460f, 50f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 顶部居中：首领血条正下方的波次 / 剩余敌人
+                new Vector2(0f, -116f), new Vector2(480f, 48f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder); // 顶部居中：首领血条正下方的波次 / 剩余敌人
+            GothicUiTheme.ApplyEtchedFrame(encBar);
             var encNameTxt = GothicUiTheme.CreateText("EncounterName", encBar.transform, "一区·锈蚀高架", 22, TextAnchor.MiddleLeft, GothicUiTheme.GoldTrim, true);
             encNameTxt.rectTransform.offsetMin = new Vector2(20f, 6f);
             encNameTxt.rectTransform.offsetMax = new Vector2(-600f, -6f);
@@ -548,15 +549,9 @@ namespace SOA.EditorTools
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                 new Vector2(44f, 340f), new Vector2(170f, 84f), GothicUiTheme.CardBg, GothicUiTheme.IronBorder, out var whistleLbl);
 
-            var coverBtn = GothicUiTheme.CreateButton("UI05_CoverBtn", canvasGo.transform, "蹲伏\nCOVER", 22,
-                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(36f, 318f), new Vector2(124f, 124f), GothicUiTheme.CardBg, GothicUiTheme.SanityCyan, out _); // 左下：头像卡上方、掩体条左侧的圆形蹲伏键
-            MakeRoundButton(coverBtn, GothicUiTheme.SanityCyan);
-            var coverOverlay = GothicUiTheme.CreatePanel("CoverStateOverlay", coverBtn.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0f));
-            coverOverlay.raycastTarget = false;
-            ProceduralSpriteBinding.Bind(coverOverlay, ProceduralSpriteKind.Circle, 256); // 圆形键的蹲伏高亮也用圆形
-            coverOverlay.transform.SetSiblingIndex(0); // 状态高亮覆盖放在文字下面，蹲伏时亮起不遮挡“COVER”
+            // 蹲伏键已与射击键合并（NIKKE 式按住射击：按住起身开火，松手蹲回掩体），不再单独生成 UI05_CoverBtn。
+            Button coverBtn = null;
+            Image coverOverlay = null;
 
             var stickOuter = GothicUiTheme.CreatePanel("UI05_VirtualJoystick", canvasGo.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
@@ -578,18 +573,28 @@ namespace SOA.EditorTools
             SetRef(joyWidget, "knob", stickKnob.rectTransform);
 
             // 6. UI-06 / UI-07 右下角：普攻按钮 + Burst 连携大招键（I/II/III → Full Burst）+ 2 个随行伙伴自动招式监视槽（不可点击）
-            var fireBtn = GothicUiTheme.CreateButton("Btn_BasicAttack", canvasGo.transform, "射击\nFIRE", 24,
+            var fireBtn = GothicUiTheme.CreateButton("Btn_BasicAttack", canvasGo.transform, "按住射击\nHOLD FIRE", 24,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-37f, 307f), new Vector2(134f, 134f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim, out _); // 右下圆形簇顶端（对标参考图）
+                new Vector2(-30f, 300f), new Vector2(150f, 150f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim, out var fireLbl); // 右下圆形簇顶端（对标参考图）
             MakeRoundButton(fireBtn, GothicUiTheme.GoldTrim);
+            // 射击 / 蹲伏合一：按住 = 全队起身探出掩体并持续开火，松手 = 蹲回掩体（看人物姿态切换）
+            var fireOverlay = GothicUiTheme.CreatePanel("AimStateOverlay", fireBtn.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(132f, 132f), new Color(0f, 0f, 0f, 0f));
+            ProceduralSpriteBinding.Bind(fireOverlay, ProceduralSpriteKind.Circle, 256);
+            fireOverlay.raycastTarget = false;
+            fireOverlay.transform.SetSiblingIndex(1);
+            fireLbl.fontSize = 22;
+            fireBtn.gameObject.AddComponent<HoldToAimButton>().Configure(player, fireLbl, fireOverlay);
 
             var burstBase = GothicUiTheme.CreatePanel("UI07_BurstButton", canvasGo.transform,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(-40f, 50f), new Vector2(225f, 225f), GothicUiTheme.ObsidianBg, GothicUiTheme.FusionAmber); // 右下角 FULL BURST 充能大圆
             var burstFill = GothicUiTheme.CreatePanel("BurstGaugeFill", burstBase.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(-16f, -16f), GothicUiTheme.FusionAmber);
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-10f, -10f), GothicUiTheme.FusionAmber);
             ProceduralSpriteBinding.Bind(burstBase, ProceduralSpriteKind.Circle, 512);
-            ProceduralSpriteBinding.Bind(burstFill, ProceduralSpriteKind.Circle, 512);
+            burstBase.color = new Color(0.07f, 0.05f, 0.05f, 0.9f);
+            // 充能显示为一圈发光环（参考图），不再是整块实心橙色扇形
+            ProceduralSpriteBinding.Bind(burstFill, ProceduralSpriteKind.Ring, 512, thickness: 0.13f);
             burstFill.type = Image.Type.Filled;
             burstFill.fillMethod = Image.FillMethod.Radial360;
             burstFill.raycastTarget = false;
@@ -662,14 +667,14 @@ namespace SOA.EditorTools
             // 7.3 首领 / 精英敌人血条（上半屏纵深威胁，默认隐藏）
             var bossBar = GothicUiTheme.CreatePanel("Top_BossHpBar", canvasGo.transform,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -28f), new Vector2(760f, 58f), GothicUiTheme.ObsidianBg, GothicUiTheme.ErrorCrimson); // 顶部居中，波次条在其正下方
-            GothicUiTheme.ApplyEtchedFrame(bossBar);
-            var bossName = GothicUiTheme.CreateText("BossName", bossBar.transform, "◆ 首领", 20, TextAnchor.UpperLeft, GothicUiTheme.ErrorCrimson, true);
-            bossName.rectTransform.offsetMin = new Vector2(16f, 28f);
-            bossName.rectTransform.offsetMax = new Vector2(-16f, -6f);
+                new Vector2(0f, -14f), new Vector2(840f, 100f), new Color(0f, 0f, 0f, 0.35f), GothicUiTheme.ErrorCrimson); // 顶部居中：大号首领名 + 分段血条，波次条在其正下方
+            var bossName = GothicUiTheme.CreateText("BossName", bossBar.transform, "BOSS:", 32, TextAnchor.UpperCenter, new Color(1f, 0.36f, 0.3f, 1f), true);
+            bossName.rectTransform.offsetMin = new Vector2(16f, 46f);
+            bossName.rectTransform.offsetMax = new Vector2(-16f, -2f);
             var bossHpBg = GothicUiTheme.CreatePanel("BossHpBg", bossBar.transform,
                 new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 8f), new Vector2(-24f, 20f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder);
+                new Vector2(0f, 8f), new Vector2(-60f, 34f), new Color(0.08f, 0.03f, 0.03f, 0.95f), GothicUiTheme.ErrorCrimson);
+            GothicUiTheme.ApplyEtchedFrame(bossHpBg);
             var bossFill = GothicUiTheme.CreatePanel("BossHpFill", bossHpBg.transform,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.ErrorCrimson);
             bossFill.type = Image.Type.Filled;
@@ -680,15 +685,28 @@ namespace SOA.EditorTools
             // 7.4 全队共享掩体血条（CoverState）：头像卡上方横贯下半屏，常驻显示
             var coverBar = GothicUiTheme.CreatePanel("Mid_CoverDurabilityBar", canvasGo.transform,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(-40f, 336f), new Vector2(480f, 36f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 头像卡上方：
-                // 蹲伏键 x 36～160、射击键 x 909～1043（y 307～441），条 x 260～740，两侧各留 ≥100px，不重叠
+                new Vector2(0f, 340f), new Vector2(440f, 28f), new Color(0.03f, 0.05f, 0.06f, 0.92f), GothicUiTheme.SanityCyan); // 头像卡上方居中：
+                // 条 x 320～760，Burst I 徽章 x 770 起、射击键 x 900 起，均不重叠；标签放在条上方（参考图）
             GothicUiTheme.ApplyEtchedFrame(coverBar);
             var coverFill = GothicUiTheme.CreatePanel("CoverFill", coverBar.transform,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
             coverFill.type = Image.Type.Filled;
             coverFill.fillMethod = Image.FillMethod.Horizontal;
             GothicUiTheme.ApplyBarFill(coverFill);
-            var coverLbl = GothicUiTheme.CreateText("CoverLabel", coverBar.transform, "掩体耐久 COVER: 300 / 300", 20, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            var coverLbl = GothicUiTheme.CreateText("CoverLabel", coverBar.transform, "掩体耐久 COVER: 300 / 300", 24, TextAnchor.LowerCenter, GothicUiTheme.BoneText, true);
+            coverLbl.rectTransform.anchorMin = new Vector2(0f, 1f);
+            coverLbl.rectTransform.anchorMax = new Vector2(1f, 1f);
+            coverLbl.rectTransform.pivot = new Vector2(0.5f, 0f);
+            coverLbl.rectTransform.anchoredPosition = new Vector2(0f, 4f);
+            coverLbl.rectTransform.sizeDelta = new Vector2(0f, 34f);
+            // 分格：20 段刻度（参考图的格子血条）
+            for (int seg = 1; seg < 20; seg++)
+            {
+                var tick = GothicUiTheme.CreatePanel($"CoverTick_{seg}", coverBar.transform,
+                    new Vector2(seg / 20f, 0f), new Vector2(seg / 20f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4f, 0f),
+                    new Color(0.02f, 0.03f, 0.04f, 0.95f));
+                tick.raycastTarget = false;
+            }
 
             // 7.6 Burst 分阶指示灯 I/II/III（Burst 按钮上方）+ Full Burst 增伤横幅（默认隐藏）
             var burstPips = new Image[3];
@@ -731,47 +749,53 @@ namespace SOA.EditorTools
                     $"{defaultOwnerNames[i]} · BURST {roman}", 18,
                     new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                     new Vector2(cardX[i], 56f), new Vector2(178f, 236f), GothicUiTheme.CardBg, GothicUiTheme.GoldTrim, out var obLbl);
-                var lrt = obLbl.rectTransform;                 // 名字 / 阶位放在头像下方
-                lrt.anchorMin = new Vector2(0f, 0f); lrt.anchorMax = new Vector2(1f, 0f); lrt.pivot = new Vector2(0.5f, 0f);
-                lrt.anchoredPosition = new Vector2(0f, 30f); lrt.sizeDelta = new Vector2(-12f, 30f);
-
-                // 充能环（底层）+ 圆形遮罩头像（上层）
-                var ring = GothicUiTheme.CreatePanel("BurstRing", ob.transform,
-                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                    new Vector2(0f, -8f), new Vector2(140f, 140f), GothicUiTheme.FusionAmber);
-                ProceduralSpriteBinding.Bind(ring, ProceduralSpriteKind.Ring, 256, thickness: 0.12f);
-                ring.type = Image.Type.Filled;
-                ring.fillMethod = Image.FillMethod.Radial360;
-                ring.fillOrigin = (int)Image.Origin360.Top;
-                ring.fillAmount = 0f;
-                ring.raycastTarget = false;
-                var maskImg = GothicUiTheme.CreatePanel("PortraitMask", ring.transform,
-                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    Vector2.zero, new Vector2(116f, 116f), GothicUiTheme.ObsidianBg);
-                ProceduralSpriteBinding.Bind(maskImg, ProceduralSpriteKind.Circle, 256);
-                maskImg.raycastTarget = false;
-                maskImg.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-                var portrait = GothicUiTheme.CreatePanel("Portrait", maskImg.transform,
-                    Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.PanelBg);
+                // 参考图卡片：上方方形立绘头像铺满，底部【名字】压在头像上，下方青色 HP 条 + 橙色 Burst 充能条，顶部一条状态色带
+                var portraitBox = GothicUiTheme.CreateRect("PortraitBox", ob.transform,
+                    Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                portraitBox.offsetMin = new Vector2(6f, 40f);
+                portraitBox.offsetMax = new Vector2(-6f, -8f);
+                portraitBox.gameObject.AddComponent<RectMask2D>();
+                var portrait = GothicUiTheme.CreatePanel("Portrait", portraitBox,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(190f, 190f), GothicUiTheme.PanelBg);
                 portrait.preserveAspect = true;
                 portrait.raycastTarget = false;
+                var nameShade = GothicUiTheme.CreatePanel("NameShade", portraitBox,
+                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(0f, 34f), new Color(0f, 0f, 0f, 0.55f));
+                nameShade.raycastTarget = false;
+                var lrt = obLbl.rectTransform;
+                lrt.SetParent(portraitBox, false);
+                lrt.anchorMin = new Vector2(0f, 0f); lrt.anchorMax = new Vector2(1f, 0f); lrt.pivot = new Vector2(0.5f, 0f);
+                lrt.anchoredPosition = new Vector2(0f, 2f); lrt.sizeDelta = new Vector2(0f, 32f);
+                obLbl.fontSize = 22;
+                obLbl.text = $"【{defaultOwnerNames[i]}】";
 
-                // HP 条
+                // Burst 充能条（橙，原充能环改为横向填充条，HUD 控制器照常写 fillAmount / 颜色）
+                var ringBg = GothicUiTheme.CreatePanel("BurstBarBg", ob.transform,
+                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(-20f, 9f), new Color(0.05f, 0.04f, 0.03f, 0.95f));
+                ringBg.raycastTarget = false;
+                var ring = GothicUiTheme.CreatePanel("BurstRing", ringBg.transform,
+                    Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.FusionAmber);
+                ring.type = Image.Type.Filled;
+                ring.fillMethod = Image.FillMethod.Horizontal;
+                ring.fillAmount = 0f;
+                ring.raycastTarget = false;
+
+                // HP 条（青）
                 var cardHpBg = GothicUiTheme.CreatePanel("HpBg", ob.transform,
                     new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(0f, 18f), new Vector2(-28f, 10f), GothicUiTheme.PanelBg);
+                    new Vector2(0f, 24f), new Vector2(-20f, 10f), new Color(0.05f, 0.04f, 0.03f, 0.95f));
                 cardHpBg.raycastTarget = false;
                 var cardHpFill = GothicUiTheme.CreatePanel("HpFill", cardHpBg.transform,
-                    Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.HpCrimson);
+                    Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
                 cardHpFill.type = Image.Type.Filled;
                 cardHpFill.fillMethod = Image.FillMethod.Horizontal;
                 GothicUiTheme.ApplyBarFill(cardHpFill);
                 cardHpFill.raycastTarget = false;
 
-                // 底部就绪条：轮到该段时金色脉动、已触发点亮、未轮到灰
+                // 顶部状态色带：轮到该段时金色脉动、已触发点亮、未轮到灰
                 var bar = GothicUiTheme.CreatePanel("ReadyBar", ob.transform,
-                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(0f, 4f), new Vector2(-20f, 7f), GothicUiTheme.IronBorder);
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
+                    new Vector2(0f, 0f), new Vector2(0f, 6f), GothicUiTheme.IronBorder);
                 bar.raycastTarget = false;
                 ob.gameObject.AddComponent<UiButtonPress>();
                 burstOwnerBtns[i] = ob;
@@ -842,7 +866,7 @@ namespace SOA.EditorTools
             hso.FindProperty("coverBtn").objectReferenceValue = coverBtn;
             hso.FindProperty("coverStateOverlay").objectReferenceValue = coverOverlay;
 
-            hso.FindProperty("basicAttackBtn").objectReferenceValue = fireBtn;
+            hso.FindProperty("basicAttackBtn").objectReferenceValue = null;   // 射击键改为按住起身（HoldToAimButton），不再走点击单发
             hso.FindProperty("burstBtn").objectReferenceValue = burstBtn;
             hso.FindProperty("burstGaugeFill").objectReferenceValue = burstFill;
             hso.FindProperty("burstRingBorder").objectReferenceValue = burstRing;
