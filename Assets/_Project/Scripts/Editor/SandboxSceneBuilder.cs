@@ -59,7 +59,7 @@ namespace SOA.EditorTools
             var input = root.AddComponent<OneThumbInput>();
             var encounterRunner = root.AddComponent<EncounterRunner>();
             var erso = new SerializedObject(encounterRunner);
-            erso.FindProperty("defaultEncounterId").stringValue = "enc_sector01_rust";
+            erso.FindProperty("defaultEncounterId").stringValue = "enc_mutant_sandbox";
             erso.FindProperty("autoStartOnSessionReady").boolValue = true;
             erso.ApplyModifiedPropertiesWithoutUndo();
 

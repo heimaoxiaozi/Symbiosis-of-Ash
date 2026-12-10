@@ -296,7 +296,20 @@ namespace SOA.Core.Data
                 if (m.baseHp <= 0f) errors.Add($"monster {m.id}: baseHp 必须为正");
                 if (!string.IsNullOrEmpty(m.dropTableId) && !_dropTables.ContainsKey(m.dropTableId))
                     errors.Add($"monster {m.id}: 引用了不存在的掉落表 {m.dropTableId}");
+                if (m.combat != null) ValidateMonsterCombat(errors, m.id, m.combat);
             }
+        }
+
+        static void ValidateMonsterCombat(List<string> errors, string id, MonsterCombatDef c)
+        {
+            if (c.attackDepth < 0f || c.attackDepth > 1f)
+                errors.Add($"monster {id}.combat: attackDepth 必须在 0~1，当前 {c.attackDepth}");
+            if (c.telegraphSeconds < 0f) errors.Add($"monster {id}.combat: telegraphSeconds 不能为负");
+            if (c.attackSeconds < 0f) errors.Add($"monster {id}.combat: attackSeconds 不能为负");
+            if (c.recoverSeconds < 0f) errors.Add($"monster {id}.combat: recoverSeconds 不能为负");
+            if (c.attackCooldown < 0f) errors.Add($"monster {id}.combat: attackCooldown 不能为负");
+            if (c.coverDamage < 0f) errors.Add($"monster {id}.combat: coverDamage 不能为负");
+            if (c.poiseMax < 0f) errors.Add($"monster {id}.combat: poiseMax 不能为负");
         }
 
         void ValidateEncounters(List<string> errors)

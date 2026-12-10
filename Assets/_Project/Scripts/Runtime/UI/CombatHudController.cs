@@ -650,12 +650,13 @@ namespace SOA.Runtime
         void UpdateBossBar()
         {
             if (bossBarRoot == null) return;
-            // 优先首领，其次精英，取血量最高者作为纵深威胁目标。
+            // 点 3：仅首领显示顶部（分段）血条；普通怪与精英都不显示头顶/世界血条，保持 9:16 竖屏清爽。
+            // 取血量最高的首领作为纵深威胁目标（同屏多首领时）。
             EnemyActor target = null;
             foreach (var e in EnemyActor.All)
             {
-                if (e == null || !e.IsAlive || !(e.IsBoss || e.IsElite)) continue;
-                if (target == null || (e.IsBoss && !target.IsBoss) || e.Hp > target.Hp) target = e;
+                if (e == null || !e.IsAlive || !e.IsBoss) continue;
+                if (target == null || e.Hp > target.Hp) target = e;
             }
             bool show = target != null;
             if (bossBarRoot.activeSelf != show) bossBarRoot.SetActive(show);
@@ -664,13 +665,13 @@ namespace SOA.Runtime
             if (bossBarFill != null)
             {
                 bossBarFill.fillAmount = target.HpRatio;
-                bossBarFill.color = target.IsBoss ? GothicUiTheme.ErrorCrimson : GothicUiTheme.FusionAmber;
+                bossBarFill.color = GothicUiTheme.ErrorCrimson;
             }
             if (bossBarNameText != null)
             {
                 string name = (!string.IsNullOrEmpty(target.MonsterId) && _session.Db.HasMonster(target.MonsterId))
-                    ? _session.Db.Monster(target.MonsterId).nameZh : (target.IsBoss ? "首领" : "精英");
-                bossBarNameText.text = $"{(target.IsBoss ? "◆ 首领 " : "◇ 精英 ")}{name}";
+                    ? _session.Db.Monster(target.MonsterId).nameZh : "首领";
+                bossBarNameText.text = $"◆ 首领 {name}";
             }
         }
 

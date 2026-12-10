@@ -149,6 +149,7 @@ namespace SOA.Runtime
         Material _mat;
         Texture2D _texIdle, _shownTex;   // 姿态整图：待机（sprite）/ 当前显示
         bool _handEmpty;
+        bool _attackPoseHeld; // 怪物交火：由 MonsterCombatPlanner 显式驱动的攻击姿态保持（起手→出手），不靠脉冲计时
         float _attackPoseUntil = -1f, _burstPoseUntil = -1f;
         // 当前显示的姿态图是否与本体同构图（rig 部位框对得上）：待机 / 出手图 = 1；掩体 / 爆发图（构图不同）= 0。
         // 为 0 时不再按部位框扭动武器 / 手 / 头（只保留整体下沉、呼吸与 RecoilShaker 的整体微幅传导），避免错位撕扯与双重乱晃。
@@ -505,6 +506,14 @@ namespace SOA.Runtime
             else _attackPoseUntil = Mathf.Max(_attackPoseUntil, until);
         }
 
+        /// <summary>怪物双姿态：保持/释放攻击姿态整图（起手+出手保持，收招/硬直释放），由交火状态机逐帧驱动。</summary>
+        public void SetAttackPoseHeld(bool held)
+        {
+            if (_attackPoseHeld == held) return;
+            _attackPoseHeld = held;
+            UpdatePoseTexture();
+        }
+
         static readonly int s_baseMap = Shader.PropertyToID("_BaseMap");
         static readonly int s_mainTex = Shader.PropertyToID("_MainTex");
 
@@ -518,7 +527,7 @@ namespace SOA.Runtime
             if (_mat == null || _rig == null || _texIdle == null) return;
             Texture2D want = _texIdle;
             float now = Time.time;
-            bool burst = now < _burstPoseUntil, attack = _handEmpty || now < _attackPoseUntil;
+            bool burst = now < _burstPoseUntil, attack = _handEmpty || _attackPoseHeld || now < _attackPoseUntil;
             _poseRig = 1f;
             // 投掷物在空中时不用掩体图（掩体图里手持环刃 → 会与飞行环刃同时出现两把），保持空手图随整体下沉
             bool weaponAway = _handEmpty && _rig.attackTexture != null;
