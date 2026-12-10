@@ -1256,7 +1256,7 @@ namespace SOA.Runtime
             {
                 float breathe = 0.85f + 0.15f * Mathf.Sin(t * 6f);
                 var c = AuraColorFor();
-                c.a = 0.55f * bb * breathe + 0.35f * pop;
+                c.a = 0.18f * bb * breathe + 0.25f * pop;   // 只留淡淡的角色色背光，不再是一圈贴纸似的粉色外框
                 _aura.color = c;
                 float size = H * (1.25f + 0.25f * pop) * breathe;
                 _aura.transform.localScale = new Vector3(size * 0.85f, size, 1f);

@@ -544,10 +544,9 @@ namespace SOA.Runtime
 
             UpdateBurstOwnerButtons(b);
 
-            if (fullBurstBanner != null && fullBurstBanner.activeSelf != b.IsFullBurst)
-                fullBurstBanner.SetActive(b.IsFullBurst);
-            if (b.IsFullBurst && fullBurstBannerText != null)
-                fullBurstBannerText.text = $"FULL BURST · 全队增伤 ×{_session.CombatTuning.burst.fullBurstDamageMul:0.0} · {b.FullBurstRemaining:0.0}s";
+            // 中间的 Full Burst 横幅停用（挡住首领）：剩余时间改在右下 FULL BURST 键上显示
+            if (fullBurstBanner != null && fullBurstBanner.activeSelf) fullBurstBanner.SetActive(false);
+
         }
 
         /// <summary>
@@ -934,7 +933,7 @@ namespace SOA.Runtime
         void OnFullBurstTriggered(FullBurstTriggered evt)
         {
             CombatFeedbackBus.RaiseCameraShake(0.42f, 0.35f);
-            ShowToast($"FULL BURST！全队爆发增伤 {evt.duration:0}s", GothicUiTheme.OverloadViolet);
+            // 不再弹出战场中间的提示条：由 BurstCutInPresenter 的三人特写演出 + 右下 FULL BURST 键倒计时表达
         }
 
         void OnWeakPointExposed(WeakPointExposed evt)

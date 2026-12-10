@@ -81,5 +81,21 @@ namespace SOA.Tests
             Assert.That(src, Does.Contain("scaler.matchWidthOrHeight = 0f;"), "竖屏按宽匹配：细长屏（19.5:9）上左下状态带与右下拇指键不重叠");
             Assert.That(src, Does.Contain("AddComponent<SafeAreaRoot>()"), "HUD 需避开刘海 / 打孔前摄");
         }
+
+        [Test]
+        public void FullBurst_UsesCutIn_NotMidScreenBanner()
+        {
+            // FULL BURST：三人半身特写演出（Resources/BurstCutIn），不再用挡住首领的中间横幅 / 提示条
+            var src = BuilderSource();
+            Assert.That(src, Does.Contain("AddComponent<BurstCutInPresenter>()"));
+            var d = new DirectoryInfo(Directory.GetCurrentDirectory());
+            while (d != null && !Directory.Exists(Path.Combine(d.FullName, "Assets/_Project/Resources/BurstCutIn"))) d = d.Parent;
+            Assert.That(d, Is.Not.Null, "缺少 Resources/BurstCutIn");
+            foreach (var key in new[] { "ash", "ironjaw", "weeping_halo" })
+                Assert.That(File.Exists(Path.Combine(d.FullName, "Assets/_Project/Resources/BurstCutIn/cutin_" + key + ".png")), Is.True, key);
+            var hud = File.ReadAllText(Path.Combine(d.FullName, "Assets/_Project/Scripts/Runtime/UI/CombatHudController.cs"));
+            var m = Regex.Match(hud, @"void OnFullBurstTriggered[\s\S]*?\n        }");
+            Assert.That(m.Value, Does.Not.Contain("ShowToast"));
+        }
     }
 }
