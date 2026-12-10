@@ -743,7 +743,7 @@ namespace SOA.Runtime
             }
             else if (_sideState != 0)
             {
-                // 横向移动占主导：3/4 侧身图（朝左原图 / 朝右预镜像图），没有镜像图时只在朝左移动时使用
+                // 横向移动占主导：3/4 侧身图（朝左原图 / 朝右预镜像图）；缺哪一侧就在那一侧保持正面图
                 var side = _sideState < 0 ? _rig.moveSideTexture : _rig.moveSideMirrorTexture;
                 if (side != null) { want = side; _poseRig = 0f; }
             }
@@ -996,7 +996,7 @@ namespace SOA.Runtime
             // 横移侧倾：按镜头右方向的横向速度向移动方向倾身（重心偏移），平滑过渡
             float latSpeed = Vector3.Dot(_vel, CameraRight());
             float lateral = Mathf.Clamp(latSpeed / Mathf.Max(0.5f, anim.runSpeedReference * 0.6f), -1f, 1f);
-            if (_rig.moveSideTexture != null)
+            if (_rig.moveSideTexture != null || _rig.moveSideMirrorTexture != null)   // 只有单侧图时，另一侧保持正面图
             {
                 // 侧身图切换带滞回：横向速度占总速度 55% 以上进入、35% 以下退出，避免左右来回闪
                 float spd = _vel.magnitude, latK = spd > 0.01f ? Mathf.Abs(latSpeed) / spd : 0f;
