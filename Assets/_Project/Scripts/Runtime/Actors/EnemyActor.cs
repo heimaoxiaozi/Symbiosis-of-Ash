@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SOA.Core.Combat;
 using SOA.Core.Data;
 using UnityEngine;
 
@@ -19,7 +20,6 @@ namespace SOA.Runtime
         [SerializeField] float moveSpeed = 2.5f;
         [SerializeField] float attackRange = 1.6f;
         [SerializeField] float attackDamage = 12f;
-        [SerializeField] float attackInterval = 1.4f;
         [SerializeField] int soulReward = 35;
 
         public int Id { get; private set; }
@@ -34,6 +34,12 @@ namespace SOA.Runtime
         Action<EnemyActor> _onKilled;
         bool _managedByEncounter;
 
+        // ---- 交火状态机（点 1/2）：纵深逼近 → 前摇 → 出手 → 收招，规则在 Core ----
+        MonsterCombatDef _combat;                 // 本怪交火参数（可空 → 抵达掩体的默认近战）
+        MonsterCombatPlanner _planner;
+        float _spawnDistance = -1f;               // 出生时与玩家的水平距离，用于归一化推进纵深
+        BillboardSpriteView _spriteView;          // 双姿态贴图切换用（可空）
+
         public void ConfigureFromMonster(MonsterDef def, bool waveElite, bool waveBoss, Action<EnemyActor> onKilled)
         {
             if (def != null)
@@ -45,7 +51,11 @@ namespace SOA.Runtime
                 isElite = IsBoss || def.rank == MonsterRank.Elite || waveElite;
                 moveSpeed = IsBoss ? 2.1f : (isElite ? 2.5f : 2.9f);
                 attackRange = IsBoss ? 2.6f : (isElite ? 2.0f : 1.6f);
+                _combat = def.combat;
             }
+            // 出手伤害以交火配置的 coverDamage 为准（命中会按架势由掩体或主角承受），缺省回退 baseAttack
+            if (_combat != null && _combat.coverDamage > 0f) attackDamage = _combat.coverDamage;
+            _planner = new MonsterCombatPlanner(_combat);
             Hp = maxHp;
             _onKilled = onKilled;
             _managedByEncounter = true;
@@ -55,7 +65,6 @@ namespace SOA.Runtime
         public float LastAttackTime { get; private set; } = -99f;
 
         PlayerActor _player;
-        float _cooldown;
         float _flashTimer;
         IActorView _view;
         Renderer[] _renderers;
@@ -74,6 +83,13 @@ namespace SOA.Runtime
         {
             _player = FindAnyObjectByType<PlayerActor>();
             _view = ActorViews.Find(this);
+            _spriteView = _view as BillboardSpriteView;
+            if (_planner == null) _planner = new MonsterCombatPlanner(_combat); // 未经 Encounter 配置时的默认近战
+            if (_player != null)
+            {
+                var d = _player.transform.position - transform.position; d.y = 0f;
+                _spawnDistance = Mathf.Max(attackRange + 0.01f, d.magnitude);
+            }
             _renderers = GetComponentsInChildren<Renderer>(true);
             _baseColors = new Color[_renderers.Length];
             for (int i = 0; i < _renderers.Length; i++)
@@ -94,28 +110,78 @@ namespace SOA.Runtime
             }
 
             if (!IsAlive || _player == null || GameBootstrap.Session == null) return;
-            _cooldown -= Time.deltaTime;
+            float dt = Time.deltaTime;
+
             var to = _player.transform.position - transform.position;
             to.y = 0f;
-            if (to.magnitude > attackRange)
+            float dist = to.magnitude;
+            Vector3 dir = dist > 1e-3f ? to / dist : transform.forward;
+
+            // 推进纵深 0~1：出生点(最远)→抵达玩家/掩体线。作为交火状态机的空间输入。
+            float approachDepth = ComputeApproachDepth(dist);
+            float attackDepth = _combat != null ? _combat.attackDepth : 1f;
+
+            _planner.Tick(dt, approachDepth);
+
+            // 起手/出手阶段切换到攻击姿态整图（缺差分图时此调用无视觉变化，由下方程序化挥击 + 预警兜底）
+            _spriteView?.SetAttackPoseHeld(_planner.ShowAttackPose);
+
+            if (_planner.TelegraphStartedThisTick)
             {
-                transform.position += to.normalized * moveSpeed * Time.deltaTime;
-                transform.forward = to.normalized;
-                _view?.SetMoveVelocity(to.normalized * moveSpeed);
+                transform.forward = dir;
+                // 前摇预警：缺攻击差分图时的“微抖动 / 高亮”兜底提示（有差分图时换姿态本身即预警）
+                if (_spriteView != null) _spriteView.Flash(new Color(1f, 0.55f, 0.15f), Mathf.Max(0.12f, (_combat?.telegraphSeconds ?? 0.6f) * 0.5f));
             }
-            else if (_cooldown <= 0f)
+
+            if (_planner.StaggeredThisTick)
             {
-                _cooldown = attackInterval;
+                _spriteView?.SetAttackPoseHeld(false);
+                TriggerHitFlash(false);
+            }
+
+            if (_planner.FiredThisTick)
+            {
+                // 出手结算：转向目标、播放挥击/扑咬、对掩体或主角结算一次伤害、按体型镜头反馈
                 LastAttackTime = Time.time;
+                transform.forward = dir;
                 _view?.TriggerAttack(_player.transform.position);
                 _player.ReceiveHit(attackDamage);
+                CombatFeedbackBus.RaiseCameraShake(IsBoss ? 0.4f : (isElite ? 0.24f : 0.12f), IsBoss ? 0.3f : 0.16f);
+                if (IsBoss || isElite) CombatFeedbackBus.RaiseHitStop(IsBoss ? 0.05f : 0.03f);
             }
+
+            // 推进：仅在推进相位且尚未抵达本怪的起手纵深时前移；到位/起手/收招/硬直则驻足施压
+            bool reachedStandoff = approachDepth >= attackDepth - 1e-3f;
+            if (_planner.CanAdvance && !reachedStandoff && dist > attackRange)
+            {
+                transform.position += dir * moveSpeed * dt;
+                transform.forward = dir;
+                _view?.SetMoveVelocity(dir * moveSpeed);
+            }
+            else
+            {
+                _view?.SetMoveVelocity(Vector3.zero);
+            }
+        }
+
+        /// <summary>推进纵深 0~1：出生点为 0，贴到攻击距离(attackRange)为 1。喂给交火状态机判定起手时机。</summary>
+        float ComputeApproachDepth(float currentDist)
+        {
+            if (_spawnDistance <= attackRange) return 1f;
+            float denom = _spawnDistance - attackRange;
+            float traveled = _spawnDistance - currentDist;
+            float d = traveled / denom;
+            return d < 0f ? 0f : (d > 1f ? 1f : d);
         }
 
         public void TakeDamage(float amount, bool isCritical = false)
         {
             if (!IsAlive) return;
             Hp = Mathf.Max(0f, Hp - amount);
+
+            // 韧性削减：仅能打断“起手前摇”；精英/Boss 霸体免疫单发锁控，普通怪累计削破才硬直
+            if (_planner != null && _planner.ApplyHitPoise(isCritical ? 12f : 5f))
+                _spriteView?.SetAttackPoseHeld(false);
 
             // 视觉受击反馈：飘字 + 闪红/闪白 + 轻微击退
             CombatFeedbackBus.RaiseDamagePopup(

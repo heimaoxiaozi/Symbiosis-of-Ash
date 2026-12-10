@@ -19,7 +19,16 @@
     { "id": "mob_spire_acolyte", "nameZh": "黑日侍祭", "nameEn": "Black Sun Acolyte", "rank": "Normal", "homeZone": "zone5_black_sun_spire", "baseHp": 100, "baseAttack": 14, "dropTableId": "dt_spire_trash" },
     { "id": "mob_spire_herald", "nameZh": "蚀日先驱", "nameEn": "Eclipse Herald", "rank": "Elite", "homeZone": "zone5_black_sun_spire", "baseHp": 300, "baseAttack": 26, "dropTableId": "dt_spire_elite" },
     { "id": "boss_black_sun_herald", "nameZh": "蚀日先驱者", "nameEn": "Void-Eclipse Harbinger", "rank": "Boss", "homeZone": "zone5_black_sun_spire", "baseHp": 2200, "baseAttack": 52, "dropTableId": "dt_boss_blacksun" },
-    { "id": "boss_mother_hive_empress", "nameZh": "蚀日母巢之皇", "nameEn": "Mother-Hive Empress", "rank": "Boss", "homeZone": "zone5_black_sun_spire", "baseHp": 3200, "baseAttack": 60, "dropTableId": "dt_boss_mother_hive" }
+    { "id": "boss_mother_hive_empress", "nameZh": "蚀日母巢之皇", "nameEn": "Mother-Hive Empress", "rank": "Boss", "homeZone": "zone5_black_sun_spire", "baseHp": 3200, "baseAttack": 60, "dropTableId": "dt_boss_mother_hive" },
+
+    { "id": "enemy_crawler", "nameZh": "畸变爬行者", "nameEn": "Aberrant Crawler", "rank": "Normal", "homeZone": "zone1_rust_overpass", "baseHp": 55, "baseAttack": 12, "dropTableId": "dt_rust_trash",
+      "combat": { "style": "Lunge", "attackDepth": 0.55, "telegraphSeconds": 0.45, "attackSeconds": 0.15, "recoverSeconds": 0.5, "attackCooldown": 1.8, "coverDamage": 12, "repeat": true, "poiseMax": 10, "superArmorInTelegraph": false } },
+    { "id": "enemy_bonecarapace", "nameZh": "骨甲重装变异怪", "nameEn": "Bone-Carapace Juggernaut", "rank": "Elite", "homeZone": "zone1_rust_overpass", "baseHp": 240, "baseAttack": 24, "dropTableId": "dt_rust_elite",
+      "combat": { "style": "Smash", "attackDepth": 0.7, "telegraphSeconds": 0.9, "attackSeconds": 0.25, "recoverSeconds": 0.8, "attackCooldown": 3.5, "coverDamage": 30, "repeat": true, "poiseMax": 60, "superArmorInTelegraph": true } },
+    { "id": "enemy_boneflyer", "nameZh": "骨翼变异飞行怪", "nameEn": "Bone-Wing Stalker", "rank": "Normal", "homeZone": "zone1_rust_overpass", "baseHp": 70, "baseAttack": 14, "dropTableId": "dt_rust_trash",
+      "combat": { "style": "Spit", "attackDepth": 0.35, "telegraphSeconds": 0.6, "attackSeconds": 0.15, "recoverSeconds": 0.4, "attackCooldown": 2.2, "coverDamage": 14, "repeat": true, "poiseMax": 6, "superArmorInTelegraph": false } },
+    { "id": "boss_devourer", "nameZh": "暴吞者", "nameEn": "The Devourer", "rank": "Boss", "homeZone": "zone1_rust_overpass", "baseHp": 2600, "baseAttack": 55, "dropTableId": "dt_boss_rust",
+      "combat": { "style": "BossNova", "attackDepth": 0.4, "telegraphSeconds": 1.2, "attackSeconds": 0.4, "recoverSeconds": 1.0, "attackCooldown": 4.5, "coverDamage": 40, "repeat": true, "poiseMax": 200, "superArmorInTelegraph": true } }
   ],
   "dropTables": [
     {
@@ -249,6 +258,21 @@
         { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "monsters": [ { "monsterId": "mob_spire_herald", "count": 3 } ] },
         { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_black_sun_herald", "count": 1 } ] }
       ]
+    },
+    {
+      "encounterId": "enc_mutant_sandbox",
+      "zoneId": "zone1_rust_overpass",
+      "nameZh": "变异种交火演武场",
+      "clearCondition": "BossDefeated",
+      "waves": [
+        { "waveId": "w1", "trigger": "Immediate", "isElite": true, "formation": "Arc", "spawnStagger": 0.25, "depthBias": 0.6,
+          "monsters": [ { "monsterId": "enemy_crawler", "count": 4 }, { "monsterId": "enemy_bonecarapace", "count": 1 } ] },
+        { "waveId": "w2", "trigger": "OnPreviousCleared", "formation": "Flank", "spawnStagger": 0.3, "depthBias": 0.5,
+          "monsters": [ { "monsterId": "enemy_boneflyer", "count": 2 }, { "monsterId": "enemy_crawler", "count": 3 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "formation": "Column", "spawnStagger": 0.4, "depthBias": 0.65,
+          "monsters": [ { "monsterId": "boss_devourer", "count": 1 }, { "monsterId": "enemy_crawler", "count": 2 } ] }
+      ],
+      "completionDropTableId": ""
     },
     {
       "encounterId": "enc_safehouse_outpost",

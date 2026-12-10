@@ -20,7 +20,7 @@ namespace SOA.Runtime
     {
         [Header("遭遇配置")]
         [Tooltip("开局默认启动的遭遇 ID（对应 StreamingAssets/Config/encounters.json）")]
-        [SerializeField] string defaultEncounterId = "enc_sector01_rust";
+        [SerializeField] string defaultEncounterId = "enc_mutant_sandbox";
         [SerializeField] bool autoStartOnSessionReady = true;
         [SerializeField] Vector2 spawnAreaX = new Vector2(-6.5f, 6.5f);
         [SerializeField] Vector2 spawnAreaZ = new Vector2(8.5f, 18.5f);
@@ -31,6 +31,7 @@ namespace SOA.Runtime
 
         static readonly string[] EncounterCycle =
         {
+            "enc_mutant_sandbox",
             "enc_sector01_rust",
             "enc_safehouse_outpost",
             "enc_sector02_spore",

@@ -63,6 +63,36 @@ namespace SOA.Core.Data
         public List<DropEntryDef> weighted = new List<DropEntryDef>();
     }
 
+    /// <summary>
+    /// 怪物交火风格（决定纵深逼近后的起手形态；具体数值仍由 <see cref="MonsterCombatDef"/> 配置）。
+    /// </summary>
+    public enum MonsterAttackStyle
+    {
+        Melee,    // 近身挥击（抵达掩体线再打）
+        Lunge,    // 突进扑击（四足爬行者：推进到阈值即扑上来，一次性）
+        Spit,     // 远程吐射（骨翼飞行怪：悬停后周期喷吐腐液火团，循环）
+        Smash,    // 冲撞砸击（骨甲重装：推进到中前排蓄力重砸掩体）
+        BossNova  // 全屏大招 / 冲击波循环（Boss 暴吞者：远景循环施压）
+    }
+
+    /// <summary>
+    /// 怪物交火参数（MonsterDef.combat，整段可选）：纯数值，驱动 Core 的
+    /// <see cref="SOA.Core.Combat.MonsterCombatPlanner"/> 状态机。未配置时按默认近战生效。
+    /// </summary>
+    public class MonsterCombatDef
+    {
+        public MonsterAttackStyle style = MonsterAttackStyle.Melee;
+        public float attackDepth = 1f;        // 推进纵深达到此比例(0~1)即可起手，无需贴到掩体；1=必须抵达掩体线
+        public float telegraphSeconds = 0.6f; // 前摇预警时长（出手前的蓄力警示）
+        public float attackSeconds = 0.2f;    // 出手结算窗口（命中判定发生在进入此阶段的瞬间）
+        public float recoverSeconds = 0.5f;   // 收招恢复（恢复后才回到推进/常态）
+        public float attackCooldown = 2.5f;   // 两次起手之间的最小冷却
+        public float coverDamage = 10f;       // 一次命中对掩体/玩家造成的伤害
+        public bool repeat = true;            // true=停在原地循环攻击(吐射/重砸/Boss循环)；false=一次性(扑击后结束)
+        public float poiseMax = 0f;           // 霸体韧性上限；0=无霸体，起手期间任意受击即被打断
+        public bool superArmorInTelegraph = false; // 起手/前摇期间完全免打断（精英/Boss 抗单发锁控）
+    }
+
     /// <summary>怪物定义（含首领），由遭遇波次按 id 引用。</summary>
     public class MonsterDef
     {
@@ -74,6 +104,7 @@ namespace SOA.Core.Data
         public float baseHp = 50f;
         public float baseAttack = 5f;
         public string dropTableId;       // 击杀掉落表；空 = 无掉落
+        public MonsterCombatDef combat;  // 交火风格与纵深起手参数；空 = 抵达掩体的默认近战
     }
 
     /// <summary>一波里某种怪物的数量。</summary>
