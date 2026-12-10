@@ -58,7 +58,7 @@
     },
     "cover": {
       "maxDurability": 300.0,
-      "regenPerSec": 0.0, "occlusionTargetRatio": 0.36, "coverPeekRatio": 0.0,
+      "regenPerSec": 0.0, "occlusionTargetRatio": 0.36, "coverPeekRatio": 0.0, "aimingAbsorbRatio": 0.5,
       "damagedRatio": 0.6, "criticalRatio": 0.25
     },
     "aim": {

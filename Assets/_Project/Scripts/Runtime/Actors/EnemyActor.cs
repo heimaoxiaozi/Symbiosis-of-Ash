@@ -131,6 +131,7 @@ namespace SOA.Runtime
                 transform.forward = dir;
                 // 前摇预警：缺攻击差分图时的“微抖动 / 高亮”兜底提示（有差分图时换姿态本身即预警）
                 if (_spriteView != null) _spriteView.Flash(new Color(1f, 0.55f, 0.15f), Mathf.Max(0.12f, (_combat?.telegraphSeconds ?? 0.6f) * 0.5f));
+                OnTelegraphStart();
             }
 
             if (_planner.StaggeredThisTick)
@@ -145,23 +146,165 @@ namespace SOA.Runtime
                 LastAttackTime = Time.time;
                 transform.forward = dir;
                 _view?.TriggerAttack(_player.transform.position);
-                _player.ReceiveHit(attackDamage);
-                CombatFeedbackBus.RaiseCameraShake(IsBoss ? 0.4f : (isElite ? 0.24f : 0.12f), IsBoss ? 0.3f : 0.16f);
-                if (IsBoss || isElite) CombatFeedbackBus.RaiseHitStop(IsBoss ? 0.05f : 0.03f);
+                // 按攻击风格生成特效，命中（抵达掩体 / 小队）时才结算伤害：掩体在小队与敌群之间，Cover 全额、Aiming 按比例扣 COVER
+                PlayAttack(dir);
             }
 
             // 推进：仅在推进相位且尚未抵达本怪的起手纵深时前移；到位/起手/收招/硬直则驻足施压
             bool reachedStandoff = approachDepth >= attackDepth - 1e-3f;
-            if (_planner.CanAdvance && !reachedStandoff && dist > attackRange)
+            bool advancing = _planner.CanAdvance && !reachedStandoff && dist > attackRange && _leapT < 0f;
+            float hop = 0f;
+            if (advancing)
             {
-                transform.position += dir * moveSpeed * dt;
+                float speed = moveSpeed;
+                if (Style == MonsterAttackStyle.Lunge)
+                {
+                    // 四足爬行者：一跳一跳地窜（腾空时加速、落地时减速），不是平滑滑行
+                    _hopPhase = (_hopPhase + dt * HopRate) % 1f;
+                    float arcK = Mathf.Sin(_hopPhase * Mathf.PI);
+                    hop = arcK * HopHeight * BodyScale;
+                    speed *= 0.45f + 1.1f * arcK;
+                }
+                transform.position += dir * speed * dt;
                 transform.forward = dir;
                 _view?.SetMoveVelocity(dir * moveSpeed);
             }
             else
             {
+                _hopPhase = 0f;
                 _view?.SetMoveVelocity(Vector3.zero);
             }
+            UpdateAttackMotion(dt, hop);
+        }
+
+        // ================= 攻击表现：跃扑 / 前倾压迫 / 特效 / 命中结算（规则在 Core，这里只是表现与空间查询） =================
+
+        const float HopRate = 2.4f;      // 爬行者推进时每秒跳几下
+        const float HopHeight = 0.32f;   // 推进小跳高度（米，乘体型）
+        const float LeapHeight = 1.15f;  // 扑击腾空高度（米，乘体型）
+        const float LeapSeconds = 0.42f; // 扑击滞空时长
+
+        static CoverLineFitter s_cover;
+        float _hopPhase, _leapT = -1f, _press, _lungePunch;
+        Vector3 _leapFrom, _leapTo;
+        Action _leapLand;
+
+        MonsterAttackStyle Style => _combat != null ? _combat.style : MonsterAttackStyle.Melee;
+        float BodyScale => IsBoss ? 2.15f : (isElite ? 1.45f : 1f);
+        float ViewHeight => _spriteView != null && _spriteView.WorldHeight > 0.1f ? _spriteView.WorldHeight : 2f * BodyScale;
+
+        /// <summary>怪物攻击落点：本怪正前方的掩体迎敌面（掩体在小队与敌群之间）；没有掩体时取主角身前。</summary>
+        Vector3 ImpactPoint()
+        {
+            if (s_cover == null) s_cover = FindAnyObjectByType<CoverLineFitter>();
+            float z = s_cover != null ? s_cover.WallZ + 0.25f : _player.transform.position.z + 0.9f;
+            float y = s_cover != null ? Mathf.Max(0.4f, s_cover.WallTop * 0.7f) : 0.8f;
+            return new Vector3(Mathf.Clamp(transform.position.x, -2.4f, 2.4f), y, z);
+        }
+
+        void OnTelegraphStart()
+        {
+            float tele = _combat != null ? _combat.telegraphSeconds : 0.6f;
+            switch (Style)
+            {
+                case MonsterAttackStyle.BossNova:
+                    // 首领起手：胸口核心蓄能高光 + 低频地鸣镜头震
+                    WeaponFx.CoreCharge(transform, Vector3.up * ViewHeight * 0.52f, new Color(1f, 0.45f, 0.12f, 1f), ViewHeight * 0.3f, tele + 0.2f);
+                    CombatFeedbackBus.RaiseCameraShake(0.16f, tele);
+                    break;
+                case MonsterAttackStyle.Smash:
+                    WeaponFx.CoreCharge(transform, Vector3.up * ViewHeight * 0.75f + Vector3.left * ViewHeight * 0.25f, new Color(1f, 0.5f, 0.15f, 0.9f), ViewHeight * 0.22f, tele);
+                    break;
+            }
+        }
+
+        void PlayAttack(Vector3 dir)
+        {
+            var impact = ImpactPoint();
+            float dmg = attackDamage;
+            Action hit = () =>
+            {
+                if (_player == null) return;
+                _player.ReceiveHit(dmg);   // Core：Cover 全额由掩体承受；Aiming 按 cover.aimingAbsorbRatio 分担
+                WeaponFx.HitBurst(impact, new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 1.6f : 0.8f, 0.2f);
+                CombatFeedbackBus.RaiseCameraShake(IsBoss ? 0.45f : (isElite ? 0.26f : 0.13f), IsBoss ? 0.32f : 0.16f);
+                if (IsBoss || isElite) CombatFeedbackBus.RaiseHitStop(IsBoss ? 0.06f : 0.03f);
+            };
+            float h = ViewHeight;
+            switch (Style)
+            {
+                case MonsterAttackStyle.Lunge:
+                {
+                    // 跃扑：起跳 → 抛物线扑向掩体 → 落地爪击结算
+                    var to = transform.position;
+                    var target = new Vector3(impact.x, transform.position.y, impact.z + 0.6f);
+                    var flat = target - to; flat.y = 0f;
+                    float reach = Vector3.Dot(flat, dir) > 0f ? Mathf.Min(flat.magnitude, 2.4f) : 0f; // 已贴近掩体：原地跃起再扑
+                    _leapFrom = to;
+                    _leapTo = to + (flat.sqrMagnitude > 1e-4f ? flat.normalized * reach : Vector3.zero);
+                    _leapT = 0f;
+                    _leapLand = () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.35f, 0.2f, 1f), 1.1f); hit(); };
+                    break;
+                }
+                case MonsterAttackStyle.Spit:
+                {
+                    float hover = _spriteView != null ? _spriteView.HoverHeight : 0f;
+                    var mouth = transform.position + Vector3.up * (hover + h * 0.5f) - dir * 0.2f;
+                    WeaponFx.Projectile(mouth, impact, 11f, new Color(1f, 0.45f, 0.15f, 0.95f), 0.55f, 0.35f, hit);
+                    break;
+                }
+                case MonsterAttackStyle.Smash:
+                    _lungePunch = 1f;
+                    WeaponFx.GroundShockwave(transform.position, impact, 9f, 1.5f, false, () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.5f, 0.2f, 1f), 1.4f); hit(); });
+                    break;
+                case MonsterAttackStyle.BossNova:
+                {
+                    _lungePunch = 1f;
+                    WeaponFx.HitBurst(transform.position + Vector3.up * h * 0.52f, new Color(1f, 0.5f, 0.15f, 1f), h * 0.55f, 0.35f);
+                    WeaponFx.GroundShockwave(transform.position, impact, 7f, 2.8f, false, hit);
+                    // 弹幕：三团熔岩火球砸向掩体线（纯表现，伤害只随冲击波结算一次）
+                    for (int i = -1; i <= 1; i++)
+                    {
+                        var p = impact + new Vector3(i * 1.6f, 0f, 0f);
+                        WeaponFx.Projectile(transform.position + Vector3.up * h * 0.75f, p, 9f + i, new Color(1f, 0.4f, 0.1f, 0.95f), 0.8f, 1.2f, null);
+                    }
+                    break;
+                }
+                default:
+                    WeaponFx.ClawSlash(impact, new Color(1f, 0.4f, 0.2f, 1f), 1f);
+                    hit();
+                    break;
+            }
+        }
+
+        /// <summary>逐帧驱动跃扑抛物线、首领 / 精英前倾压迫，写入立绘的 RigRoot（脚底投影留在地面）。</summary>
+        void UpdateAttackMotion(float dt, float hop)
+        {
+            float air = hop;
+            if (_leapT >= 0f)
+            {
+                _leapT += dt / LeapSeconds;
+                float k = Mathf.Clamp01(_leapT);
+                var p = Vector3.Lerp(_leapFrom, _leapTo, 1f - (1f - k) * (1f - k)); // 前冲快、落地收
+                transform.position = new Vector3(p.x, _leapFrom.y, p.z);
+                air = 4f * LeapHeight * BodyScale * k * (1f - k);
+                if (k >= 1f)
+                {
+                    _leapT = -1f;
+                    var land = _leapLand; _leapLand = null;
+                    land?.Invoke();
+                    WeaponFx.HitBurst(transform.position + Vector3.up * 0.1f, new Color(0.6f, 0.5f, 0.45f, 0.7f), 0.9f, 0.25f); // 落地扬尘
+                }
+            }
+
+            // 前倾压迫：起手 / 出手时体型微放大（逼近镜头的错觉）并微沉，出手瞬间再冲一下；首领最明显
+            bool pressing = _planner != null && _planner.ShowAttackPose && (IsBoss || isElite);
+            _press = Mathf.MoveTowards(_press, pressing ? 1f : 0f, dt * 3f);
+            _lungePunch = Mathf.MoveTowards(_lungePunch, 0f, dt * 4f);
+            float pressAmt = IsBoss ? 0.09f : 0.05f, punchAmt = IsBoss ? 0.12f : 0.07f;
+            float scale = 1f + _press * pressAmt + _lungePunch * punchAmt;
+            float crouch = (Style == MonsterAttackStyle.Lunge && _planner != null && _planner.Phase == MonsterCombatPhase.Telegraphing) ? -0.08f * ViewHeight : 0f;
+            _spriteView?.SetAirborne(air + crouch - _press * 0.03f * ViewHeight, scale, 0f);
         }
 
         /// <summary>推进纵深 0~1：出生点为 0，贴到攻击距离(attackRange)为 1。喂给交火状态机判定起手时机。</summary>

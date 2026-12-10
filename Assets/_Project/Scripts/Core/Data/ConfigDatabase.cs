@@ -161,6 +161,7 @@ namespace SOA.Core.Data
             var cover = combat.cover ?? new CoverTuningDef();
             if (cover.maxDurability <= 0f) errors.Add("combat.cover.maxDurability 必须为正");
             if (cover.regenPerSec < 0f) errors.Add("combat.cover.regenPerSec 不能为负");
+            if (cover.aimingAbsorbRatio < 0f || cover.aimingAbsorbRatio > 1f) errors.Add("combat.cover.aimingAbsorbRatio 必须在 0～1");
             if (!SOA.Core.Combat.CoverOcclusion.InKneeToMidThigh(cover.occlusionTargetRatio))
                 errors.Add($"combat.cover.occlusionTargetRatio 必须在 {SOA.Core.Combat.CoverOcclusion.KneeRatio}～{SOA.Core.Combat.CoverOcclusion.MidThighRatio}（掩体顶缘对齐膝盖～大腿中段）");
             if (cover.coverPeekRatio < 0f || cover.coverPeekRatio > 0.1f) errors.Add("combat.cover.coverPeekRatio 必须在 0～0.1");

@@ -170,6 +170,96 @@ namespace SOA.Runtime
             UnityEngine.Object.Destroy(sr.gameObject);
         }
 
+        // ---------------- 怪物攻击特效（MonsterAttackFx 调用） ----------------
+
+        /// <summary>爪击：三道斜向撕裂光痕在命中点快速划过后淡出（爬行者扑击 / 精英近战）。</summary>
+        public static void ClawSlash(Vector3 pos, Color c, float size)
+        {
+            Runner.StartCoroutine(ClawRoutine(pos, c, size));
+        }
+
+        static IEnumerator ClawRoutine(Vector3 pos, Color c, float size)
+        {
+            const int n = 3;
+            var marks = new SpriteRenderer[n];
+            for (int i = 0; i < n; i++)
+            {
+                marks[i] = NewSprite("ClawSlash", RuntimeSpriteFactory.GetSoftGlowSprite(96), c, 32);
+                marks[i].transform.position = pos + new Vector3((i - 1) * size * 0.22f, 0f, 0f);
+            }
+            float life = 0.22f, t = 0f;
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / life);
+                float grow = Mathf.Min(1f, k * 4f);                 // 前 1/4 划开
+                for (int i = 0; i < n; i++)
+                {
+                    var tr = marks[i].transform;
+                    FaceCamera(tr);
+                    tr.rotation *= Quaternion.Euler(0f, 0f, -35f);
+                    tr.localScale = new Vector3(size * 0.12f, size * Mathf.Lerp(0.2f, 1f, grow), 1f);
+                    marks[i].color = new Color(c.r, c.g, c.b, c.a * (1f - k * k));
+                }
+                yield return null;
+            }
+            for (int i = 0; i < n; i++) UnityEngine.Object.Destroy(marks[i].gameObject);
+        }
+
+        /// <summary>弹幕 / 吐射：发光火团沿微弧线飞向目标，沿途留残焰，抵达后爆开并回调（骨翼飞行怪 / 首领弹幕）。</summary>
+        public static void Projectile(Vector3 from, Vector3 to, float speed, Color c, float size, float arc, Action onArrive)
+        {
+            Runner.StartCoroutine(ProjectileRoutine(from, to, speed, c, size, arc, onArrive));
+        }
+
+        static IEnumerator ProjectileRoutine(Vector3 from, Vector3 to, float speed, Color c, float size, float arc, Action onArrive)
+        {
+            var core = NewSprite("MonsterShot", RuntimeSpriteFactory.GetSoftGlowSprite(96), new Color(1f, 0.85f, 0.55f, 1f), 30);
+            var halo = NewSprite("MonsterShotHalo", RuntimeSpriteFactory.GetSoftGlowSprite(96), c, 29);
+            float dur = Mathf.Clamp(Vector3.Distance(from, to) / Mathf.Max(1f, speed), 0.15f, 1.2f), t = 0f, trail = 0f;
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / dur);
+                var p = Vector3.Lerp(from, to, k) + Vector3.up * (4f * arc * k * (1f - k));
+                core.transform.position = halo.transform.position = p;
+                FaceCamera(core.transform); FaceCamera(halo.transform);
+                core.transform.localScale = Vector3.one * size * 0.55f;
+                halo.transform.localScale = Vector3.one * size * (1.1f + 0.15f * Mathf.Sin(t * 40f));
+                trail -= Time.deltaTime;
+                if (trail <= 0f) { trail = 0.03f; HitBurst(p, new Color(c.r, c.g, c.b, 0.6f), size * 0.6f, 0.2f); }
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(core.gameObject);
+            UnityEngine.Object.Destroy(halo.gameObject);
+            HitBurst(to, c, size * 2.2f, 0.25f);
+            onArrive?.Invoke();
+        }
+
+        /// <summary>首领核心蓄能：胸口一团脉动高光，持续 seconds 后熄灭（暴吞者起手）。跟随 anchor 移动。</summary>
+        public static void CoreCharge(Transform anchor, Vector3 localOffset, Color c, float size, float seconds)
+        {
+            Runner.StartCoroutine(CoreChargeRoutine(anchor, localOffset, c, size, seconds));
+        }
+
+        static IEnumerator CoreChargeRoutine(Transform anchor, Vector3 localOffset, Color c, float size, float seconds)
+        {
+            var glow = NewSprite("CoreCharge", RuntimeSpriteFactory.GetSoftGlowSprite(96), c, 33);
+            float t = 0f;
+            while (t < seconds && anchor != null)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / Mathf.Max(0.01f, seconds));
+                glow.transform.position = anchor.position + localOffset;
+                FaceCamera(glow.transform);
+                float pulse = 0.85f + 0.25f * Mathf.Sin(t * 22f);
+                glow.transform.localScale = Vector3.one * size * Mathf.Lerp(0.4f, 1.2f, k) * pulse;
+                glow.color = new Color(c.r, c.g, c.b, c.a * Mathf.Lerp(0.5f, 1f, k));
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(glow.gameObject);
+        }
+
         static readonly Dictionary<Texture2D, Sprite> s_texSprites = new Dictionary<Texture2D, Sprite>();
 
         /// <summary>贴图 → 1 单位边长的居中 Sprite（按贴图缓存，不重复创建）。</summary>

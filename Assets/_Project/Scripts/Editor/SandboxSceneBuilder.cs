@@ -187,29 +187,8 @@ namespace SOA.EditorTools
             moon.shadows = LightShadows.Soft;
             moon.shadowStrength = 0.70f; // 阴影清晰但不纯黑，脚底站位空间可读
 
-            // 辅光源：安全屋暖篝火点光源（Campfire Warm）
-            var campRoot = new GameObject("Safehouse_Campfire");
-            campRoot.transform.SetParent(envRoot.transform, false);
-            campRoot.transform.position = new Vector3(-4.2f, 0f, -2.5f);
-
-            var ember = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ember.name = "Campfire_Embers";
-            Object.DestroyImmediate(ember.GetComponent<Collider>());
-            ember.transform.SetParent(campRoot.transform, false);
-            ember.transform.localPosition = new Vector3(0f, 0.35f, 0f);
-            ember.transform.localScale = new Vector3(0.75f, 0.45f, 0.75f);
-            ApplyLitColor(ember, new Color(1f, 0.42f, 0.12f, 1f), false, false, true);
-
-            var campLightGo = new GameObject("Light_Campfire_Warm");
-            campLightGo.transform.SetParent(campRoot.transform, false);
-            campLightGo.transform.localPosition = new Vector3(0f, 1.4f, 0f);
-            var campLight = campLightGo.AddComponent<Light>();
-            campLight.type = LightType.Point;
-            campLight.color = new Color(1.0f, 0.50f, 0.18f, 1f);
-            campLight.range = 16f;
-            campLight.intensity = 4.2f;
-            campLight.shadows = LightShadows.Soft;
-            campLightGo.AddComponent<CampfireFlicker>();
+            // 战斗沙盒不放安全屋篝火：原篝火（橙色自发光球 + 暖色点光，位于左前方 (-4.2, 0, -2.5)）会在左侧掩体与
+            // 角色脚下留下一大块橙色色块。篝火只属于安全屋场景（CampfireFlicker 组件保留，供安全屋使用）。
         }
 
         // ======================= 2.5D 角色与怪物 =======================
@@ -290,6 +269,11 @@ namespace SOA.EditorTools
                     LoadBarrierSprite("cover_barrier_damaged"),
                     LoadBarrierSprite("cover_barrier_critical"),
                     LoadBarrierSprite("cover_barrier_shattered"));
+                // 有掩体立绘时隐藏灰墙占位块与铁锈顶沿（只留节点作尺寸基准）：
+                // 顶沿是铁锈橙色、比立绘宽一截，会从立绘上沿和两端露出成“橙色残留色块”。
+                // 掩体在小队身后，不再需要灰墙做深度遮挡。
+                wall.GetComponent<MeshRenderer>().enabled = false;
+                lip.GetComponent<MeshRenderer>().enabled = false;
             }
             else
             {

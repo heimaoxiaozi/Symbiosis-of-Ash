@@ -123,16 +123,27 @@ namespace SOA.Tests
         public void GameSession_CoverAbsorbsDamage_WhenInCover()
         {
             var s = new GameSession(TestConfig.Load(), 200f);
-            // Aiming（默认）：掩体不介入，主角直接受伤。
+            float share = s.CombatTuning.cover.aimingAbsorbRatio;
+            // Aiming（默认）：掩体在小队与敌群之间，按 aimingAbsorbRatio 分担，其余打到主角。
             s.DamagePlayer(50f, out _);
-            Assert.That(s.Player.hp, Is.EqualTo(150f).Within(1e-4));
-            Assert.That(s.Cover.Ratio, Is.EqualTo(1f).Within(1e-4));
+            Assert.That(s.Player.hp, Is.EqualTo(200f - 50f * (1f - share)).Within(1e-3));
+            Assert.That(s.Cover.Durability, Is.EqualTo(300f - 50f * share).Within(1e-3), "Aiming 时怪物命中也要扣 COVER");
 
-            // 进入 Cover：伤害由掩体承受，主角不掉血。
+            // 进入 Cover：整发由掩体承受，主角不掉血。
+            float hp = s.Player.hp, cover = s.Cover.Durability;
             s.Stance.EnterCover();
             s.DamagePlayer(100f, out _);
-            Assert.That(s.Player.hp, Is.EqualTo(150f).Within(1e-4), "掩体未碎时完全吸收");
-            Assert.That(s.Cover.Durability, Is.EqualTo(200f).Within(1e-4));
+            Assert.That(s.Player.hp, Is.EqualTo(hp).Within(1e-4), "掩体未碎时完全吸收");
+            Assert.That(s.Cover.Durability, Is.EqualTo(cover - 100f).Within(1e-3));
+        }
+
+        [Test]
+        public void CoverAimingShare_IsValidated()
+        {
+            var cfg = new GameConfig();
+            cfg.combat.cover.aimingAbsorbRatio = 1.5f;
+            Assert.That(new ConfigDatabase(cfg).Validate(), Has.Some.Contains("aimingAbsorbRatio"));
+            Assert.That(TestConfig.Load().Combat.cover.aimingAbsorbRatio, Is.InRange(0f, 1f));
         }
 
         [Test]

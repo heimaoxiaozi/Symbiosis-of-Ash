@@ -175,6 +175,7 @@ namespace SOA.Core.Data
         public float regenPerSec = 0f;       // 脱离掩体时每秒恢复（0=不恢复；碎裂后需 Reset）
         public float occlusionTargetRatio = 0.36f; // 前景掩体顶缘在角色身上的遮挡高度（占身高，膝盖 0.28 ～ 大腿中段 0.45）
         public float coverPeekRatio = 0.0f;        // Cover 下沉后允许头顶露出的比例（0 = 完全藏到墙后）
+        public float aimingAbsorbRatio = 0.5f;     // Aiming 探身时，掩体（在小队与敌群之间）替小队挡下的伤害比例；Cover 时 100%
 
         // 耐久分级阈值（供 CoverState 的完好/受损/濒破状态机与 HUD/遮挡表现切换）：
         // ratio > damagedRatio = 完好；(criticalRatio, damagedRatio] = 受损；(0, criticalRatio] = 濒破；0 = 碎裂。
