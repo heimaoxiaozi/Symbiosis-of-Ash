@@ -26,7 +26,7 @@ namespace SOA.EditorTools
             public float worldHeight = 2f;
             public float hoverHeight;
             public float[] bodyPivot;
-            public PartJson head, hand, footL, footR;
+            public PartJson head, hand, footL, footR, hip;
             public float[] muzzle;
             public float[] holdPoint;
         }
@@ -79,6 +79,8 @@ namespace SOA.EditorTools
                     e.hand = Part(rig.hand, e.hand);
                     e.footL = Part(rig.footL, e.footL);
                     e.footR = Part(rig.footR, e.footR);
+                    e.hasHip = rig.hip != null && rig.hip.rect != null && rig.hip.rect.Length == 4;
+                    if (e.hasHip) e.hip = Part(rig.hip, e.hip);
                     if (rig.muzzle != null && rig.muzzle.Length == 2) e.muzzle = new Vector2(rig.muzzle[0], rig.muzzle[1]);
                     if (rig.holdPoint != null && rig.holdPoint.Length == 2) e.holdPoint = new Vector2(rig.holdPoint[0], rig.holdPoint[1]);
                 }

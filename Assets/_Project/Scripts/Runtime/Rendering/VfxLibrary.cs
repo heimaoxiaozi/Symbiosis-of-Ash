@@ -29,6 +29,8 @@ namespace SOA.Runtime
             public float scale = 1f;
             [Tooltip("同一特效的最短重复间隔（秒）：连射时防止一帧刷出几十个粒子系统")]
             public float minInterval = 0.05f;
+            [Tooltip("染色（乘到粒子起始颜色上）；白色 = 保持素材原色。例：泣环环刃命中把电光染成紫色")]
+            public Color tint = Color.white;
         }
 
         public Entry[] entries = new Entry[0];
@@ -36,6 +38,28 @@ namespace SOA.Runtime
         public static VfxLibrary Current { get; set; }
 
         readonly Dictionary<VfxKey, float> _last = new Dictionary<VfxKey, float>();
+
+        static bool s_shakeOff;
+
+        /// <summary>
+        /// Cartoon FX 部分素材（如 Hit Electric C）自带“镜头震动”，每次命中都会把整个画面抖一下（角色 / 地上的酸液一起晃）。
+        /// 镜头震动统一由本作 CombatFeedbackBus 控制，这里通过素材包提供的全局开关 CFXR_Effect.GlobalDisableCameraShake 关掉；
+        /// 用反射设置，素材包没导入也不会编译失败。
+        /// </summary>
+        static void DisablePackCameraShake()
+        {
+            if (s_shakeOff) return;
+            s_shakeOff = true;
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type t;
+                try { t = asm.GetType("CartoonFX.CFXR_Effect", false); } catch (Exception) { continue; }
+                if (t == null) continue;
+                var f = t.GetField("GlobalDisableCameraShake", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                if (f != null) f.SetValue(null, true);
+                return;
+            }
+        }
 
         Entry Find(VfxKey key)
         {
@@ -56,6 +80,7 @@ namespace SOA.Runtime
             if (lib._last.TryGetValue(key, out var t) && now - t < e.minInterval) return true;
             lib._last[key] = now;
 
+            DisablePackCameraShake();
             var go = Instantiate(e.prefab, pos, Quaternion.identity);
             go.transform.localScale = Vector3.one * (e.scale * scaleMul);
             // 素材默认多为 Local 缩放：改成随层级缩放，transform 放大才对粒子生效
@@ -63,6 +88,11 @@ namespace SOA.Runtime
             {
                 var main = ps.main;
                 main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                if (e.tint != Color.white)
+                {
+                    var sc = main.startColor;
+                    main.startColor = sc.mode == ParticleSystemGradientMode.Color ? new ParticleSystem.MinMaxGradient(sc.color * e.tint) : new ParticleSystem.MinMaxGradient(e.tint);
+                }
             }
             Destroy(go, 5f);   // 兜底：素材自带播完自毁，这里防止循环型粒子残留
             return true;

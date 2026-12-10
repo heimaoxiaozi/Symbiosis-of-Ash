@@ -101,6 +101,8 @@ namespace SOA.Core.Data
         public RigPartDef hand;
         public RigPartDef footL;
         public RigPartDef footR;
+        /// <summary>可选：臀部区域（椭圆范围 = rect，颠动中心 = pivot）。配了就只晃臀部这一块；不配则沿用整条横带（会连大腿 / 披风一起动）。</summary>
+        public RigPartDef hip;
         /// <summary>可选：枪口 / 挥击 / 抛掷起点 [u, v]（MuzzlePoint）。缺省取 rig.hand 部位框远端。</summary>
         public float[] muzzle;
         /// <summary>可选：待机图里持握武器的中心（UV），投掷类飞行物回旋时落回这里（如泣环环刃在 idle_ready 图里的位置）。缺省 = muzzle。</summary>

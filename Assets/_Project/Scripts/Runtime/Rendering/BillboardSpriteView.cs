@@ -544,7 +544,8 @@ namespace SOA.Runtime
             _footR = NewPivot("FootR", _footPivot, ToLocal(_rig.footR.pivot));
             _mutationRoot = NewPivot("MutationModules", _body, new Vector3(0f, 0f, -0.03f));
             // 方案 A：臀部骨骼挂在躯干下，只随出手做弹簧位移；蒙皮权重是一条水平羽化带，脚部位框内权重仍归脚 → 脚底不动
-            _hip = NewPivot("HipPivot", _body, ToLocal(new Vector2(0.5f, hipBandCenter)) - _body.localPosition);
+            var hipCenter = _rig.hasHip ? _rig.hip.pivot : new Vector2(0.5f, hipBandCenter);
+            _hip = NewPivot("HipPivot", _body, ToLocal(hipCenter) - _body.localPosition);
             _hipRest = _hip.localPosition;
             _bodyRest = _body.localPosition; _headRest = _head.localPosition; _handRest = _hand.localPosition;
             _footLRest = _footL.localPosition; _footRRest = _footR.localPosition;
@@ -853,11 +854,28 @@ namespace SOA.Runtime
                 strongest = Mathf.Max(strongest, pw[p]);
             }
             float bodyShare = 1f - strongest;
-            float hipShare = HipBandWeight(uv.y) * bodyShare;
+            float hipShare = HipWeight(uv) * bodyShare;
             w.Add(0, bodyShare - hipShare);
             for (int p = 0; p < 4; p++) if (pw[p] > 0f) w.Add(p + 1, pw[p]);
             if (hipShare > 0f) w.Add(5, hipShare);
             return w.ToBoneWeight();
+        }
+
+        /// <summary>
+        /// 臀部权重：rig 配了 hip 区域 → 只在该椭圆内（内 55% 满权重，向外羽化到椭圆边为 0），
+        /// 大腿 / 披风 / 武器不跟着动，看起来是“臀部在颠”而不是整个下半身在晃；没配则沿用整条横带。
+        /// </summary>
+        float HipWeight(Vector2 uv)
+        {
+            if (!HipBounceActive) return 0f;
+            if (_rig == null || !_rig.hasHip) return HipBandWeight(uv.y);
+            var r = _rig.hip.rect;
+            if (r.width <= 0f || r.height <= 0f) return 0f;
+            float dx = (uv.x - r.center.x) / (r.width * 0.5f);
+            float dy = (uv.y - r.center.y) / (r.height * 0.5f);
+            float d = Mathf.Sqrt(dx * dx + dy * dy);
+            float k = Mathf.Clamp01((1f - d) / 0.45f);
+            return hipMaxWeight * k * k * (3f - 2f * k);
         }
 
         /// <summary>臀部带权重：中心 ± 半高内为 hipMaxWeight，向上下羽化到 0（只看高度，整条横带）。</summary>
@@ -873,7 +891,9 @@ namespace SOA.Runtime
 
         [Tooltip("每次出手臀部“颠一下”的幅度（占身高比例）：独立于弹簧，一次出手一个完整的下压-回弹，连射时就是与射速同频的晃动")]
         [Range(0f, 0.08f)] [SerializeField] float hipBeatAmount = 0.03f;
-        float _hipBeatT = 99f, _hipBeatDur = 0.1f, _hipBeatAmp;
+        [Tooltip("出手颠动时臀部的压扁 / 拉伸比例（每单位颠动幅度）：颠动主要靠形变表现，位移很小")]
+        [Range(0f, 6f)] [SerializeField] float hipBeatSquash = 2.6f;
+        float _hipBeatT = 99f, _hipBeatDur = 0.12f, _hipBeatAmp;
 
         /// <summary>一次出手 = 一次臀部颠动（下压再回弹）。时长取不超过攻击间隔，连射时每发都能看清。</summary>
         public void AttackBeat(float strength)
@@ -881,7 +901,7 @@ namespace SOA.Runtime
             if (!HipBounceActive) return;
             _hipBeatT = 0f;
             _hipBeatAmp = hipBeatAmount * Mathf.Clamp(strength, 0f, 1.6f);
-            _hipBeatDur = strength >= 1f ? 0.26f : 0.1f;
+            _hipBeatDur = strength >= 1f ? 0.34f : 0.12f;
         }
 
         /// <summary>出手冲量：开火 / 挥击 / 重击时调用，强度 0~1+。</summary>
@@ -1096,11 +1116,13 @@ namespace SOA.Runtime
                 _hipSpring = SpringDamper.Step(_hipSpring, 0f, hipStiffness, hipDamping, dt);
                 _hipSpring.value = Mathf.Clamp(_hipSpring.value, -hipMaxOffset, hipMaxOffset);
                 _hipBeatT += dt;
-                float beat = _hipBeatT < _hipBeatDur ? _hipBeatAmp * Mathf.Sin(Mathf.PI * _hipBeatT / _hipBeatDur) : 0f;
-                float hipOff = _hipSpring.value + beat;
+                // 一次出手 = 下压 → 回弹过头 → 收住（衰减正弦一个周期），像肉在颠，而不是整块平移
+                float ph = _hipBeatT / Mathf.Max(0.01f, _hipBeatDur);
+                float beat = ph < 1f ? _hipBeatAmp * Mathf.Sin(ph * Mathf.PI * 2f) * (1f - ph) : 0f;
+                float hipOff = _hipSpring.value + beat * (_rig != null && _rig.hasHip ? 0.6f : 1f);
                 float amp = hipOff * H * Mathf.Lerp(1f, hipCoverScale, _coverBlend);
                 _hip.localPosition = _hipRest + new Vector3(-amp * hipBackRatio * _rig.baseFacing, -amp * (1f - hipBackRatio), 0f);
-                float sq = Mathf.Clamp(hipOff * hipSquash, -0.06f, 0.06f) * Mathf.Lerp(1f, hipCoverScale, _coverBlend);
+                float sq = Mathf.Clamp(hipOff * hipSquash + beat * hipBeatSquash, -0.09f, 0.09f) * Mathf.Lerp(1f, hipCoverScale, _coverBlend);
                 _hip.localScale = new Vector3(1f + sq, 1f - sq, 1f);
             }
 

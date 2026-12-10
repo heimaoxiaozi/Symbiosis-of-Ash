@@ -15,20 +15,20 @@ namespace SOA.EditorTools
         public const string AssetPath = "Assets/_Project/Data/VfxLibrary.asset";
 
         // 用途 → (候选预制体名, 世界缩放, 最短间隔)。名字来自 Cartoon FX Remaster Free。
-        static readonly (VfxKey key, string[] names, float scale, float interval)[] Map =
+        static readonly (VfxKey key, string[] names, float scale, float interval, Color tint)[] Map =
         {
             // 尺寸按实机录屏收过一轮：原来的黄圈 / 紫色烟环 / 首领爆炸云都太大，盖住半个屏幕
-            (VfxKey.RifleHit,     new[] { "CFXR3 Hit Light B (Air)", "CFXR Hit D 3D (Yellow)" }, 0.35f, 0.06f),
-            (VfxKey.RifleCrit,    new[] { "CFXR Hit A (Red)" },                                  0.7f, 0.15f),
-            (VfxKey.ChakramHit,   new[] { "CFXR3 Hit Electric C (Air)", "CFXR Electrified 3" },  0.8f, 0.1f),
-            (VfxKey.HammerSwing,  new[] { "CFXR3 Hit Fire B (Air)" },                            0.9f, 0.1f),
-            (VfxKey.HammerImpact, new[] { "CFXR2 Ground Hit", "CFXR3 Hit Fire B (Air)" },        1.2f, 0.1f),
-            (VfxKey.BurstAsh,     new[] { "CFXR3 Hit Fire B (Air)" },                            0.6f, 0.05f),
-            (VfxKey.BurstIronjaw, new[] { "CFXR3 Hit Fire B (Air)" },                            0.8f, 0.05f),
-            (VfxKey.BurstHalo,    new[] { "CFXR3 Hit Electric C (Air)" },                        0.7f, 0.05f),
-            (VfxKey.BossSlam,     new[] { "CFXR2 Ground Hit", "CFXR Explosion 1" },              1.4f, 0.2f),
-            (VfxKey.MonsterDeath, new[] { "CFXR Magic Poof", "CFXR3 Hit Misc F Smoke" },         0.6f, 0.05f),
-            (VfxKey.CoverHit,     new[] { "CFXR3 Hit Misc F Smoke", "CFXR3 Hit Misc A" },        0.8f, 0.12f),
+            (VfxKey.RifleHit,     new[] { "CFXR3 Hit Light B (Air)", "CFXR Hit D 3D (Yellow)" }, 0.35f, 0.06f, Color.white),
+            (VfxKey.RifleCrit,    new[] { "CFXR Hit A (Red)" },                                  0.7f, 0.15f, Color.white),
+            (VfxKey.ChakramHit,   new[] { "CFXR3 Hit Electric C (Air)", "CFXR Electrified 3" },  0.8f, 0.1f, new Color(0.78f, 0.45f, 1f, 1f)),
+            (VfxKey.HammerSwing,  new[] { "CFXR3 Hit Fire B (Air)" },                            0.9f, 0.1f, Color.white),
+            (VfxKey.HammerImpact, new[] { "CFXR3 Fire Explosion B", "CFXR3 Hit Fire B (Air)" },  1.0f, 0.1f, Color.white),   // 战锤命中：火焰爆炸
+            (VfxKey.BurstAsh,     new[] { "CFXR3 Hit Fire B (Air)" },                            0.6f, 0.05f, Color.white),
+            (VfxKey.BurstIronjaw, new[] { "CFXR3 Hit Fire B (Air)" },                            0.8f, 0.05f, Color.white),
+            (VfxKey.BurstHalo,    new[] { "CFXR3 Hit Electric C (Air)" },                        0.7f, 0.05f, new Color(0.78f, 0.45f, 1f, 1f)),
+            (VfxKey.BossSlam,     new[] { "CFXR2 Ground Hit", "CFXR Explosion 1" },              1.4f, 0.2f, Color.white),
+            (VfxKey.MonsterDeath, new[] { "CFXR Magic Poof", "CFXR3 Hit Misc F Smoke" },         0.6f, 0.05f, Color.white),
+            (VfxKey.CoverHit,     new[] { "CFXR3 Hit Misc F Smoke", "CFXR3 Hit Misc A" },        0.8f, 0.12f, Color.white),
         };
 
         /// <summary>
@@ -82,7 +82,7 @@ namespace SOA.EditorTools
             {
                 GameObject found = null;
                 foreach (var n in m.names) if (prefabs.TryGetValue(n, out found) && found != null) break;
-                list.Add(new VfxLibrary.Entry { key = m.key, prefab = found, scale = m.scale, minInterval = m.interval });
+                list.Add(new VfxLibrary.Entry { key = m.key, prefab = found, scale = m.scale, minInterval = m.interval, tint = m.tint });
             }
             lib.entries = list.ToArray();
             EditorUtility.SetDirty(lib);

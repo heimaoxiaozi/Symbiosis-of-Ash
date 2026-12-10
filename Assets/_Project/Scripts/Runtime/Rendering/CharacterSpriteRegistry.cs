@@ -37,6 +37,9 @@ namespace SOA.Runtime
             public Part hand = new Part();
             public Part footL = new Part();
             public Part footR = new Part();
+            [Tooltip("可选：臀部椭圆区域（只晃这一块）；hasHip=false 时沿用整条横带")]
+            public bool hasHip;
+            public Part hip = new Part();
             [Tooltip("可选：独立武器拆件（挂 WeaponPivot）。为空 = 武器画在本体里")]
             public Texture2D weaponTexture;
             [Tooltip("可选：飞行物拆件（如泣环的荆棘环刃）")]
