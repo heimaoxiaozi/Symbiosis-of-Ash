@@ -279,8 +279,8 @@ namespace SOA.EditorTools
                 //   人物压在自己的掩体前面，掩体从人物身后、两侧露出。
                 var blocks = new[]
                 {
-                    new { name = "CoverBlock_Ironjaw",     art = "center", x = -FlankOffsetX - 1.0f, z = FlankOffsetZ + 0.6f, h = 2.7f, w = 1f },
-                    new { name = "CoverBlock_Ash",         art = "right",  x = 0.1f,                 z = 0.75f,               h = 2.1f, w = 1f },
+                    new { name = "CoverBlock_Ironjaw",     art = "center", x = -FlankOffsetX - 0.55f, z = FlankOffsetZ + 0.6f, h = 2.7f, w = 1f },
+                    new { name = "CoverBlock_Ash",         art = "right",  x = 0.1f,                 z = 0.75f,               h = 2.1f, w = 0.7f },   // 宽度收窄 30%
                     new { name = "CoverBlock_WeepingHalo", art = "left",   x = FlankOffsetX + 0.25f, z = FlankOffsetZ + 0.6f, h = 2.1f, w = 1f },
                 };
                 var renderers = new SpriteRenderer[blocks.Length];
