@@ -41,6 +41,7 @@
 
 - 字段：`coverBarRoot/coverBarFill/coverBarLabel`，由 `UpdateCoverBar()` 每帧读 `GameSession.Cover.Ratio` 与 `Cover.Tier`。
 - **耐久分级（`CoverTier`：完好/受损/濒破/碎裂）**：填充条离散配色（完好青 / 受损琥珀 / 濒破红+呼吸脉冲 / 碎裂暗红），label 带 `[完好/受损/濒破]` 标签；跨级由 `OnCoverTierChanged` 响应 `CoverTierChanged`，濒破触发边缘红脉冲 + 轻微震动 + Toast。阈值 `combat.cover.damagedRatio`(0.6)/`criticalRatio`(0.25)。
+- **掩体体立绘（世界层，非 HUD）**：前景掩体正面由 `CoverBarrierView`（挂在 `_CoverLine_Foreground`）按同一 `CoverTier` 切换四张去底立绘 `Art/Sprites/Environment/cover_barrier_{intact,damaged,critical,shattered}.png`（完好带沙袋砖块 → 受损裂痕弹孔 → 濒破炸穿缺口 → 碎裂只剩碎石堆）。立绘底部中心对齐立于地面；灰墙占位块保留作深度遮挡与蹲伏下沉基准。⬜ pivot/缩放/Z 与遮挡、碎裂飞散特效待 Antigravity 在 Unity 内微调。
 - 独立于主角 HP。Cover 态下承伤，填充层随 `Durability / MaxDurability` 退行。
 - 临界（如 < 25%）边缘红脉冲预警；收到 `CoverShattered`（`OnCoverShattered` 处理）播一次碎裂特效 + 屏幕边缘红脉冲，并把血条置灰/收起，提示「失去掩体保护」。⬜ 碎裂特效 / 边缘脉冲表现待补。
 

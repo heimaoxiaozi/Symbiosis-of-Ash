@@ -245,7 +245,7 @@ namespace SOA.EditorTools
         /// 三名角色在前景完整可见、背靠掩体朝纵深开火；Cover 时立绘下沉到墙顶线以下（CoverLineFitter 按透视算出）。
         /// 不带碰撞体，不挡点击敌人的射线。
         /// 渲染层级（由深度自然保证）：远景 / 敌群 → 掩体（不透明）→ 角色（Alpha Clip，写深度，离镜头更近）→ 弹道 / 特效 → HUD。
-        /// TODO(Antigravity): 换成正式掩体模型 / 立绘，并接掩体耐久碎裂表现（CoverShattered）。
+        /// 掩体正面已换成分级立绘（CoverBarrierView 按 CoverTier 切换 完好/受损/濒破/碎裂）；灰墙占位块保留作深度遮挡基准。
         /// </summary>
         static void BuildCoverLine()
         {
@@ -267,21 +267,43 @@ namespace SOA.EditorTools
             lip.transform.localScale = new Vector3(span + 0.1f, 0.1f, 0.48f);
             ApplyLitColor(lip, new Color(0.42f, 0.24f, 0.16f, 1f), true, true);
 
-            for (int side = -1; side <= 1; side += 2)                  // 两端沙袋堆，打破整齐的方块感
+            // 掩体耐久分级立绘（完好/受损/濒破/碎裂）：作为掩体可见正面，立在灰墙占位块之前（更靠镜头，自然盖住灰块），
+            // 自带沙袋/碎石，故不再生成程序化沙袋球。灰墙占位块保留作深度遮挡与 CoverLineFitter 的蹲伏下沉基准。
+            // TODO(Antigravity): 在 Unity 内微调立绘 pivot/缩放/Z 与遮挡（是否移除灰墙占位块），并接碎裂瞬间的碎块飞散表现。
+            var intact = LoadBarrierSprite("cover_barrier_intact");
+            if (intact != null)
             {
-                for (int k = 0; k < 3; k++)
-                {
-                    var bag = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    bag.name = $"Sandbag_{(side < 0 ? "L" : "R")}{k}";
-                    Object.DestroyImmediate(bag.GetComponent<Collider>());
-                    bag.transform.SetParent(root.transform, false);
-                    bag.transform.position = new Vector3(side * (span * 0.5f - 0.2f - k * 0.45f), 0.95f + 0.12f, CoverLineZ - 0.05f);
-                    bag.transform.localScale = new Vector3(0.55f, 0.24f, 0.4f);
-                    ApplyLitColor(bag, new Color(0.36f, 0.31f, 0.24f, 1f), true, true);
-                }
+                var barrierGo = new GameObject("CoverBarrierSprite");
+                barrierGo.transform.SetParent(root.transform, false);
+                var sr = barrierGo.AddComponent<SpriteRenderer>();
+                sr.sprite = intact;
+                sr.sortingOrder = 2;
+                sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                sr.receiveShadows = false;
+                // 底部中心 pivot：立于地面 y=0；按 span 等比缩放，略偏向镜头（−Z）确保盖住灰墙占位块。
+                float spriteWorldWidth = sr.sprite.bounds.size.x;
+                float scale = spriteWorldWidth > 0.001f ? span / spriteWorldWidth : 1f;
+                barrierGo.transform.localScale = new Vector3(scale, scale, 1f);
+                barrierGo.transform.position = new Vector3(0f, 0f, CoverLineZ - 0.22f);
+                barrierGo.AddComponent<CoverBarrierView>().Configure(
+                    sr, intact,
+                    LoadBarrierSprite("cover_barrier_damaged"),
+                    LoadBarrierSprite("cover_barrier_critical"),
+                    LoadBarrierSprite("cover_barrier_shattered"));
             }
+            else
+            {
+                Debug.LogWarning("[SOA Sandbox] 掩体分级立绘缺失（Art/Sprites/Environment/cover_barrier_*.png），本次仅用灰墙占位块。");
+            }
+
             // 防穿帮：运行时按镜头透视把墙顶对齐到小队膝盖～大腿中段，并回传 Cover 下沉深度；同时校验渲染层级
             root.AddComponent<CoverLineFitter>().Configure(CoverHeight + 0.1f, CoverLineZ);
+        }
+
+        /// <summary>从 Art/Sprites/Environment 加载掩体分级立绘（Editor 内按资源路径）。</summary>
+        static Sprite LoadBarrierSprite(string fileName)
+        {
+            return AssetDatabase.LoadAssetAtPath<Sprite>($"Assets/_Project/Art/Sprites/Environment/{fileName}.png");
         }
 
         static CompanionAgent MakeCompanion(string name, int slot, CompanionAgent.FormationSide side,
