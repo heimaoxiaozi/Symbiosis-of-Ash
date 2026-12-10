@@ -969,14 +969,16 @@ namespace SOA.Runtime
             float dt = Time.deltaTime;
             float t = Time.time;
 
-            // 朝向镜头：只取镜头的水平方向（Y 轴 Billboard，不随俯仰压扁），再整体后仰
+            // 朝向镜头：所有立绘都与“镜头水平前向”平行（屏幕对齐 Billboard），再整体后仰。
+            // 原来每张立绘各自转向镜头位置 → 左右不同位置的立绘朝向角度不同，两张叠在一起时平面会互相穿插，
+            // 深度测试把其中一张切成竖条（怪物“只看到一半、另一半不见”）。平行的平面永不相交，前后关系只由纵深决定。
             if (_cam == null) _cam = Camera.main;
             if (_cam != null)
             {
-                Vector3 toCam = _cam.transform.position - transform.position;
-                toCam.y = 0f;
-                if (toCam.sqrMagnitude > 0.0001f)
-                    transform.rotation = Quaternion.LookRotation(-toCam.normalized, Vector3.up) * Quaternion.Euler(backTiltDegrees, 0f, 0f);
+                Vector3 fwd = _cam.transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude > 0.0001f)
+                    transform.rotation = Quaternion.LookRotation(fwd.normalized, Vector3.up) * Quaternion.Euler(backTiltDegrees, 0f, 0f);
             }
             if (faction == ActorFaction.Enemy && _cam != null)
             {
