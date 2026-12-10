@@ -274,19 +274,14 @@ namespace SOA.EditorTools
                 // 三块共用同一套耐久分级立绘，由 CoverBarrierView 统一切图 / 受损抖动。全部在小队身后，深度测试保证人物压在掩体前。
                 var barrierGo = new GameObject("CoverBarrierSprite");
                 barrierGo.transform.SetParent(root.transform, false);
-                // 掩体布局（“前”= 靠近怪物，“后”= 靠近镜头 / 玩家）：
-                //   靠怪物一侧（前）：铁证、泣环身后各一块较高掩体（左断墙 / 沙袋墙），从两人肩背后露出，人物压在掩体前；
-                //                     中断柱在烬与泣环之间最远处，最高；
-                //   靠玩家一侧（后）：铁证、泣环与镜头之间各一块收窄矮掩体，只挡她们的小腿 / 脚；
-                //   烬在最靠玩家的位置，身前不放掩体，完整露出。
-                // 每块用独立掩体美术（4 级耐久），由 CoverBarrierView 统一切图 / 受损抖动；缺图回退整排立绘截段。
+                // 掩体布局：每人一块，放在各自身前靠怪物一侧（“前”= 靠近怪物），按原图比例、不压扁：
+                //   铁证（左）→ L 形断柱；泣环（右）→ 带钢筋断墙；烬（中，最靠玩家）→ 沙袋墙。
+                //   人物压在自己的掩体前面，掩体从人物身后、两侧露出。
                 var blocks = new[]
                 {
-                    new { name = "CoverBlock_LeftFar",   art = "left",   x = -FlankOffsetX - 0.25f, z = FlankOffsetZ + 0.65f, h = 2.4f, w = 0.85f },
-                    new { name = "CoverBlock_Center",    art = "center", x = 1.15f,                 z = FlankOffsetZ + 1.3f,  h = 3.6f, w = 1f },
-                    new { name = "CoverBlock_RightFar",  art = "right",  x = FlankOffsetX + 0.3f,   z = FlankOffsetZ + 0.65f, h = 1.9f, w = 0.8f },
-                    new { name = "CoverBlock_LeftNear",  art = "right",  x = -FlankOffsetX - 0.1f,  z = FlankOffsetZ - 0.45f, h = 1.1f, w = 0.59f },
-                    new { name = "CoverBlock_RightNear", art = "left",   x = FlankOffsetX + 0.1f,   z = FlankOffsetZ - 0.45f, h = 1.2f, w = 0.59f },
+                    new { name = "CoverBlock_Ironjaw",     art = "center", x = -FlankOffsetX - 0.2f, z = FlankOffsetZ + 0.6f, h = 2.7f, w = 1f },
+                    new { name = "CoverBlock_Ash",         art = "right",  x = 0.1f,                 z = 0.75f,               h = 1.5f, w = 1f },
+                    new { name = "CoverBlock_WeepingHalo", art = "left",   x = FlankOffsetX + 0.25f, z = FlankOffsetZ + 0.6f, h = 2.1f, w = 1f },
                 };
                 var renderers = new SpriteRenderer[blocks.Length];
                 for (int b = 0; b < blocks.Length; b++)
