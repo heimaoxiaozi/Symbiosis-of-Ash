@@ -89,28 +89,20 @@ namespace SOA.Runtime
 
         IEnumerator BurstIgniteRoutine(float power)
         {
+            // 收敛版：不再全屏白光 / 能量柱。脚下一圈主题色地面环 + 武器处一团主题色爆裂（小）+ 火星向上飘散
             var c = BurstColor;
             var feet = transform.position + Vector3.up * 0.05f;
             var m = MuzzlePos();
             float h = Height;
-            WeaponFx.ImpactRing(feet, c, 1.3f * power, 0.5f);
-            WeaponFx.ImpactRing(feet, Color.white, 0.8f * power, 0.3f);
-            // 成品特效：武器处一团白闪 + 角色专属爆发（烬光爆 / 铁证熔火爆炸 / 泣环紫电缠绕）
-            VfxLibrary.Play(VfxKey.BurstFlash, m, power);
+            WeaponFx.ImpactRing(feet, c, 1.1f * power, 0.45f);
             var who = WeaponArchetypes.DeliveryOf(_weapon);
-            VfxLibrary.Play(who == WeaponDelivery.GroundShockwave ? VfxKey.BurstIronjaw : who == WeaponDelivery.ReturningProjectile ? VfxKey.BurstHalo : VfxKey.BurstAsh,
-                feet + Vector3.up * h * 0.45f, power);
-            WeaponFx.HitBurst(m, Color.white, h * 0.28f * power, 0.16f);          // 武器白闪
-            WeaponFx.HitBurst(m, c, h * 0.5f * power, 0.38f);                      // 主题色爆光
-            WeaponFx.Debris(m, c, Mathf.RoundToInt(10 * power), 0.35f, 1.3f);      // 火星迸射
-            Sfx.Play(SfxId.Zap, 0.5f, null, 0.8f);
-            var cam = Camera.main;
-            var side = cam != null ? cam.transform.right : Vector3.right;
-            for (int i = 0; i < 7; i++)                                            // 能量柱：从脚下往上一节节点亮
+            var key = who == WeaponDelivery.GroundShockwave ? VfxKey.BurstIronjaw : who == WeaponDelivery.ReturningProjectile ? VfxKey.BurstHalo : VfxKey.BurstAsh;
+            if (!VfxLibrary.Play(key, m, power)) WeaponFx.HitBurst(m, c, h * 0.25f * power, 0.3f);
+            Sfx.Play(SfxId.Zap, 0.45f, null, 0.8f);
+            for (int i = 0; i < 4; i++)                                            // 火星：从武器往上飘几颗
             {
-                var p = feet + Vector3.up * (h * (0.12f + i * 0.14f)) + side * UnityEngine.Random.Range(-0.25f, 0.25f) - (cam != null ? cam.transform.forward : Vector3.forward) * 0.3f;
-                WeaponFx.HitBurst(p, new Color(c.r, c.g, c.b, 0.75f), h * 0.16f * power, 0.3f);
-                yield return new WaitForSecondsRealtime(0.03f);
+                WeaponFx.Debris(m + Vector3.up * 0.2f, new Color(c.r, c.g, c.b, 0.9f), 3, 0.18f, 0.7f);
+                yield return new WaitForSecondsRealtime(0.06f);
             }
         }
 
@@ -128,9 +120,9 @@ namespace SOA.Runtime
             if (s == null || !s.Burst.IsFullBurst || InCover || _weapon == null) return;
             _burstGlowTimer -= Time.deltaTime;
             if (_burstGlowTimer > 0f) return;
-            _burstGlowTimer = 0.14f;
-            var c = BurstColor; c.a = 0.8f;
-            WeaponFx.HitBurst(MuzzlePos() + UnityEngine.Random.insideUnitSphere * 0.18f, c, Height * 0.1f, 0.22f);
+            _burstGlowTimer = 0.22f;
+            var c = BurstColor; c.a = 0.55f;
+            WeaponFx.HitBurst(MuzzlePos() + UnityEngine.Random.insideUnitSphere * 0.15f, c, Height * 0.06f, 0.18f);
         }
 
         /// <summary>
@@ -169,7 +161,9 @@ namespace SOA.Runtime
             var impact = target.AimPoint + new Vector3(UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-0.4f, 0.4f), 0f) * Mathf.Max(1f, target.ViewHeight * 0.25f);
             // 开火姿态脉冲（ash_fire；Full Burst 时用爆发过载图 ash_burst_overload），缺图自动降级
             // Full Burst 期间也用普通开火姿态（越肩同角度、枪在动）；大招整图只在开场和 Burst 段技能时短暂出现
-            _mount?.PulsePose(ActorPose.Attack, 0.14f);
+            // 枪火闪烁：开火图只亮 0.05 秒（攻击间隔 0.12 秒）→ 开火图 / 待机图交替，枪口火光一闪一闪，不再像一张贴图
+            _mount?.PulsePose(ActorPose.Attack, 0.05f);
+            _mount?.AttackBeat(0.6f);                                   // 每发子弹臀部颠一下，与射速同频
             // 命中：优先成品粒子特效（VfxLibrary），没导入素材时回退 hitVfxSprite / 程序化爆闪
             var hitPos = impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.35f;
             bool usedVfx = target.IsAlive && VfxLibrary.Play(crit ? VfxKey.RifleCrit : VfxKey.RifleHit, hitPos, fullBurst ? 1.3f : 1f);
@@ -198,6 +192,13 @@ namespace SOA.Runtime
             float delay = _mount != null ? _mount.AttackImpactDelay : 0.25f;
             yield return new WaitForSeconds(delay);
             CombatFeedbackBus.RaiseRecoil(transform, heavy);
+            _mount?.AttackBeat(1.4f);                                   // 砸下去那一下：臀部重重一沉
+            // 战锤砸地：锤头处熔火爆裂 + 脚前地面冲击环（原来只有远处落点有特效，近处看不出在攻击）
+            var head = MuzzlePos();
+            if (!VfxLibrary.Play(VfxKey.HammerSwing, head, fullBurst ? 1.3f : 1f))
+                WeaponFx.HitBurst(head, new Color(1f, 0.5f, 0.15f, 1f), Height * 0.35f, 0.25f);
+            WeaponFx.ImpactRing(new Vector3(head.x, 0.05f, transform.position.z + 0.6f), new Color(1f, 0.45f, 0.12f, 0.9f), 1.1f, 0.35f);
+            WeaponFx.Debris(head, new Color(1f, 0.55f, 0.2f, 1f), 10, 0.3f, 1.2f);
             Sfx.Play(SfxId.HammerImpact, fullBurst ? 1f : 0.85f, null, fullBurst ? 0.9f : 1f);
             CombatFeedbackBus.RaiseCameraShake(fullBurst ? 0.22f : 0.14f, 0.16f);
             var from = MuzzlePos();
@@ -208,7 +209,7 @@ namespace SOA.Runtime
             WeaponFx.ImpactShockwave(from, to, speed, width, fullBurst, () =>
             {
                 CombatFeedbackBus.RaiseCameraShake(0.08f, 0.1f);
-                VfxLibrary.Play(VfxKey.HammerImpact, to + Vector3.up * 0.2f, fullBurst ? 1.4f : 1f);   // 落点：成品地面重击
+                VfxLibrary.Play(VfxKey.HammerImpact, to + Vector3.up * 0.2f, (target != null ? Mathf.Clamp(target.ViewHeight / 3f, 1f, 2.5f) : 1f) * (fullBurst ? 1.3f : 1f));   // 远处落点：按目标体型放大，远景也看得见
                 onHit?.Invoke(target != null && target.IsAlive ? target : null);
             });
         }
@@ -253,6 +254,7 @@ namespace SOA.Runtime
             {
                 _mount?.SetHandEmpty(true);                     // 出手瞬间：本体切空手挥掷姿态，手心只留紫电残光
                 Sfx.Play(SfxId.ChakramThrow, 0.8f);
+                _mount?.AttackBeat(0.9f);
                 CombatFeedbackBus.RaiseRecoil(transform, heavy); // 挥掷节奏回弹
                 WeaponFx.HitBurst(MuzzlePos(), new Color(0.75f, 0.45f, 1f, 0.9f), chakramSize * 0.55f, 0.16f);
             }

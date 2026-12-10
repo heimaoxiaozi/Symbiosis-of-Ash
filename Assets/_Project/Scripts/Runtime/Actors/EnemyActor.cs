@@ -684,7 +684,7 @@ namespace SOA.Runtime
         {
             Sfx.Play(SfxId.MonsterDeath, IsBoss ? 1f : isElite ? 0.85f : 0.6f, transform.position, IsBoss ? 0.7f : isElite ? 0.85f : 1.1f);
             if (IsBoss) Sfx.Play(SfxId.BossRoar, 1f, null, 0.8f);
-            VfxLibrary.Play(VfxKey.MonsterDeath, AimPoint, Mathf.Clamp(ViewHeight / 3f, 0.8f, 3.5f));   // 成品死亡爆散
+            VfxLibrary.Play(VfxKey.MonsterDeath, AimPoint, Mathf.Clamp(ViewHeight / 4f, 0.8f, 2.5f));   // 成品死亡爆散
             // 击杀 / 处决镜头微震：按体型收敛，杂兵几乎只是一顿，精英/首领略强，始终不破坏竖屏阅读
             if (IsBoss) { CombatFeedbackBus.RaiseCameraShake(0.5f, 0.4f); CombatFeedbackBus.RaiseHitStop(0.06f); }
             else if (isElite) { CombatFeedbackBus.RaiseCameraShake(0.28f, 0.2f); CombatFeedbackBus.RaiseHitStop(0.035f); }

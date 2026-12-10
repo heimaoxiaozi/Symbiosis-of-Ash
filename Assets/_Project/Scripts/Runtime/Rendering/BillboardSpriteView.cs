@@ -634,8 +634,7 @@ namespace SOA.Runtime
         public float AttackImpactDelay => anim.attackWindup + anim.attackStrike;
         public void SetWeaponRecoil(float kick)
         {
-            // 后坐量上升沿 = 一发子弹：给臀部一个与后坐量成比例的小冲量（连射时由 hipMaxOffset 限幅）
-            if (kick > _lastKick + 1e-4f) KickHip(Mathf.Clamp01((kick - _lastKick) / 0.06f) * 0.55f);
+            // 臀部晃动改由 AttackBeat 每次出手精确触发（与攻速同频），这里不再按后坐量上升沿逐帧加冲量
             _lastKick = kick;
             _weaponKick = kick;
         }
@@ -872,6 +871,19 @@ namespace SOA.Runtime
 
         bool HipBounceActive => hipBounce && faction != ActorFaction.Enemy;
 
+        [Tooltip("每次出手臀部“颠一下”的幅度（占身高比例）：独立于弹簧，一次出手一个完整的下压-回弹，连射时就是与射速同频的晃动")]
+        [Range(0f, 0.08f)] [SerializeField] float hipBeatAmount = 0.03f;
+        float _hipBeatT = 99f, _hipBeatDur = 0.1f, _hipBeatAmp;
+
+        /// <summary>一次出手 = 一次臀部颠动（下压再回弹）。时长取不超过攻击间隔，连射时每发都能看清。</summary>
+        public void AttackBeat(float strength)
+        {
+            if (!HipBounceActive) return;
+            _hipBeatT = 0f;
+            _hipBeatAmp = hipBeatAmount * Mathf.Clamp(strength, 0f, 1.6f);
+            _hipBeatDur = strength >= 1f ? 0.26f : 0.1f;
+        }
+
         /// <summary>出手冲量：开火 / 挥击 / 重击时调用，强度 0~1+。</summary>
         public void KickHip(float strength = 1f)
         {
@@ -1083,7 +1095,9 @@ namespace SOA.Runtime
             {
                 _hipSpring = SpringDamper.Step(_hipSpring, 0f, hipStiffness, hipDamping, dt);
                 _hipSpring.value = Mathf.Clamp(_hipSpring.value, -hipMaxOffset, hipMaxOffset);
-                float hipOff = _hipSpring.value;
+                _hipBeatT += dt;
+                float beat = _hipBeatT < _hipBeatDur ? _hipBeatAmp * Mathf.Sin(Mathf.PI * _hipBeatT / _hipBeatDur) : 0f;
+                float hipOff = _hipSpring.value + beat;
                 float amp = hipOff * H * Mathf.Lerp(1f, hipCoverScale, _coverBlend);
                 _hip.localPosition = _hipRest + new Vector3(-amp * hipBackRatio * _rig.baseFacing, -amp * (1f - hipBackRatio), 0f);
                 float sq = Mathf.Clamp(hipOff * hipSquash, -0.06f, 0.06f) * Mathf.Lerp(1f, hipCoverScale, _coverBlend);

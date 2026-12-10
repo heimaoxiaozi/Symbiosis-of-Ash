@@ -17,17 +17,18 @@ namespace SOA.EditorTools
         // 用途 → (候选预制体名, 世界缩放, 最短间隔)。名字来自 Cartoon FX Remaster Free。
         static readonly (VfxKey key, string[] names, float scale, float interval)[] Map =
         {
-            (VfxKey.RifleHit,     new[] { "CFXR Hit D 3D (Yellow)", "CFXR3 Hit Light B (Air)" }, 0.9f, 0.06f),
-            (VfxKey.RifleCrit,    new[] { "CFXR Hit A (Red)" },                                  1.3f, 0.12f),
-            (VfxKey.ChakramHit,   new[] { "CFXR3 Hit Electric C (Air)", "CFXR Electrified 3" },  1.5f, 0.08f),
-            (VfxKey.HammerImpact, new[] { "CFXR2 Ground Hit", "CFXR3 Hit Fire B (Air)" },        1.6f, 0.1f),
-            (VfxKey.BurstFlash,   new[] { "CFXR Flash" },                                        1.8f, 0.05f),
-            (VfxKey.BurstAsh,     new[] { "CFXR3 Hit Light B (Air)" },                           2.0f, 0.05f),
-            (VfxKey.BurstIronjaw, new[] { "CFXR3 Fire Explosion B" },                            1.6f, 0.05f),
-            (VfxKey.BurstHalo,    new[] { "CFXR Electrified 3", "CFXR3 Hit Electric C (Air)" },  1.8f, 0.05f),
-            (VfxKey.BossSlam,     new[] { "CFXR Explosion 1", "CFXR2 WW Explosion" },            2.6f, 0.2f),
-            (VfxKey.MonsterDeath, new[] { "CFXR2 WW Enemy Explosion", "CFXR Magic Poof" },       1.2f, 0.05f),
-            (VfxKey.CoverHit,     new[] { "CFXR3 Hit Misc F Smoke", "CFXR3 Hit Misc A" },        1.2f, 0.12f),
+            // 尺寸按实机录屏收过一轮：原来的黄圈 / 紫色烟环 / 首领爆炸云都太大，盖住半个屏幕
+            (VfxKey.RifleHit,     new[] { "CFXR3 Hit Light B (Air)", "CFXR Hit D 3D (Yellow)" }, 0.35f, 0.06f),
+            (VfxKey.RifleCrit,    new[] { "CFXR Hit A (Red)" },                                  0.7f, 0.15f),
+            (VfxKey.ChakramHit,   new[] { "CFXR3 Hit Electric C (Air)", "CFXR Electrified 3" },  0.8f, 0.1f),
+            (VfxKey.HammerSwing,  new[] { "CFXR3 Hit Fire B (Air)" },                            0.9f, 0.1f),
+            (VfxKey.HammerImpact, new[] { "CFXR2 Ground Hit", "CFXR3 Hit Fire B (Air)" },        1.2f, 0.1f),
+            (VfxKey.BurstAsh,     new[] { "CFXR3 Hit Fire B (Air)" },                            0.6f, 0.05f),
+            (VfxKey.BurstIronjaw, new[] { "CFXR3 Hit Fire B (Air)" },                            0.8f, 0.05f),
+            (VfxKey.BurstHalo,    new[] { "CFXR3 Hit Electric C (Air)" },                        0.7f, 0.05f),
+            (VfxKey.BossSlam,     new[] { "CFXR2 Ground Hit", "CFXR Explosion 1" },              1.4f, 0.2f),
+            (VfxKey.MonsterDeath, new[] { "CFXR Magic Poof", "CFXR3 Hit Misc F Smoke" },         0.6f, 0.05f),
+            (VfxKey.CoverHit,     new[] { "CFXR3 Hit Misc F Smoke", "CFXR3 Hit Misc A" },        0.8f, 0.12f),
         };
 
         /// <summary>

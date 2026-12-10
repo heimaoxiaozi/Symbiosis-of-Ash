@@ -7,8 +7,8 @@ namespace SOA.Runtime
     /// <summary>成品粒子特效的用途键（与具体素材包解耦：换包只改 VfxLibrary 资源里的映射）。</summary>
     public enum VfxKey
     {
-        RifleHit, RifleCrit, ChakramHit, HammerImpact,
-        BurstFlash, BurstAsh, BurstIronjaw, BurstHalo,
+        RifleHit, RifleCrit, ChakramHit, HammerSwing, HammerImpact,
+        BurstAsh, BurstIronjaw, BurstHalo,
         BossSlam, MonsterDeath, CoverHit
     }
 

@@ -145,8 +145,8 @@ namespace SOA.Runtime
             _flash.transform.SetAsLastSibling();
             _flash.gameObject.SetActive(true);
             _flashT = 0f;
-            CombatFeedbackBus.RaiseCameraShake(0.5f, 0.4f);
-            foreach (var w in WeaponPresenter.Active.ToArray()) w.PlayBurstIgnite(1.35f);   // 静态注册表（Unity 6 已弃用带排序参数的 FindObjectsByType）
+            CombatFeedbackBus.RaiseCameraShake(0.35f, 0.3f);
+            foreach (var w in WeaponPresenter.Active.ToArray()) w.PlayBurstIgnite(1.1f);   // 静态注册表（Unity 6 已弃用带排序参数的 FindObjectsByType）
         }
 
         void UpdateFlash()
@@ -154,7 +154,7 @@ namespace SOA.Runtime
             if (_flashT < 0f || _flash == null) return;
             _flashT += Time.unscaledDeltaTime;
             float a = Mathf.Clamp01(1f - _flashT / 0.3f);
-            _flash.color = new Color(1f, 0.95f, 0.85f, 0.75f * a * a);
+            _flash.color = new Color(1f, 0.95f, 0.85f, 0.3f * a * a);   // 轻闪（原 0.75 太刺眼）
             if (_flashT >= 0.3f) { _flashT = -1f; _flash.gameObject.SetActive(false); }
         }
 
