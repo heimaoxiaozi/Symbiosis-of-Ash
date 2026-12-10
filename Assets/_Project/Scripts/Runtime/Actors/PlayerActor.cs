@@ -40,6 +40,7 @@ namespace SOA.Runtime
             GameBootstrap.Session?.CombatTuning?.hero?.weapon ?? s_defaultWeapon;
         static readonly WeaponDef s_defaultWeapon = new WeaponDef();
         float _autoFireTimer;
+        float _lastCritFeedback = -1f;
         float _aimYaw;   // 当前水平偏转角（度），安全扇形内
         float _aimPitch; // 当前垂直偏转角（度）
 
@@ -257,8 +258,10 @@ namespace SOA.Runtime
             // RecoilShaker 让 WeaponPivot 沿枪管挫动（连射档，Full Burst 走 heavy），本体只微幅传导。
             if (_weapon.Weapon == null) _weapon.Bind(HeroWeapon);
             _weapon.Attack(target, s.Burst.IsFullBurst, crit, hit => { if (hit != null) DealDamage(hit, dmg, crit); });
-            if (crit)
+            // 高射速下暴击很密：镜头震动 / 顿帧限频，否则画面一直卡顿抖动
+            if (crit && Time.unscaledTime - _lastCritFeedback > 0.35f)
             {
+                _lastCritFeedback = Time.unscaledTime;
                 CombatFeedbackBus.RaiseCameraShake(0.32f, 0.22f);
                 CombatFeedbackBus.RaiseHitStop(0.045f);
                 Debug.Log($"[SOA] 弱点暴击 {dmg:0}");
@@ -275,7 +278,7 @@ namespace SOA.Runtime
             var target = NearestEnemy(Fire.autoAimRadius);
             if (target == null) return;
             if (_weapon.Weapon == null) _weapon.Bind(HeroWeapon);
-            var plan = BurstSkillRules.Plan(evt.to, s.CombatTuning.burst, WeaponRules.BaseShotDamage(Fire, HeroWeapon));
+            var plan = BurstSkillRules.Plan(evt.to, s.CombatTuning.burst, WeaponRules.BurstBaseDamage(Fire, HeroWeapon));
             _weapon.BurstStrike(plan, target, e => ApplyBurstHit(e, plan));
         }
 

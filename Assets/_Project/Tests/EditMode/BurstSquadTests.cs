@@ -143,6 +143,7 @@ namespace SOA.Tests
             var hammer = db.Companion("ironjaw").weapon;
             Assert.That(WeaponRules.BaseShotDamage(fire, hammer), Is.EqualTo(fire.shotDamage * hammer.damageMul).Within(1e-4));
             Assert.That(WeaponRules.BaseShotDamage(fire, null), Is.EqualTo(fire.shotDamage).Within(1e-4));
+            Assert.That(WeaponRules.BurstBaseDamage(fire, hammer), Is.EqualTo(fire.shotDamage * hammer.damageMul).Within(1e-4), "未配置 burstDamageMul 时沿用 damageMul");
         }
 
         [Test]

@@ -278,6 +278,7 @@ namespace SOA.Core.Data
         public string nameZh;
         public float attackInterval = 0.5f;   // 自动攻击间隔（秒）
         public float damageMul = 1f;          // 相对 combat.fire.shotDamage 的单发倍率
+        public float burstDamageMul = 0f;     // Burst 段伤害基准倍率；0 = 沿用 damageMul（高射速武器单发伤害低，Burst 需单独基准）
         public RecoilTier recoilTier = RecoilTier.BurstFire;
         public WeaponDelivery delivery = WeaponDelivery.Auto; // 投送模式覆写；Auto = 按 type 推断（见 WeaponArchetypes）
         public int pellets = 1;               // 单次攻击的命中发数（霰弹>1；其余 1）

@@ -53,8 +53,9 @@
       "weapon": {
         "type": "AssaultRifle",
         "nameZh": "战损突击步枪",
-        "attackInterval": 0.5,
-        "damageMul": 1.0,
+        "attackInterval": 0.12,
+        "damageMul": 0.25,
+        "burstDamageMul": 1.0,
         "recoilTier": "BurstFire"
       },
       "burstStage": 3

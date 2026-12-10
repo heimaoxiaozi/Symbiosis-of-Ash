@@ -125,7 +125,7 @@ namespace SOA.Runtime
             if (s.BurstStageOf(_data.defId) != evt.to) return;
             var target = _owner.NearestEnemy(s.CombatTuning.fire.autoAimRadius);
             if (target == null) return;
-            var plan = BurstSkillRules.Plan(evt.to, s.CombatTuning.burst, WeaponRules.BaseShotDamage(s.CombatTuning.fire, _weapon));
+            var plan = BurstSkillRules.Plan(evt.to, s.CombatTuning.burst, WeaponRules.BurstBaseDamage(s.CombatTuning.fire, _weapon));
             Presenter.BurstStrike(plan, target, e => { if (_owner != null) _owner.ApplyBurstHit(e, plan); });
         }
 
