@@ -236,7 +236,7 @@ namespace SOA.Runtime
             if (basicAttackBtn != null)
                 basicAttackBtn.onClick.AddListener(() => { if (player != null) player.TriggerBasicShot(); });
             if (burstBtn != null)
-                burstBtn.onClick.AddListener(() => { if (player != null) player.PressBurst(); }); // 大圆键 = 交给下一段担当者
+                burstBtn.onClick.AddListener(() => { if (player != null) player.PressFullBurst(); }); // FULL BURST 单键：全队三段齐发
             if (burstOwnerButtons != null)
             {
                 for (int i = 0; i < burstOwnerButtons.Length; i++)
@@ -496,10 +496,10 @@ namespace SOA.Runtime
                     ringColor = GothicUiTheme.OverloadViolet;
                     label = $"FULL BURST\n{b.FullBurstRemaining:0.0}s";
                     break;
-                default: // I / II / III 连携窗口中
+                default: // I / II / III（单键齐发时只停留一瞬）
                     ratio = 1f;
                     ringColor = GothicUiTheme.FusionAmber;
-                    label = $"Burst {b.Stage}\n窗口 {b.WindowRemaining:0.0}s\n(按下一段)";
+                    label = "FULL BURST\nGO!";
                     break;
             }
 
@@ -519,6 +519,13 @@ namespace SOA.Runtime
                 else burstRingBorder.color = ringColor;
             }
             if (burstStageLabel != null) burstStageLabel.text = label;
+            // 就绪：整颗按钮轻微呼吸放大，提示“可以按了”
+            if (burstRingBorder != null)   // 只动外环（按钮本体的按压缩放交给 UiButtonPress）
+            {
+                bool readyPulse = b.Stage == BurstStage.None && b.GaugeFull;
+                float sc = readyPulse ? 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 5f) : 1f;
+                burstRingBorder.transform.localScale = new Vector3(sc, sc, 1f);
+            }
 
             // I/II/III 分阶指示灯：已达到的阶位点亮（Full 时三段全亮）。
             if (burstStagePips != null)

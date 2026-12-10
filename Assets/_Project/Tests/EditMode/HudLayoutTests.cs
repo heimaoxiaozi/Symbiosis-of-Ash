@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace SOA.Tests
 {
     /// <summary>
-    /// 1080×1920 HUD 布局回归：底部掩体耐久条不得与右下“射击 FIRE”（射击 / 蹲伏合一）按钮重叠。
+    /// 1080×1920 HUD 布局回归：左下宽幅状态带（队伍总血量 + 掩体耐久）不得与右下两颗单手圆键重叠。
     /// 直接解析 SandboxSceneBuilder 里的布局常量（场景由它生成）。
     /// </summary>
     public class HudLayoutTests
@@ -29,27 +29,31 @@ namespace SOA.Tests
         }
 
         [Test]
-        public void CoverBar_DoesNotOverlap_FireButton()
+        public void StatusBand_DoesNotOverlap_RightThumbButtons()
         {
             const float W = 1080f;
             var src = BuilderSource();
-            var bar = Rect(src, "\"Mid_CoverDurabilityBar\"");     // 底部居中锚点，pivot (0.5, 0)
-            var fire = Rect(src, "\"Btn_BasicAttack\"");           // 右下锚点，pivot (1, 0)：射击 / 蹲伏合一（按住起身）
+            var band = Rect(src, "\"Bottom_StatusBand\"");    // 左下锚点，pivot (0, 0)
+            var fire = Rect(src, "\"Btn_BasicAttack\"");      // 右下锚点，pivot (1, 0)：射击 / 蹲伏单键
+            var burst = Rect(src, "\"UI07_BurstButton\"");    // 右下锚点，pivot (1, 0)：FULL BURST 单键
 
-            float barL = W / 2 + bar.x - bar.w / 2, barR = W / 2 + bar.x + bar.w / 2;
-            float barB = bar.y, barT = bar.y + bar.h;
-            float fireL = W + fire.x - fire.w;
-            Assert.That(barL, Is.GreaterThanOrEqualTo(8f), "掩体条超出左边界");
-            bool vOverlapFire = barB < fire.y + fire.h && barT > fire.y;
-            if (vOverlapFire) Assert.That(barR, Is.LessThanOrEqualTo(fireL - 8f), "掩体条与射击 FIRE 按钮重叠");
+            float bandR = band.x + band.w;
+            float fireL = W + fire.x - fire.w, burstL = W + burst.x - burst.w;
+            Assert.That(band.x, Is.GreaterThanOrEqualTo(8f), "状态带超出左边界");
+            Assert.That(bandR, Is.LessThanOrEqualTo(fireL - 8f), "状态带与射击 / 蹲伏键重叠");
+            Assert.That(bandR, Is.LessThanOrEqualTo(burstL - 8f), "状态带与 FULL BURST 键重叠");
+            // 两颗圆键上下叠放、互不重叠
+            Assert.That(burst.y, Is.GreaterThanOrEqualTo(fire.y + fire.h), "FULL BURST 键应在射击键正上方且不重叠");
         }
 
         [Test]
-        public void CoverAndFire_AreOneHoldButton()
+        public void CoverAndFire_AreOneToggleButton_AndHpBarsLiveInBand()
         {
             var src = BuilderSource();
-            Assert.That(src.Contains("\"UI05_CoverBtn\""), Is.False, "蹲伏键已并入射击键（按住起身 / 松手蹲回），不应再单独生成");
+            Assert.That(src.Contains("\"UI05_CoverBtn\""), Is.False, "蹲伏键已并入射击键，不应再单独生成");
             Assert.That(src.Contains("AddComponent<HoldToAimButton>()"), Is.True, "射击键需要挂 HoldToAimButton");
+            Assert.That(src.Contains("\"Mid_TeamHpBar\", hpSection.transform"), Is.True, "队伍总血量条应位于底部状态带内");
+            Assert.That(src.Contains("\"Mid_CoverDurabilityBar\", coverSection.transform"), Is.True, "掩体耐久条应位于底部状态带内");
         }
     }
 }

@@ -171,7 +171,27 @@ namespace SOA.Runtime
         }
 
         /// <summary>快捷键 / 上划：交给“下一段”的担当者触发（铁证 I → 泣环 II → 烬 III → Full Burst）。</summary>
-        public void PressBurst()
+        public void PressBurst() => PressFullBurst();
+
+        /// <summary>
+        /// 单键 FULL BURST：能量满时一次按下，铁证 I → 泣环 II → 烬 III 同帧接连触发（全队齐发各自爆发技），进入 Full Burst，能量清零。
+        /// 规则仍走 Core 的 BurstController（逐段 TryAdvance，窗口与条件不变），这里只是把三段在同一次点击里连续提交。
+        /// 蹲伏中按下会先起身（爆发技在掩体后打不出去）。
+        /// </summary>
+        public bool PressFullBurst()
+        {
+            var s = GameBootstrap.Session;
+            if (s == null || !s.Burst.Idle || !s.Burst.GaugeFull) return false;
+            if (s.Stance.InCover) { _latched = holdToAim ? _latched : false; s.Stance.EnterAiming(); }
+            StandForBurst(s);
+            int fired = 0;
+            for (int i = 0; i < 3 && s.TryBurstNext(); i++) fired++;
+            Debug.Log($"[SOA] FULL BURST：连续触发 {fired} 段，当前阶位 {s.Burst.Stage}");
+            return fired > 0;
+        }
+
+        /// <summary>旧的逐段触发（保留给调试 / 分阶按钮）。</summary>
+        public void PressBurstStep()
         {
             var s = GameBootstrap.Session;
             if (s == null) return;
