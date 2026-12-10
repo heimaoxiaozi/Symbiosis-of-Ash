@@ -18,6 +18,14 @@ namespace SOA.Runtime
         [SerializeField] SpriteRenderer target;     // 显示掩体的 SpriteRenderer（缺省自动取本体/子物体）
         [Tooltip("拆分掩体的全部分块（左 / 中 / 右）：统一切换耐久分级立绘、统一受损抖动。为空时只用 target")]
         [SerializeField] SpriteRenderer[] blocks;
+        [Tooltip("每块从整排掩体立绘里截取的水平段（UV x 起止）：整排立绘由 3 节混凝土隔离墩组成，各块各取一节")]
+        [SerializeField] Vector2[] blockSegmentsU = { new Vector2(0.03f, 0.345f), new Vector2(0.345f, 0.657f), new Vector2(0.657f, 0.972f) };
+        [Tooltip("每块的世界高度（米）：立绘按此等比缩放")]
+        [SerializeField] float[] blockHeights = { 1.9f, 1.6f, 1.9f };
+        [Tooltip("各耐久分级立绘的内容底边 / 顶边（UV y，自下而上）：完好 / 受损 / 濒破 / 碎裂")]
+        [SerializeField] Vector2[] tierContentV = { new Vector2(0.197f, 0.72f), new Vector2(0.085f, 0.75f), new Vector2(0.034f, 0.72f), new Vector2(0.034f, 0.6f) };
+
+        readonly System.Collections.Generic.Dictionary<long, Sprite> _segCache = new System.Collections.Generic.Dictionary<long, Sprite>();
         [SerializeField] Sprite intactSprite;       // 完好
         [SerializeField] Sprite damagedSprite;      // 受损
         [SerializeField] Sprite criticalSprite;     // 濒破（炸穿缺口，两截残墙）
@@ -113,7 +121,37 @@ namespace SOA.Runtime
             _shown = tier;
             var sprite = SpriteFor(tier);
             if (sprite == null) return;
-            foreach (var r in Targets) if (r != null) r.sprite = sprite;
+            if (blocks != null && blocks.Length > 0)
+            {
+                for (int i = 0; i < blocks.Length; i++)
+                {
+                    var r = blocks[i];
+                    if (r == null) continue;
+                    var seg = SegmentSprite(sprite, (int)tier, i);
+                    r.sprite = seg;
+                    float h = i < blockHeights.Length ? blockHeights[i] : 1.8f;
+                    float sh = seg.bounds.size.y;
+                    float sc = sh > 1e-4f ? h / sh : 1f;
+                    r.transform.localScale = new Vector3(sc, sc, 1f);
+                }
+            }
+            else if (target != null) target.sprite = sprite;
+        }
+
+        /// <summary>从整排分级立绘截一节隔离墩（底边对齐地面、底部中心 pivot），缓存复用。</summary>
+        Sprite SegmentSprite(Sprite full, int tierIndex, int block)
+        {
+            long key = ((long)full.GetInstanceID() << 8) | (uint)(block & 0xff);
+            if (_segCache.TryGetValue(key, out var cached) && cached != null) return cached;
+            var tex = full.texture;
+            var fr = full.rect;
+            var u = block < blockSegmentsU.Length ? blockSegmentsU[block] : new Vector2(0f, 1f);
+            var v = tierIndex >= 0 && tierIndex < tierContentV.Length ? tierContentV[tierIndex] : new Vector2(0f, 1f);
+            var rect = new Rect(fr.x + fr.width * u.x, fr.y + fr.height * v.x, fr.width * (u.y - u.x), fr.height * (v.y - v.x));
+            var sp = Sprite.Create(tex, rect, new Vector2(0.5f, 0f), full.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            sp.name = full.name + "_seg" + block;
+            _segCache[key] = sp;
+            return sp;
         }
 
         Sprite SpriteFor(CoverTier tier)
@@ -132,8 +170,12 @@ namespace SOA.Runtime
         public void Configure(SpriteRenderer[] renderers, Sprite intact, Sprite damaged, Sprite critical, Sprite shattered)
         {
             blocks = renderers;
-            Configure(renderers != null && renderers.Length > 0 ? renderers[0] : null, intact, damaged, critical, shattered);
-            if (blocks != null && intact != null) foreach (var r in blocks) if (r != null) r.sprite = intact;
+            target = renderers != null && renderers.Length > 0 ? renderers[0] : null;
+            intactSprite = intact;
+            damagedSprite = damaged;
+            criticalSprite = critical;
+            shatteredSprite = shattered;
+            if (intact != null) Apply(CoverTier.Intact, force: true);   // 编辑器里也先截好，场景预览即是分块效果（运行时会重新截取）
         }
 
         public void Configure(SpriteRenderer renderer, Sprite intact, Sprite damaged, Sprite critical, Sprite shattered)

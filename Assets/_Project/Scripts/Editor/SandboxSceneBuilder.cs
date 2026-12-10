@@ -274,11 +274,13 @@ namespace SOA.EditorTools
                 // 三块共用同一套耐久分级立绘，由 CoverBarrierView 统一切图 / 受损抖动。全部在小队身后，深度测试保证人物压在掩体前。
                 var barrierGo = new GameObject("CoverBarrierSprite");
                 barrierGo.transform.SetParent(root.transform, false);
+                // 每块各取整排立绘里的一节混凝土隔离墩（CoverBarrierView 截取 + 按世界高度缩放）：高约 1.6～1.9m，
+                // 从两翼队员身后露出上半截（参考图：左墩在铁证身后、中墩在烬右后方、右墩托着泣环）
                 var blocks = new[]
                 {
-                    new { name = "CoverBlock_Left",   x = -FlankOffsetX - 0.15f, z = CoverLineZ,        w = 2.5f },
-                    new { name = "CoverBlock_Center", x = 0.75f,                 z = CoverLineZ - 0.55f, w = 1.7f },
-                    new { name = "CoverBlock_Right",  x = FlankOffsetX + 0.2f,  z = CoverLineZ,        w = 2.5f },
+                    new { name = "CoverBlock_Left",   x = -FlankOffsetX - 0.35f, z = CoverLineZ },
+                    new { name = "CoverBlock_Center", x = 0.95f,                 z = CoverLineZ - 0.5f },
+                    new { name = "CoverBlock_Right",  x = FlankOffsetX + 0.45f,  z = CoverLineZ },
                 };
                 var renderers = new SpriteRenderer[blocks.Length];
                 for (int b = 0; b < blocks.Length; b++)
@@ -290,11 +292,7 @@ namespace SOA.EditorTools
                     bsr.sortingOrder = 2 - b % 2;   // 中块离镜头更近，排序上也在两侧块之前
                     bsr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     bsr.receiveShadows = false;
-                    // 底部中心 pivot：立于地面 y=0；按块宽等比缩放
-                    float spriteWorldWidth = bsr.sprite.bounds.size.x;
-                    float scale = spriteWorldWidth > 0.001f ? blocks[b].w / spriteWorldWidth : 1f;
-                    bgo.transform.localScale = new Vector3(scale, scale, 1f);
-                    bgo.transform.position = new Vector3(blocks[b].x, 0f, blocks[b].z);
+                    bgo.transform.position = new Vector3(blocks[b].x, 0f, blocks[b].z);   // 底部中心 pivot 立于地面；缩放由 CoverBarrierView 按块高度设定
                     renderers[b] = bsr;
                 }
                 barrierGo.AddComponent<CoverBarrierView>().Configure(
