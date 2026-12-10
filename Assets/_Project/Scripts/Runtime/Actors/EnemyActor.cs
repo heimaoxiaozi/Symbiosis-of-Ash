@@ -147,6 +147,7 @@ namespace SOA.Runtime
                     _entranceT = -1f;
                     _air = 0f;
                     _roarT = 0f;
+                    _spriteView?.Squash(1.4f);   // 巨体砸地：明显压扁再弹起
                     var feet = transform.position;
                     WeaponFx.ImpactRing(feet, new Color(1f, 0.45f, 0.15f, 0.9f), ViewHeight * 0.45f, 0.45f);
                     WeaponFx.HitBurst(feet + Vector3.up * 0.6f, new Color(0.62f, 0.52f, 0.45f, 0.85f), ViewHeight * 0.55f, 0.5f); // 落地扬尘
@@ -214,6 +215,7 @@ namespace SOA.Runtime
 
             if (_planner.FiredThisTick)
             {
+                _spriteView?.Squash(-0.6f);   // 出手瞬间身体拉长前探，随后弹回
                 // 出手结算：转向目标、播放挥击/扑咬、对掩体或主角结算一次伤害、按体型镜头反馈
                 LastAttackTime = Time.time;
                 transform.forward = dir;
@@ -226,9 +228,13 @@ namespace SOA.Runtime
             bool reachedStandoff = approachDepth >= attackDepth - 1e-3f;
             bool advancing = _planner.CanAdvance && !reachedStandoff && dist > attackRange && _leapT < 0f;
             float hop = 0f;
-            if (advancing)
+            // 起步加速 / 停步减速（不再匀速瞬停）：接近停靠点 2.5m 内逐渐收步
+            float remain = Mathf.Max(0f, dist - attackRange);
+            float wantSpeed = advancing ? moveSpeed * Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(remain / 2.5f)) : 0f;
+            _curSpeed = Mathf.MoveTowards(_curSpeed, wantSpeed, dt * (wantSpeed > _curSpeed ? moveSpeed * 1.6f : moveSpeed * 3f));
+            if (_curSpeed > 0.01f && _leapT < 0f)
             {
-                float speed = moveSpeed;
+                float speed = _curSpeed;
                 if (Style == MonsterAttackStyle.Lunge)
                 {
                     // 四足爬行者：贴地快步窜行（步频带一点急停急走的顿挫），不再全程弹跳；只在跃扑出手时起跳一次
@@ -239,7 +245,7 @@ namespace SOA.Runtime
                 }
                 transform.position += dir * speed * dt;
                 transform.forward = dir;
-                _view?.SetMoveVelocity(dir * moveSpeed);
+                _view?.SetMoveVelocity(dir * _curSpeed);   // 步频 / 颠簸随实际速度缓起缓停
             }
             else
             {
@@ -251,6 +257,7 @@ namespace SOA.Runtime
 
         // ================= 攻击表现：跃扑 / 前倾压迫 / 特效 / 命中结算（规则在 Core，这里只是表现与空间查询） =================
 
+        float _curSpeed;
         const float ScurryRate = 3.2f;   // 爬行者贴地快步的顿挫频率（次/秒，只调速度，不离地）
         const float LeapHeight = 1.15f;  // 扑击腾空高度（米，乘体型）
         const float LeapSeconds = 0.42f; // 扑击滞空时长
@@ -389,6 +396,7 @@ namespace SOA.Runtime
                     _leapT = -1f;
                     var land = _leapLand; _leapLand = null;
                     land?.Invoke();
+                    _spriteView?.Squash(1f);   // 落地挤压回弹（有重量）
                     WeaponFx.HitBurst(transform.position + Vector3.up * 0.1f, new Color(0.6f, 0.5f, 0.45f, 0.7f), 0.9f, 0.25f); // 落地扬尘
                 }
             }

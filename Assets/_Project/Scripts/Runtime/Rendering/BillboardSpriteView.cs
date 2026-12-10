@@ -138,7 +138,7 @@ namespace SOA.Runtime
         [Range(0f, 1f)] [SerializeField] float hitFlashIntensity = 0.45f;
         [Tooltip("原画还原度：立绘颜色有多少直接按原画输出（走自发光通道，不受冷月光 / 环境光染色），其余才受场景光照明暗。\n" +
                  "0 = 纯受光（会被冷色月光与环境光洗灰），1 = 完全不受光。默认 0.85：色彩浓郁通透，又保留一点受光层次。")]
-        [Range(0f, 1f)] [SerializeField] float artFidelity = 0.9f;
+        [Range(0f, 1f)] [SerializeField] float artFidelity = 1f;   // 1 = 完全按原画输出：场景冷光不再把立绘刷灰（对齐参考图通透度）
         [Tooltip("显示器官 / 变异部位的程序化占位球（调试用，默认关）")]
         [SerializeField] bool showMutationPlaceholders = false;
 
@@ -173,6 +173,26 @@ namespace SOA.Runtime
         [Tooltip("敌方各部位错位倍率：大体型怪物逐部位错位会把整图撕出锯齿错边，默认只做整体抖动")]
         [Range(0f, 1f)] [SerializeField] float enemyPartJitter = 0.2f;
 
+        [Header("动作重量感（去机械化）")]
+        [Tooltip("受击击退弹簧：冲量（占身高比例 / 秒）。取代旧的高频正弦抖动，被打得往后一顿再弹回")]
+        [Range(0f, 1f)] [SerializeField] float hitKnockImpulse = 0.22f;
+        [Range(20f, 600f)] [SerializeField] float hitKnockStiffness = 170f;
+        [Range(1f, 60f)] [SerializeField] float hitKnockDamping = 13f;
+        [Tooltip("落地 / 出招的挤压回弹（压扁比例上限）")]
+        [Range(0f, 0.3f)] [SerializeField] float squashMax = 0.12f;
+        [Tooltip("收招回位的过冲量（EaseOutBack，0 = 无过冲）")]
+        [Range(0f, 3f)] [SerializeField] float recoverOvershoot = 1.4f;
+
+        [Header("FULL BURST 姿态（小队）")]
+        [Tooltip("Full Burst 期间整体上提（占身高比例）：探身压制")]
+        [Range(0f, 0.1f)] [SerializeField] float burstLift = 0.035f;
+        [Tooltip("Full Burst 期间整体放大")]
+        [Range(0f, 0.2f)] [SerializeField] float burstScale = 0.06f;
+        [Tooltip("Full Burst 期间向准星方向前压的倾角（度）")]
+        [Range(0f, 10f)] [SerializeField] float burstLeanDegrees = 3.5f;
+        [Tooltip("爆发光环颜色（缺省按角色：烬金橙 / 铁证熔岩橙 / 泣环紫电）")]
+        [SerializeField] Color burstAuraColor = new Color(0f, 0f, 0f, 0f);
+
         [Header("网格")]
         [Range(4, 32)] [SerializeField] int gridColumns = 12;
         [Range(4, 40)] [SerializeField] int gridRows = 16;
@@ -182,7 +202,11 @@ namespace SOA.Runtime
         // ---- 运行时 ----
         Transform _ground, _rigRoot, _body, _head, _hand, _footPivot, _footL, _footR, _mutationRoot, _hip;
         Vector3 _hipRest;
-        SpringState _hipSpring;             // 臀部弹簧（占身高比例），积分走 Core 的 SpringDamper
+        SpringState _hipSpring;
+        SpringState _knockX, _knockY, _squash;   // 受击击退 / 挤压回弹（Core SpringDamper）
+        float _burstBlend, _burstPop;
+        bool _wasFullBurst;
+        SpriteRenderer _aura;             // 臀部弹簧（占身高比例），积分走 Core 的 SpringDamper
         float _lastKick;
         SkinnedMeshRenderer _smr;
         Mesh _mesh;
@@ -371,6 +395,16 @@ namespace SOA.Runtime
             _flashColor = color;
             _jitter = 1f;
             _jitterSigns = new Vector4(RandSign(), RandSign(), RandSign(), RandSign());
+            // 击退：往下 / 侧后方向一顿（有重量的受击），由弹簧带回原位
+            _knockX = SpringDamper.Kick(_knockX, hitKnockImpulse * 0.45f * _jitterSigns.x);
+            _knockY = SpringDamper.Kick(_knockY, -hitKnockImpulse);
+            Squash(0.5f);
+        }
+
+        /// <summary>挤压回弹冲量（落地 / 重击 / 受击）：正值 = 压扁，负值 = 拉长。</summary>
+        public void Squash(float strength)
+        {
+            _squash = SpringDamper.Kick(_squash, squashMax * 9f * strength);
         }
 
         public void BindCompanionInstance(string instanceId, IList<string> visualParts)
@@ -648,7 +682,7 @@ namespace SOA.Runtime
             if (_mat == null || _rig == null || _texIdle == null) return;
             Texture2D want = _texIdle;
             float now = Time.time;
-            bool burst = now < _burstPoseUntil, attack = _handEmpty || _attackPoseHeld || now < _attackPoseUntil;
+            bool burst = now < _burstPoseUntil || _burstBlend > 0.5f, attack = _handEmpty || _attackPoseHeld || now < _attackPoseUntil;
             _poseRig = 1f;
             // 投掷物在空中时不用掩体图（掩体图里手持环刃 → 会与飞行环刃同时出现两把），保持空手图随整体下沉
             bool weaponAway = _handEmpty && _rig.attackTexture != null;
@@ -912,11 +946,11 @@ namespace SOA.Runtime
                 }
                 else if (_attackT < w + k + r)
                 {
-                    float e = Smooth((_attackT - w - k) / r);
-                    atkHand = Mathf.Lerp(-anim.attackStrikeAngle, 0f, e);
-                    atkHead = Mathf.Lerp(-anim.headWindupAngle * 0.6f, 0f, e);
-                    atkBody = Mathf.Lerp(-anim.bodyWindupAngle, 0f, e);
-                    atkReach = Mathf.Lerp(anim.attackReach, 0f, e);
+                    float e = EaseOutBack((_attackT - w - k) / r, recoverOvershoot);   // 收招带一点过冲再落定，有惯性
+                    atkHand = Mathf.LerpUnclamped(-anim.attackStrikeAngle, 0f, e);
+                    atkHead = Mathf.LerpUnclamped(-anim.headWindupAngle * 0.6f, 0f, e);
+                    atkBody = Mathf.LerpUnclamped(-anim.bodyWindupAngle, 0f, e);
+                    atkReach = Mathf.Lerp(anim.attackReach, 0f, Mathf.Clamp01(e));
                 }
                 else _attackT = -1f;
                 atkHand *= HandSwingScale;
@@ -937,11 +971,17 @@ namespace SOA.Runtime
             float partJ = _poseRig * (faction == ActorFaction.Enemy ? enemyPartJitter : 1f);
             float jA = anim.hitJitterAngle * _jitter * partJ;
             float jO = anim.hitJitterOffset * H * _jitter * partJ;
-            float shake = hitBodyShake * H * _jitter;
-            _rigRoot.localPosition += new Vector3(
-                shake * _jitterSigns.x * Mathf.Sin(t * 70f),
-                -shake * 0.6f * _jitter,   // 微后坐：被打得往下一沉再回弹
-                0f);
+            // 受击击退 + 挤压回弹：弹簧衰减（自然惯性），不再用高频正弦抖动（机械感的来源）
+            _knockX = SpringDamper.Step(_knockX, 0f, hitKnockStiffness, hitKnockDamping, dt);
+            _knockY = SpringDamper.Step(_knockY, 0f, hitKnockStiffness, hitKnockDamping, dt);
+            _squash = SpringDamper.Step(_squash, 0f, 260f, 15f, dt);
+            float knockScale = hitBodyShake / 0.012f;   // 保留旧参数作总倍率
+            _rigRoot.localPosition += new Vector3(_knockX.value * H * 0.25f * knockScale, _knockY.value * H * 0.25f * knockScale, 0f);
+            float bodySq = Mathf.Clamp(_squash.value, -squashMax, squashMax);
+            var ls = _rigRoot.localScale;
+            _rigRoot.localScale = new Vector3(ls.x * (1f + bodySq * 0.6f), ls.y * (1f - bodySq), ls.z);
+
+            UpdateFullBurstPose(dt, t, H);
 
             // ---- 方案 A：臀部弹簧（Core SpringDamper 半隐式欧拉）----
             if (_hip != null)
@@ -1046,6 +1086,81 @@ namespace SOA.Runtime
         }
 
         static float Smooth(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
+
+        /// <summary>EaseOutBack：快速到位后略微越过再回落（c = 过冲强度）。</summary>
+        static float EaseOutBack(float x, float c)
+        {
+            x = Mathf.Clamp01(x);
+            float c3 = c + 1f, u = x - 1f;
+            return 1f + c3 * u * u * u + c * u * u;
+        }
+
+        // ======================= FULL BURST 姿态 =======================
+
+        Color AuraColorFor()
+        {
+            if (burstAuraColor.a > 0f) return burstAuraColor;
+            switch (artKey)
+            {
+                case "weeping_halo": return new Color(0.72f, 0.4f, 1f, 1f);
+                case "ironjaw": return new Color(1f, 0.42f, 0.1f, 1f);
+                default: return new Color(1f, 0.72f, 0.28f, 1f);
+            }
+        }
+
+        /// <summary>
+        /// 小队在 Full Burst 期间：持续显示爆发 / 出手姿态整图（不再 0.14s 脉冲来回闪），整体上提、放大、前压，
+        /// 身后亮起角色色光环；进入 Full Burst 的瞬间整体“定格放大”一拍 + 挤压回弹 + 臀部冲量。
+        /// </summary>
+        void UpdateFullBurstPose(float dt, float t, float H)
+        {
+            if (faction == ActorFaction.Enemy) return;
+            var s = GameBootstrap.Session;
+            bool full = s != null && s.Burst.IsFullBurst && !_inCover;
+            if (full && !_wasFullBurst)
+            {
+                _burstPop = 1f;
+                Squash(-0.9f);          // 先拉长（蓄势）再弹回
+                KickHip(2f);
+                Tint(AuraColorFor(), 0.22f);   // 只泛角色色光，不触发受击击退
+            }
+            _wasFullBurst = full;
+            _burstBlend = Mathf.MoveTowards(_burstBlend, full ? 1f : 0f, dt * (full ? 6f : 2.5f));
+            _burstPop = Mathf.MoveTowards(_burstPop, 0f, dt * 2.2f);
+            float bb = Smooth(_burstBlend);
+
+            float pop = Mathf.Sin(Mathf.Clamp01(1f - _burstPop) * Mathf.PI) * (_burstPop > 0f ? 1f : 0f);
+            float scl = 1f + burstScale * bb + 0.05f * pop;
+            var ls = _rigRoot.localScale;
+            _rigRoot.localScale = new Vector3(ls.x * scl, ls.y * scl, ls.z * scl);
+            // 探身压制：上提 + 节奏性的沉肩起伏（随射击节拍的重心起伏，不是原地小晃）
+            float rhythm = Mathf.Sin(t * 9f) * 0.006f * bb;
+            _rigRoot.localPosition += new Vector3(0f, (burstLift * bb + rhythm) * H, 0f);
+            _rigRoot.localRotation *= Quaternion.Euler(0f, 0f, -burstLeanDegrees * bb * _rig.baseFacing);
+
+            // 身后光环
+            if (_aura == null && bb > 0.01f)
+            {
+                var go = new GameObject("BurstAura");
+                go.transform.SetParent(_rigRoot, false);
+                go.transform.localPosition = new Vector3(0f, H * 0.55f, 0.12f);   // 立绘身后
+                _aura = go.AddComponent<SpriteRenderer>();
+                _aura.sprite = RuntimeSpriteFactory.GetSoftGlowSprite(128);
+                _aura.shadowCastingMode = ShadowCastingMode.Off;
+                _aura.receiveShadows = false;
+                _aura.sortingOrder = -1;
+            }
+            if (_aura != null)
+            {
+                float breathe = 0.85f + 0.15f * Mathf.Sin(t * 6f);
+                var c = AuraColorFor();
+                c.a = 0.55f * bb * breathe + 0.35f * pop;
+                _aura.color = c;
+                float size = H * (1.25f + 0.25f * pop) * breathe;
+                _aura.transform.localScale = new Vector3(size * 0.85f, size, 1f);
+                _aura.enabled = c.a > 0.01f;
+            }
+        }
         static float RandSign() => UnityEngine.Random.value < 0.5f ? -1f : 1f;
 
         Vector3 CameraRight()

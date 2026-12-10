@@ -15,7 +15,7 @@ namespace SOA.Runtime
         [SerializeField] Color emberColor = new Color(1f, 0.55f, 0.18f, 0.9f);
         [Header("尘埃 / 烟雾")]
         [SerializeField] float dustRate = 5f;
-        [SerializeField] Color dustColor = new Color(0.6f, 0.54f, 0.48f, 0.1f);
+        [SerializeField] Color dustColor = new Color(0.55f, 0.48f, 0.42f, 0.045f); // 原 0.1 在近景叠成一层灰雾、整体发白发闷
         [Header("远景火光（世界坐标，镜头前纵深 25～45m 的街道两侧）")]
         [SerializeField] Vector3[] fireGlows =
         {
@@ -35,8 +35,9 @@ namespace SOA.Runtime
             _mat = new Material(ShaderLibrary.Sprite) { name = "AtmosphereParticles", mainTexture = glowSprite.texture };
             BuildParticles("Embers", emberRate, emberColor, new Vector2(0.04f, 0.12f), new Vector2(4f, 7f),
                 new Vector3(16f, 4f, 30f), new Vector3(0f, 1.5f, 18f), new Vector2(0.25f, 0.7f), 0.6f, 10);
-            BuildParticles("Dust", dustRate, dustColor, new Vector2(0.8f, 2.2f), new Vector2(6f, 10f),
-                new Vector3(14f, 1.5f, 22f), new Vector3(0f, 0.6f, 12f), new Vector2(0.02f, 0.08f), 0.25f, 6);
+            // 尘烟只放在中远景（z 10～30），不再贴着镜头和小队铺一层灰
+            BuildParticles("Dust", dustRate, dustColor, new Vector2(0.8f, 1.8f), new Vector2(6f, 10f),
+                new Vector3(16f, 1.2f, 20f), new Vector3(0f, 0.5f, 20f), new Vector2(0.02f, 0.06f), 0.25f, 6);
 
             _glows = new SpriteRenderer[fireGlows.Length];
             _phase = new float[fireGlows.Length];

@@ -20,7 +20,7 @@ namespace SOA.Runtime
         [Tooltip("铺满视锥后的额外放大（防镜头震动露边）")]
         [SerializeField] float overscan = 1.06f;
         [Tooltip("底图整体色调：略压冷灰、偏暖一点，与火光 / 角色原画的暖色统一")]
-        [SerializeField] Color tint = new Color(1f, 0.92f, 0.84f, 1f);
+        [SerializeField] Color tint = new Color(1f, 0.96f, 0.9f, 1f);   // 底图本身已做对比 / 暖调分级，这里只轻微暖化（原 0.92/0.84 会压暗发闷）
 
         SpriteRenderer _sr;
 
