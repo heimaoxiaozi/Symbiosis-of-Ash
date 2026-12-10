@@ -64,6 +64,70 @@ namespace SOA.Runtime
 
         float Height => _mount != null && _mount.WorldHeight > 0f ? _mount.WorldHeight : 1.8f;
 
+        // ---------------- 大招特效（只加特效，不换立绘） ----------------
+
+        /// <summary>角色主题色：步枪琥珀 / 战锤熔火 / 环刃紫电。</summary>
+        Color BurstColor
+        {
+            get
+            {
+                switch (WeaponArchetypes.DeliveryOf(_weapon))
+                {
+                    case WeaponDelivery.GroundShockwave: return new Color(1f, 0.42f, 0.1f, 1f);
+                    case WeaponDelivery.ReturningProjectile: return new Color(0.72f, 0.4f, 1f, 1f);
+                    default: return new Color(1f, 0.72f, 0.25f, 1f);
+                }
+            }
+        }
+
+        /// <summary>大招点火：脚下能量环 + 武器爆闪 + 一道向上升起的能量柱 + 火星迸射。Full Burst 开场 power≈1.3，Burst 段出手 power=1。</summary>
+        public void PlayBurstIgnite(float power)
+        {
+            if (!isActiveAndEnabled) return;
+            StartCoroutine(BurstIgniteRoutine(power));
+        }
+
+        IEnumerator BurstIgniteRoutine(float power)
+        {
+            var c = BurstColor;
+            var feet = transform.position + Vector3.up * 0.05f;
+            var m = MuzzlePos();
+            float h = Height;
+            WeaponFx.ImpactRing(feet, c, 1.3f * power, 0.5f);
+            WeaponFx.ImpactRing(feet, Color.white, 0.8f * power, 0.3f);
+            WeaponFx.HitBurst(m, Color.white, h * 0.28f * power, 0.16f);          // 武器白闪
+            WeaponFx.HitBurst(m, c, h * 0.5f * power, 0.38f);                      // 主题色爆光
+            WeaponFx.Debris(m, c, Mathf.RoundToInt(10 * power), 0.35f, 1.3f);      // 火星迸射
+            Sfx.Play(SfxId.Zap, 0.5f, null, 0.8f);
+            var cam = Camera.main;
+            var side = cam != null ? cam.transform.right : Vector3.right;
+            for (int i = 0; i < 7; i++)                                            // 能量柱：从脚下往上一节节点亮
+            {
+                var p = feet + Vector3.up * (h * (0.12f + i * 0.14f)) + side * UnityEngine.Random.Range(-0.25f, 0.25f) - (cam != null ? cam.transform.forward : Vector3.forward) * 0.3f;
+                WeaponFx.HitBurst(p, new Color(c.r, c.g, c.b, 0.75f), h * 0.16f * power, 0.3f);
+                yield return new WaitForSecondsRealtime(0.03f);
+            }
+        }
+
+        float _burstGlowTimer;
+
+        /// <summary>场上启用中的武器表现（Full Burst 开场一起点火用）。</summary>
+        public static readonly System.Collections.Generic.List<WeaponPresenter> Active = new System.Collections.Generic.List<WeaponPresenter>();
+        void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+        void OnDisable() { Active.Remove(this); }
+
+        /// <summary>Full Burst 期间：武器上持续冒主题色能量光点（武器在动，光跟着武器走）。</summary>
+        void Update()
+        {
+            var s = GameBootstrap.Session;
+            if (s == null || !s.Burst.IsFullBurst || InCover || _weapon == null) return;
+            _burstGlowTimer -= Time.deltaTime;
+            if (_burstGlowTimer > 0f) return;
+            _burstGlowTimer = 0.14f;
+            var c = BurstColor; c.a = 0.8f;
+            WeaponFx.HitBurst(MuzzlePos() + UnityEngine.Random.insideUnitSphere * 0.18f, c, Height * 0.1f, 0.22f);
+        }
+
         /// <summary>
         /// 发起一次攻击。onHit 在“真正命中”时回调（步枪立即；战锤冲击波抵达；环刃飞到目标），参数为仍存活的目标或 null。
         /// 返回 false 表示武器占用中，本次未出手（调用方别消耗攻击间隔）。
@@ -192,6 +256,7 @@ namespace SOA.Runtime
         public void BurstStrike(BurstStrikePlan plan, EnemyActor target, Action<EnemyActor> onHit)
         {
             if (!plan.IsValid || target == null || InCover) return;
+            PlayBurstIgnite(1f);                                   // Burst 段出手：该角色身上点火
             var delivery = WeaponArchetypes.DeliveryOf(_weapon);
             switch (delivery)
             {

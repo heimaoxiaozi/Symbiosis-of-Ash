@@ -147,10 +147,9 @@ namespace SOA.Tests
             var ash = db.Art("ash");
             Assert.That(ash.sprite, Is.EqualTo("Characters/ash_aim_idle.png"));
             Assert.That(ash.attackSprite, Is.EqualTo("Characters/ash_fire.png"));
-            Assert.That(ash.burstSprite, Is.EqualTo("Characters/ash_burst_fire.png"));
-            // 三人都有大招姿态整图（背身 + 只有武器带能量，不再是身上贴粉色火焰）
-            Assert.That(db.Art("ironjaw").burstSprite, Is.EqualTo("Characters/ironjaw_burst_slam.png"));
-            Assert.That(db.Art("weeping_halo").burstSprite, Is.EqualTo("Characters/qihuan_burst_throw.png"));
+            // 大招不换专用立绘：沿用原本的开火 / 挥击 / 投掷姿态，只加特效（用户决定）
+            foreach (var k in new[] { "ash", "ironjaw", "weeping_halo" })
+                Assert.That(string.IsNullOrEmpty(db.Art(k).burstSprite), Is.True, k);
             Assert.That(ash.coverSprite, Is.EqualTo("Characters/ash_cover_hide.png"));
             Assert.That(ash.hitVfxSprite, Is.EqualTo("VFX/vfx_rifle_hit_spark.png"));
             Assert.That(db.Art("ironjaw").sprite, Is.EqualTo("Characters/comp_ironjaw_ots.png"));

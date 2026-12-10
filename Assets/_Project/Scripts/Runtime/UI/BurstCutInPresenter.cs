@@ -131,8 +131,36 @@ namespace SOA.Runtime
             _root.gameObject.SetActive(false);
         }
 
+        Image _flash;
+        float _flashT = -1f;
+
+        /// <summary>特写结束、回到战场的一瞬：全屏闪白 + 镜头重震 + 三人同时点火（脚下能量环 / 武器爆光 / 能量柱）。</summary>
+        void Ignite()
+        {
+            if (_flash == null)
+            {
+                _flash = NewImage("IgniteFlash", transform, Color.white);
+                Stretch(_flash.rectTransform);
+            }
+            _flash.transform.SetAsLastSibling();
+            _flash.gameObject.SetActive(true);
+            _flashT = 0f;
+            CombatFeedbackBus.RaiseCameraShake(0.5f, 0.4f);
+            foreach (var w in WeaponPresenter.Active.ToArray()) w.PlayBurstIgnite(1.35f);   // 静态注册表（Unity 6 已弃用带排序参数的 FindObjectsByType）
+        }
+
+        void UpdateFlash()
+        {
+            if (_flashT < 0f || _flash == null) return;
+            _flashT += Time.unscaledDeltaTime;
+            float a = Mathf.Clamp01(1f - _flashT / 0.3f);
+            _flash.color = new Color(1f, 0.95f, 0.85f, 0.75f * a * a);
+            if (_flashT >= 0.3f) { _flashT = -1f; _flash.gameObject.SetActive(false); }
+        }
+
         void Update()
         {
+            UpdateFlash();
             if (_t < 0f || _root == null) return;
             _t += Time.unscaledDeltaTime;
             int n = _strips.Length;
@@ -168,6 +196,7 @@ namespace SOA.Runtime
             {
                 _t = -1f;
                 _root.gameObject.SetActive(false);
+                Ignite();
             }
         }
 

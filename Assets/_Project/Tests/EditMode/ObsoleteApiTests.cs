@@ -21,6 +21,7 @@ namespace SOA.Tests
                     int c = code.IndexOf("//");
                     if (c >= 0) code = code.Substring(0, c);
                     Assert.That(code.Contains("GetInstanceID()"), Is.False, $"{Path.GetFileName(f)}: {line.Trim()}");
+                    Assert.That(code.Contains("FindObjectsSortMode"), Is.False, $"{Path.GetFileName(f)}: {line.Trim()}");
                     // 运行时禁止 Shader.Find（打包剔除 → 真机粉色）；编辑器脚本和 ShaderLibrary 自身的兜底除外
                     bool runtime = f.Replace('\\', '/').Contains("/Scripts/Runtime/") && !f.EndsWith("RenderingShaders.cs");
                     if (runtime) Assert.That(code.Contains("Shader.Find("), Is.False, $"{Path.GetFileName(f)}: {line.Trim()}");
