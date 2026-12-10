@@ -231,7 +231,7 @@ namespace SOA.EditorTools
 
         // 越肩横排站位：烬居中，铁证 / 泣环分列左右，三人几乎齐平（NIKKE 式横排，允许轻微交叠）
         const float FlankOffsetX = 1.45f;  // 镜头拉近后两翼略收，铁证 / 泣环不被画面边缘切掉太多
-        const float RightFlankExtraX = 0.1f; // 泣环（右翼）单独再右移约 2% 屏宽
+        const float RightFlankExtraX = 0.35f; // 泣环（右翼）单独右移约 7% 屏宽（2% + 5%）
         const float FlankOffsetZ = 1.3f;   // 前后错落：烬（z 0）前排突击，铁证 / 泣环后排两翼（各自躲在矮墩后）
         // 掩体在小队身后（+Z，小队与敌群之间）：NIKKE 式布局，角色在前景完整可见、背靠掩体朝纵深开火；
         // Cover 时下沉到墙顶线以下（从敌人视角缩回掩体后）。改回负值即恢复“前景掩体遮挡下半身”的旧布局。
