@@ -298,11 +298,19 @@ namespace SOA.EditorTools
                     bgo.transform.position = new Vector3(blocks[b].x, 0f, blocks[b].z);   // 底部中心 pivot 立于地面；缩放由 CoverBarrierView 按块高度设定
                     renderers[b] = bsr;
                 }
-                barrierGo.AddComponent<CoverBarrierView>().Configure(
+                var barrierView = barrierGo.AddComponent<CoverBarrierView>();
+                barrierView.Configure(
                     renderers, intact,
                     LoadBarrierSprite("cover_barrier_damaged"),
                     LoadBarrierSprite("cover_barrier_critical"),
                     LoadBarrierSprite("cover_barrier_shattered"));
+                // 三块独立美术（各 4 级耐久）：左 = 带钢筋的断墙，中 = L 形断柱，右 = 沙袋矮墙；缺图时自动回退整排立绘截段
+                string[] blockArt = { "left", "center", "right" }, tierArt = { "intact", "damaged", "critical", "shattered" };
+                var tierSprites = new Sprite[blockArt.Length * 4];
+                for (int b = 0; b < blockArt.Length; b++)
+                    for (int t = 0; t < 4; t++)
+                        tierSprites[b * 4 + t] = LoadBarrierSprite($"cover_{blockArt[b]}_{tierArt[t]}");
+                barrierView.SetBlockArt(tierSprites, new[] { 2.0f, 2.7f, 1.5f });   // 左断墙 / 中断柱 / 右沙袋墙（完好态高度，米）
                 // 有掩体立绘时隐藏灰墙占位块与铁锈顶沿（只留节点作尺寸基准）：
                 // 顶沿是铁锈橙色、比立绘宽一截，会从立绘上沿和两端露出成“橙色残留色块”。
                 // 掩体在小队身后，不再需要灰墙做深度遮挡。

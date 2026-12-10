@@ -20,7 +20,9 @@ namespace SOA.Runtime
         [SerializeField] SpriteRenderer[] blocks;
         [Tooltip("每块从整排掩体立绘里截取的水平段（UV x 起止）：整排立绘由 3 节混凝土隔离墩组成，各块各取一节")]
         [SerializeField] Vector2[] blockSegmentsU = { new Vector2(0.03f, 0.345f), new Vector2(0.345f, 0.657f), new Vector2(0.657f, 0.972f) };
-        [Tooltip("每块的世界高度（米）：立绘按此等比缩放")]
+        [Tooltip("每块独立美术的耐久分级立绘：下标 = 块 × 4 + 分级（完好 / 受损 / 濒破 / 碎裂）。有值时优先用它，缺图回退到整排立绘截段")]
+        [SerializeField] Sprite[] blockTierSprites;
+        [Tooltip("每块（完好态）的世界高度（米）：立绘按此等比缩放；受损 / 碎裂态保持同样的占地宽度，高度随美术自然变矮")]
         [SerializeField] float[] blockHeights = { 1.7f, 2.2f, 1.7f };   // 左 / 中 / 右：两侧墩挡住后排队员约下半身，中墩在后方更高（角色约 3m 高，墩要跟着高）
         [Tooltip("各耐久分级立绘的内容底边 / 顶边（UV y，自下而上）：完好 / 受损 / 濒破 / 碎裂")]
         [SerializeField] Vector2[] tierContentV = { new Vector2(0.197f, 0.72f), new Vector2(0.085f, 0.75f), new Vector2(0.034f, 0.72f), new Vector2(0.034f, 0.6f) };
@@ -128,15 +130,49 @@ namespace SOA.Runtime
                 {
                     var r = blocks[i];
                     if (r == null) continue;
-                    var seg = SegmentSprite(sprite, (int)tier, i);
-                    r.sprite = seg;
                     float h = i < blockHeights.Length ? blockHeights[i] : 1.8f;
-                    float sh = seg.bounds.size.y;
-                    float sc = sh > 1e-4f ? h / sh : 1f;
-                    r.transform.localScale = new Vector3(sc, sc, 1f);
+                    var own = BlockSprite(i, (int)tier);
+                    if (own != null)
+                    {
+                        // 独立美术：完好态定高度 → 得到占地宽度；其它分级按同宽缩放（碎成瓦砾时自然变矮，不会忽大忽小）
+                        var intact = BlockSprite(i, 0) ?? own;
+                        float iw = intact.bounds.size.x, ih = intact.bounds.size.y;
+                        float worldW = ih > 1e-4f ? h * iw / ih : h;
+                        float ow = own.bounds.size.x;
+                        float sc = ow > 1e-4f ? worldW / ow : 1f;
+                        r.sprite = own;
+                        r.transform.localScale = new Vector3(sc, sc, 1f);
+                    }
+                    else
+                    {
+                        var seg = SegmentSprite(sprite, (int)tier, i);
+                        r.sprite = seg;
+                        float sh = seg.bounds.size.y;
+                        float sc = sh > 1e-4f ? h / sh : 1f;
+                        r.transform.localScale = new Vector3(sc, sc, 1f);
+                    }
                 }
             }
             else if (target != null) target.sprite = sprite;
+        }
+
+        Sprite BlockSprite(int block, int tier)
+        {
+            if (blockTierSprites == null) return null;
+            for (int t = tier; t >= 0; t--)   // 缺某一级时退回更完好的那一级
+            {
+                int idx = block * 4 + t;
+                if (idx < blockTierSprites.Length && blockTierSprites[idx] != null) return blockTierSprites[idx];
+            }
+            return null;
+        }
+
+        /// <summary>独立美术三块掩体：sprites 长度 = 块数 × 4（完好 / 受损 / 濒破 / 碎裂）。</summary>
+        public void SetBlockArt(Sprite[] sprites, float[] heights)
+        {
+            blockTierSprites = sprites;
+            if (heights != null && heights.Length > 0) blockHeights = heights;
+            Apply(_session != null && _session.Cover != null ? _session.Cover.Tier : CoverTier.Intact, force: true);
         }
 
         /// <summary>从整排分级立绘截一节隔离墩（底边对齐地面、底部中心 pivot），缓存复用。</summary>
