@@ -9,7 +9,7 @@ namespace SOA.Runtime
     {
         RifleShot, HammerImpact, ChakramThrow, Zap, HitFlesh, Crit,
         MonsterGrowl, BossRoar, CoverHit, CoverBreak, Slam, AcidSpit, AcidSplash,
-        Warning, MonsterDeath, BurstCutIn, Leap
+        Warning, MonsterDeath, BurstCutIn, Leap, UiClick, UiReady
     }
 
     /// <summary>
@@ -36,6 +36,7 @@ namespace SOA.Runtime
             { SfxId.CoverBreak, "sfx_cover_break" }, { SfxId.Slam, "sfx_slam" }, { SfxId.AcidSpit, "sfx_acid_spit" },
             { SfxId.AcidSplash, "sfx_acid_splash" }, { SfxId.Warning, "sfx_warning" }, { SfxId.MonsterDeath, "sfx_monster_death" },
             { SfxId.BurstCutIn, "sfx_burst_cutin" }, { SfxId.Leap, "sfx_leap" },
+            { SfxId.UiClick, "sfx_ui_click" }, { SfxId.UiReady, "sfx_ui_ready" },
         };
 
         // 同一音效的最短重复间隔（秒）：自动开火 / 多只怪同时受击时不刷屏
