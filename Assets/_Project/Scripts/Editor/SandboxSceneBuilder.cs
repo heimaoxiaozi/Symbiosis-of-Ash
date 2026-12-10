@@ -80,6 +80,8 @@ namespace SOA.EditorTools
             camGo.transform.position = new Vector3(0f, 3.35f, -5.9f); // 贴地超低机位越肩（与 PortraitCameraRig.offset 一致，首帧不跳）
             var mainCam = camGo.GetComponent<Camera>();
             mainCam.backgroundColor = new Color(0.06f, 0.04f, 0.06f, 1f);
+            if (camGo.GetComponent<AudioListener>() == null) camGo.AddComponent<AudioListener>();
+            new GameObject("_Sfx").AddComponent<Sfx>();   // 战斗音效（程序合成占位音，Resources/Audio）
             SetRef(pa, "input", input);
             SetRef(pa, "cam", mainCam);
 

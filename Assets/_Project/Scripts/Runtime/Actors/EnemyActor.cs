@@ -432,6 +432,9 @@ namespace SOA.Runtime
             var warnColor = IsBoss ? new Color(0.9f, 0.08f, 0.05f, 0.95f) : isElite ? new Color(1f, 0.45f, 0.08f, 0.9f) : new Color(1f, 0.2f, 0.15f, 0.8f);
             if (Style == MonsterAttackStyle.Spit) warnColor = FxTint(warnColor);
             WeaponFx.DangerMarker(warnPos, warnColor, IsBoss ? 3.2f : isElite ? 1.6f : 0.9f, tele);
+            Sfx.Play(SfxId.Warning, IsBoss ? 0.9f : 0.5f, null, IsBoss ? 0.8f : 1.1f);
+            if (IsBoss) Sfx.Play(SfxId.BossRoar, 0.9f, transform.position);
+            else if (isElite || UnityEngine.Random.value < 0.35f) Sfx.Play(SfxId.MonsterGrowl, isElite ? 0.9f : 0.6f, transform.position, isElite ? 0.75f : 1.15f);
             switch (Style)
             {
                 case MonsterAttackStyle.Spit:
@@ -463,6 +466,7 @@ namespace SOA.Runtime
                 WeaponFx.HitBurst(impact, Style == MonsterAttackStyle.Spit ? FxTint(new Color(1f, 0.6f, 0.25f, 1f)) : new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 1.6f : 0.8f, 0.2f);
                 // 掩体被打的实感：水泥碎块飞溅 + 灰尘（首领 / 精英更多更猛）
                 WeaponFx.Debris(impact, new Color(0.62f, 0.6f, 0.56f, 1f), IsBoss ? 18 : isElite ? 12 : 7, IsBoss ? 2.2f : 1.3f, IsBoss ? 1.5f : 1f);
+                Sfx.Play(SfxId.CoverHit, IsBoss ? 1f : isElite ? 0.85f : 0.65f, null, IsBoss ? 0.8f : 1f);
                 WeaponFx.HitBurst(impact + Vector3.up * 0.3f, new Color(0.55f, 0.52f, 0.48f, 0.55f), IsBoss ? 2.6f : 1.4f, 0.5f);
                 // 命中小队 / 掩体：不震镜头（受击者自身抖、掩体按耐久下降自己抖）；首领重击仍用顿帧表达分量
                 if (IsBoss || isElite) CombatFeedbackBus.RaiseHitStop(IsBoss ? 0.06f : 0.03f);
@@ -488,6 +492,7 @@ namespace SOA.Runtime
                     _leapT = 0f;
                     // 落地后爪击掀起一道贴地裂痕冲向掩体，抵达时在掩体迎敌面爪痕 + 结算（怪物站在中景，不再瞬间“隔空”爪到掩体）
                     WeaponFx.ImpactRing(to, new Color(0.55f, 0.5f, 0.45f, 0.6f), 1.2f, 0.35f);          // 起跳扬尘
+                    Sfx.Play(SfxId.Leap, 0.6f, to);
                     _leapLand = () =>
                     {
                         WeaponFx.ImpactRing(transform.position, new Color(0.6f, 0.55f, 0.5f, 0.7f), 1.6f, 0.4f);   // 落地扬尘
@@ -501,10 +506,12 @@ namespace SOA.Runtime
                     float hover = _spriteView != null ? _spriteView.HoverHeight : 0f;
                     var mouth = transform.position + Vector3.up * (hover + h * 0.5f) - dir * 0.2f;
                     var acid = FxTint(new Color(1f, 0.45f, 0.15f, 0.95f));
+                    Sfx.Play(SfxId.AcidSpit, 0.7f, transform.position);
                     WeaponFx.Projectile(mouth, impact, 11f, acid, 0.75f, 0.35f, () =>
                     {
                         hit();
                         WeaponFx.HitBurst(impact, acid, 2.2f, 0.3f);                                 // 酸液泼溅
+                        Sfx.Play(SfxId.AcidSplash, 0.8f);
                         WeaponFx.Debris(impact, acid, 8, 1.1f, 0.8f);                                // 飞溅液滴
                         WeaponFx.AcidPuddle(impact + Vector3.forward * 0.6f, acid, 0.9f, 2.2f);      // 掩体迎敌面前留下一滩冒泡酸液
                     });
@@ -513,6 +520,7 @@ namespace SOA.Runtime
                 case MonsterAttackStyle.Smash:
                     _lungePunch = 1f;
                     WeaponFx.ImpactRing(transform.position, new Color(1f, 0.5f, 0.15f, 0.8f), 2.6f, 0.45f);   // 重拳砸地熔光圈
+                    Sfx.Play(SfxId.Slam, 0.7f, transform.position, 1.25f);
                     WeaponFx.Debris(transform.position + Vector3.up * 0.2f, new Color(0.5f, 0.42f, 0.36f, 1f), 10, 1.8f, 1.2f);
                     WeaponFx.GroundShockwave(transform.position, impact, 9f, 1.5f, false, () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.5f, 0.2f, 1f), 1.8f); hit(); });
                     break;
@@ -523,6 +531,7 @@ namespace SOA.Runtime
                     WeaponFx.ImpactRing(transform.position, new Color(1f, 0.35f, 0.08f, 0.9f), 6f, 0.6f);     // 双拳砸地：大熔光环
                     WeaponFx.Debris(transform.position + Vector3.up * 0.3f, new Color(0.35f, 0.25f, 0.2f, 1f), 22, 3f, 1.8f);
                     CombatFeedbackBus.RaiseCameraShake(0.32f, 0.35f);                                         // 首领砸地：远处震源，镜头大震
+                    Sfx.Play(SfxId.Slam, 1f, null, 0.9f);
                     WeaponFx.GroundShockwave(transform.position, impact, 7f, 2.8f, false, hit);
                     // 弹幕：三团熔岩火球砸向掩体线（纯表现，伤害只随冲击波结算一次）
                     for (int i = -1; i <= 1; i++)
@@ -591,6 +600,7 @@ namespace SOA.Runtime
         public void TakeDamage(float amount, bool isCritical = false)
         {
             if (!IsAlive) return;
+            Sfx.Play(isCritical ? SfxId.Crit : SfxId.HitFlesh, isCritical ? 0.7f : 0.45f, transform.position);
             // 远距离伤害衰减（规则在 Core）：远景也能打，但贴近掩体才全额
             var sess = GameBootstrap.Session;
             if (_player != null && sess != null && sess.CombatTuning != null && sess.CombatTuning.fire != null)
@@ -662,6 +672,8 @@ namespace SOA.Runtime
 
         void Die()
         {
+            Sfx.Play(SfxId.MonsterDeath, IsBoss ? 1f : isElite ? 0.85f : 0.6f, transform.position, IsBoss ? 0.7f : isElite ? 0.85f : 1.1f);
+            if (IsBoss) Sfx.Play(SfxId.BossRoar, 1f, null, 0.8f);
             // 击杀 / 处决镜头微震：按体型收敛，杂兵几乎只是一顿，精英/首领略强，始终不破坏竖屏阅读
             if (IsBoss) { CombatFeedbackBus.RaiseCameraShake(0.5f, 0.4f); CombatFeedbackBus.RaiseHitStop(0.06f); }
             else if (isElite) { CombatFeedbackBus.RaiseCameraShake(0.28f, 0.2f); CombatFeedbackBus.RaiseHitStop(0.035f); }

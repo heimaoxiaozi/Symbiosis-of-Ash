@@ -89,6 +89,7 @@ namespace SOA.Runtime
         {
             var muzzle = MuzzlePos();
             CombatFeedbackBus.RaiseRecoil(transform, heavy);
+            Sfx.Play(SfxId.RifleShot, fullBurst ? 1f : 0.8f, null, fullBurst ? 0.95f : 1f);
             WeaponFx.MuzzleFlash(muzzle, Height * 0.32f, fullBurst);                                   // 枪口火光加大
             WeaponFx.HitBurst(muzzle, new Color(1f, 0.85f, 0.5f, 0.9f), Height * 0.18f, 0.07f);       // 枪口硬亮核心
             var cam = Camera.main;
@@ -122,6 +123,7 @@ namespace SOA.Runtime
             float delay = _mount != null ? _mount.AttackImpactDelay : 0.25f;
             yield return new WaitForSeconds(delay);
             CombatFeedbackBus.RaiseRecoil(transform, heavy);
+            Sfx.Play(SfxId.HammerImpact, fullBurst ? 1f : 0.85f, null, fullBurst ? 0.9f : 1f);
             CombatFeedbackBus.RaiseCameraShake(fullBurst ? 0.22f : 0.14f, 0.16f);
             var from = MuzzlePos();
             var to = target != null ? target.transform.position : from + Vector3.forward * 6f;
@@ -165,9 +167,11 @@ namespace SOA.Runtime
 
         bool ReleaseNow(EnemyActor target, float speedScale, bool heavy, Action<EnemyActor> onHit)
         {
-            if (!_chakram.Throw(MuzzlePos, target, onHit, speedScale, () => _mount?.SetHandEmpty(false), HoldPos)) return false;
+            Action<EnemyActor> zapHit = e => { Sfx.Play(SfxId.Zap, 0.6f, e != null ? e.transform.position : (Vector3?)null); onHit?.Invoke(e); };
+            if (!_chakram.Throw(MuzzlePos, target, zapHit, speedScale, () => _mount?.SetHandEmpty(false), HoldPos)) return false;
             {
                 _mount?.SetHandEmpty(true);                     // 出手瞬间：本体切空手挥掷姿态，手心只留紫电残光
+                Sfx.Play(SfxId.ChakramThrow, 0.8f);
                 CombatFeedbackBus.RaiseRecoil(transform, heavy); // 挥掷节奏回弹
                 WeaponFx.HitBurst(MuzzlePos(), new Color(0.75f, 0.45f, 1f, 0.9f), chakramSize * 0.55f, 0.16f);
             }
