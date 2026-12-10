@@ -29,6 +29,9 @@ namespace SOA.Runtime
         public bool IsBoss { get; private set; }
         public string MonsterId { get; private set; }
         public bool IsAlive => Hp > 0f;
+        // 跳字合并用的目标标识（Unity 6.6 起 GetInstanceID 已弃用，自己发号）
+        static int s_nextPopupKey;
+        readonly int _popupKey = ++s_nextPopupKey;
         /// <summary>可被锁定：活着且已落地（首领从天而降的登场演出期间不吃子弹，免得弹道射向画面外）。</summary>
         public bool IsTargetable => IsAlive && _entranceT < 0f;
         public float HpRatio => maxHp <= 0f ? 0f : Hp / maxHp;
@@ -628,7 +631,7 @@ namespace SOA.Runtime
                 amount,
                 isCritical,
                 false,
-                GetInstanceID());
+                _popupKey);
             TriggerHitFlash(isCritical);
             if (_player != null)
             {
