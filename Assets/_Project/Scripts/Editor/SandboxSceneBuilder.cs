@@ -695,7 +695,7 @@ namespace SOA.EditorTools
             // 7. 事件提示条（Toast，紧凑切角战术提示条，宽度收窄，弱点暴露等短促收起）
             var toastImg = GothicUiTheme.CreatePanel("EventToastBanner", canvasGo.transform,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(-110f, 318f), new Vector2(600f, 48f), GothicUiTheme.ObsidianBg, GothicUiTheme.GoldTrim); // 下方状态带之上、角色脚下空地：不再压住首领头胸 / 弱点
+                new Vector2(-110f, 500f), new Vector2(600f, 48f), GothicUiTheme.ObsidianBg, GothicUiTheme.GoldTrim); // 下方状态带之上、角色脚下空地：不再压住首领头胸 / 弱点
             GothicUiTheme.ApplyEtchedFrame(toastImg); // 锐角切边 + 金属描边的战术提示条质感
             var toastTxt = GothicUiTheme.CreateText("ToastText", toastImg.transform, "", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
@@ -738,7 +738,7 @@ namespace SOA.EditorTools
             //     右侧留给 FULL BURST（x 839 起）与射击 / 蹲伏键（x 827 起），不重叠。
             var band = GothicUiTheme.CreatePanel("Bottom_StatusBand", canvasGo.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(39f, 70f), new Vector2(730f, 222f), new Color(0.06f, 0.055f, 0.06f, 0.94f));   // 底边离屏幕底 70px（原 22 太贴底）
+                new Vector2(39f, 262f), new Vector2(730f, 222f), new Color(0.06f, 0.055f, 0.06f, 0.94f));   // 底边离屏幕底 262px（再上移 10% 屏高 = 192px；右侧两颗圆键不动）
             GothicUiTheme.ApplyEtchedFrame(band);
             band.color = new Color(0.62f, 0.6f, 0.6f, 0.96f);
             var bandTopLine = GothicUiTheme.CreatePanel("ArmorLineTop", band.transform,
