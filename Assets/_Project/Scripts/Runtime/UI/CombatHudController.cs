@@ -727,7 +727,7 @@ namespace SOA.Runtime
             {
                 EnsureBossBarTicks();
                 bossBarFill.fillAmount = target.HpRatio;
-                bossBarFill.color = GothicUiTheme.ErrorCrimson;
+                bossBarFill.color = new Color(0.93f, 0.22f, 0.17f, 1f);   // 参考图：亮红分段血条
             }
             if (bossBarNameText != null)
             {

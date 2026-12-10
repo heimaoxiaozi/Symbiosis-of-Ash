@@ -667,16 +667,32 @@ namespace SOA.EditorTools
             // 7.3 首领 / 精英敌人血条（上半屏纵深威胁，默认隐藏）
             var bossBar = GothicUiTheme.CreatePanel("Top_BossHpBar", canvasGo.transform,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -14f), new Vector2(840f, 100f), new Color(0f, 0f, 0f, 0.35f), GothicUiTheme.ErrorCrimson); // 顶部居中：大号首领名 + 分段血条，波次条在其正下方
-            var bossName = GothicUiTheme.CreateText("BossName", bossBar.transform, "BOSS:", 32, TextAnchor.UpperCenter, new Color(1f, 0.36f, 0.3f, 1f), true);
-            bossName.rectTransform.offsetMin = new Vector2(16f, 46f);
-            bossName.rectTransform.offsetMax = new Vector2(-16f, -2f);
+                new Vector2(0f, -14f), new Vector2(860f, 100f), new Color(0f, 0f, 0f, 0f)); // 顶部居中（参考图）：根节点全透明、无描边——
+            // 半透明底 + Outline 会把整块底板再描一层红色副本，看起来就是一大块红框
+            var bossName = GothicUiTheme.CreateText("BossName", bossBar.transform, "BOSS:", 34, TextAnchor.UpperCenter, new Color(1f, 0.38f, 0.32f, 1f), true);
+            bossName.rectTransform.offsetMin = new Vector2(16f, 50f);
+            bossName.rectTransform.offsetMax = new Vector2(-16f, 0f);
+            bossName.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.85f);
+            // 名字两侧的细红装饰线
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var line = GothicUiTheme.CreatePanel(side < 0 ? "BossDecoL" : "BossDecoR", bossBar.transform,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                    new Vector2(side * 330f, -26f), new Vector2(150f, 3f), new Color(0.85f, 0.2f, 0.18f, 0.85f));
+                line.raycastTarget = false;
+                var chev = GothicUiTheme.CreateText(side < 0 ? "BossChevL" : "BossChevR", bossBar.transform, side < 0 ? "‹" : "›", 44,
+                    TextAnchor.MiddleCenter, new Color(0.9f, 0.22f, 0.2f, 0.95f), true);
+                chev.rectTransform.anchorMin = chev.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+                chev.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                chev.rectTransform.anchoredPosition = new Vector2(side * 405f, 26f);
+                chev.rectTransform.sizeDelta = new Vector2(40f, 50f);
+            }
             var bossHpBg = GothicUiTheme.CreatePanel("BossHpBg", bossBar.transform,
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 8f), new Vector2(-60f, 34f), new Color(0.08f, 0.03f, 0.03f, 0.95f), GothicUiTheme.ErrorCrimson);
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 10f), new Vector2(740f, 32f), new Color(0.06f, 0.03f, 0.03f, 0.95f));
             GothicUiTheme.ApplyEtchedFrame(bossHpBg);
             var bossFill = GothicUiTheme.CreatePanel("BossHpFill", bossHpBg.transform,
-                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.ErrorCrimson);
+                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(-8f, -8f), GothicUiTheme.ErrorCrimson);
             bossFill.type = Image.Type.Filled;
             bossFill.fillMethod = Image.FillMethod.Horizontal;
             GothicUiTheme.ApplyBarFill(bossFill);
@@ -685,8 +701,8 @@ namespace SOA.EditorTools
             // 7.4 全队共享掩体血条（CoverState）：头像卡上方横贯下半屏，常驻显示
             var coverBar = GothicUiTheme.CreatePanel("Mid_CoverDurabilityBar", canvasGo.transform,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 340f), new Vector2(440f, 28f), new Color(0.03f, 0.05f, 0.06f, 0.92f), GothicUiTheme.SanityCyan); // 头像卡上方居中：
-                // 条 x 320～760，Burst I 徽章 x 770 起、射击键 x 900 起，均不重叠；标签放在条上方（参考图）
+                new Vector2(0f, 340f), new Vector2(340f, 26f), new Color(0.03f, 0.05f, 0.06f, 0.92f)); // 屏幕水平居中、收短（参考图）：
+                // 条 x 370～710，Burst I 徽章 x 770 起、射击键 x 900 起，均不重叠；标签放在条上方
             GothicUiTheme.ApplyEtchedFrame(coverBar);
             var coverFill = GothicUiTheme.CreatePanel("CoverFill", coverBar.transform,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
@@ -699,11 +715,12 @@ namespace SOA.EditorTools
             coverLbl.rectTransform.pivot = new Vector2(0.5f, 0f);
             coverLbl.rectTransform.anchoredPosition = new Vector2(0f, 4f);
             coverLbl.rectTransform.sizeDelta = new Vector2(0f, 34f);
-            // 分格：20 段刻度（参考图的格子血条）
-            for (int seg = 1; seg < 20; seg++)
+            coverLbl.horizontalOverflow = HorizontalWrapMode.Overflow;   // 条收短后标签允许超出条宽，不折行
+            // 分格：16 段刻度（参考图的格子血条）
+            for (int seg = 1; seg < 16; seg++)
             {
                 var tick = GothicUiTheme.CreatePanel($"CoverTick_{seg}", coverBar.transform,
-                    new Vector2(seg / 20f, 0f), new Vector2(seg / 20f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4f, 0f),
+                    new Vector2(seg / 16f, 0f), new Vector2(seg / 16f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4f, 0f),
                     new Color(0.02f, 0.03f, 0.04f, 0.95f));
                 tick.raycastTarget = false;
             }
