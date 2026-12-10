@@ -295,8 +295,14 @@ namespace SOA.Runtime
 
         static IEnumerator BurstRoutine(Vector3 pos, Color c, float size, float life)
         {
-            var sr = NewSprite("HitBurst", RuntimeSpriteFactory.GetSoftGlowSprite(96), c, 31);
+            // Kenney 烟团（手绘质感，可染色）代替程序化软光圈；亮暖色（火花 / 火力）偶尔用闪光图。缺图回退软光圈
+            bool warm = c.r > 0.8f && c.g > 0.45f && c.b < 0.6f;
+            var tex = warm && UnityEngine.Random.value < 0.5f ? KenneySprites.RandomFlash() : KenneySprites.RandomPuff();
+            var sprite = tex != null ? tex : RuntimeSpriteFactory.GetSoftGlowSprite(96);
+            float norm = 0.96f / Mathf.Max(0.01f, sprite.bounds.size.x);     // 统一成原软光圈的视觉尺寸，size 参数含义不变
+            var sr = NewSprite("HitBurst", sprite, c, 31);
             sr.transform.position = pos;
+            float roll = UnityEngine.Random.Range(0f, 360f);
             float t = 0f;
             var rise = Vector3.up * UnityEngine.Random.Range(0.3f, 0.9f);
             while (t < life)
@@ -304,9 +310,10 @@ namespace SOA.Runtime
                 t += Time.deltaTime;
                 float k = Mathf.Clamp01(t / life);
                 FaceCamera(sr.transform);
+                sr.transform.rotation *= Quaternion.Euler(0f, 0f, roll + t * 40f);
                 sr.transform.position += rise * Time.deltaTime;
-                sr.transform.localScale = Vector3.one * size * Mathf.Lerp(0.5f, 1.3f, k);
-                sr.color = new Color(c.r, c.g, c.b, c.a * (1f - k));
+                sr.transform.localScale = Vector3.one * size * norm * Mathf.Lerp(0.5f, 1.3f, k);
+                sr.color = new Color(c.r, c.g, c.b, c.a * (1f - k * k));
                 yield return null;
             }
             Release(sr);
@@ -441,6 +448,33 @@ namespace SOA.Runtime
                 sr.transform.rotation *= Quaternion.Euler(0f, 0f, roll + spin * t);
                 sr.transform.localScale = Vector3.one * size * Mathf.Lerp(0.35f, 1.1f, pop);
                 sr.color = new Color(1f, 1f, 1f, k < 0.45f ? 1f : 1f - (k - 0.45f) / 0.55f);
+                yield return null;
+            }
+            Release(sr);
+        }
+
+        /// <summary>黑烟（怪物死亡 / 焦灼）：Kenney 黑烟团，缓慢上升、扩散、淡出。缺图则什么都不画。</summary>
+        public static void SmokePuff(Vector3 pos, float size, float life = 0.9f)
+        {
+            var sp = KenneySprites.RandomSmoke();
+            if (sp != null) Runner.StartCoroutine(SmokeRoutine(pos, sp, size, life));
+        }
+
+        static IEnumerator SmokeRoutine(Vector3 pos, Sprite sprite, float size, float life)
+        {
+            float norm = 0.96f / Mathf.Max(0.01f, sprite.bounds.size.x);
+            var sr = NewSprite("Smoke", sprite, new Color(1f, 1f, 1f, 0.85f), 30);
+            sr.transform.position = pos;
+            float roll = UnityEngine.Random.Range(0f, 360f), t = 0f;
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / life);
+                FaceCamera(sr.transform);
+                sr.transform.rotation *= Quaternion.Euler(0f, 0f, roll + t * 25f);
+                sr.transform.position += Vector3.up * (0.8f * Time.deltaTime);
+                sr.transform.localScale = Vector3.one * size * norm * Mathf.Lerp(0.6f, 1.5f, k);
+                sr.color = new Color(1f, 1f, 1f, 0.85f * (1f - k));
                 yield return null;
             }
             Release(sr);
