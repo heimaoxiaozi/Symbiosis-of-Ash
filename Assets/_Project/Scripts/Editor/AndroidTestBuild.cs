@@ -38,6 +38,15 @@ namespace SOA.EditorTools
             {
                 Directory.CreateDirectory(OutputDir);
 
+                // Android Gradle / SDK 工具不支持含中文等非 ASCII 字符的工程路径：提前给出可操作的提示
+                string projectDir = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                if (!IsAscii(projectDir))
+                {
+                    log.AppendLine("失败：工程路径含非 ASCII 字符（" + projectDir + "），Android 构建工具无法处理。");
+                    log.AppendLine("解决：用纯英文路径打开同一个工程，例如在 cmd 运行  mklink /J D:\\SOA_Project \"" + projectDir + "\"  ，再在 Unity Hub 用 D:\\SOA_Project 打开后重试。");
+                    return Finish(log, false);
+                }
+
                 if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
                 {
                     log.AppendLine("失败：本机 Unity 未安装 Android Build Support 模块（Unity Hub → 安装 → 添加模块 → Android Build Support，含 OpenJDK 与 SDK/NDK）。");
@@ -81,10 +90,15 @@ namespace SOA.EditorTools
                 EditorUserBuildSettings.buildAppBundle = false;   // 出 .apk，不出 .aab
                 AssetDatabase.SaveAssets();
 
+                // 先输出到纯英文临时目录（Gradle 对非 ASCII 输出路径同样不稳），成功后再复制到指定的中文目录
+                string tempDir = Path.Combine(Path.GetTempPath(), "SOA_ApkBuild");
+                Directory.CreateDirectory(tempDir);
+                string tempApk = Path.Combine(tempDir, ApkName);
+                if (File.Exists(tempApk)) File.Delete(tempApk);
                 var options = new BuildPlayerOptions
                 {
                     scenes = new[] { ScenePath },
-                    locationPathName = apkPath,
+                    locationPathName = tempApk,
                     target = BuildTarget.Android,
                     targetGroup = BuildTargetGroup.Android,
                     options = BuildOptions.None
@@ -92,8 +106,9 @@ namespace SOA.EditorTools
                 var report = BuildPipeline.BuildPlayer(options);
                 var sum = report.summary;
                 log.AppendLine($"结果：{sum.result}  错误 {sum.totalErrors}  警告 {sum.totalWarnings}  耗时 {sum.totalTime:hh\\:mm\\:ss}");
-                if (sum.result == BuildResult.Succeeded && File.Exists(apkPath))
+                if (sum.result == BuildResult.Succeeded && File.Exists(tempApk))
                 {
+                    File.Copy(tempApk, apkPath, true);
                     long bytes = new FileInfo(apkPath).Length;
                     log.AppendLine($"APK：{apkPath}  大小 {bytes / 1048576.0:0.0} MB（{bytes} 字节）");
                     return Finish(log, true);
@@ -109,6 +124,12 @@ namespace SOA.EditorTools
                 log.AppendLine("异常：" + e);
                 return Finish(log, false);
             }
+        }
+
+        static bool IsAscii(string s)
+        {
+            foreach (char c in s) if (c > 127) return false;
+            return true;
         }
 
         static bool Finish(StringBuilder log, bool ok)
