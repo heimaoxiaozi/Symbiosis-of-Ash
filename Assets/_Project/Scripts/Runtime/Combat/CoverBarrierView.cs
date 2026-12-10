@@ -21,7 +21,7 @@ namespace SOA.Runtime
         [Tooltip("每块从整排掩体立绘里截取的水平段（UV x 起止）：整排立绘由 3 节混凝土隔离墩组成，各块各取一节")]
         [SerializeField] Vector2[] blockSegmentsU = { new Vector2(0.03f, 0.345f), new Vector2(0.345f, 0.657f), new Vector2(0.657f, 0.972f) };
         [Tooltip("每块的世界高度（米）：立绘按此等比缩放")]
-        [SerializeField] float[] blockHeights = { 1.25f, 1.7f, 1.25f };   // 左 / 中 / 右：两侧矮墩挡住后排队员下半身，中墩在后方更高
+        [SerializeField] float[] blockHeights = { 1.7f, 2.2f, 1.7f };   // 左 / 中 / 右：两侧墩挡住后排队员约下半身，中墩在后方更高（角色约 3m 高，墩要跟着高）
         [Tooltip("各耐久分级立绘的内容底边 / 顶边（UV y，自下而上）：完好 / 受损 / 濒破 / 碎裂")]
         [SerializeField] Vector2[] tierContentV = { new Vector2(0.197f, 0.72f), new Vector2(0.085f, 0.75f), new Vector2(0.034f, 0.72f), new Vector2(0.034f, 0.6f) };
 
