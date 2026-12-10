@@ -287,7 +287,9 @@ namespace SOA.Runtime
         [SerializeField] float hazeFar = 38f;
         [Range(0.4f, 1f)] [SerializeField] float hazeFarBrightness = 0.72f;
         [Tooltip("横向移动时朝移动方向的侧倾（度 / 满速）")]
-        [Range(0f, 15f)] [SerializeField] float strafeLeanDegrees = 7f;
+        [Range(0f, 15f)] [SerializeField] float strafeLeanDegrees = 3f;
+        [Tooltip("正面怪物平面内倾角（摇摆 / 侧倾 / 前倾）的总倍率；体型越高还会再按 3m / 身高收敛")]
+        [Range(0f, 1f)] [SerializeField] float enemyRollScale = 0.5f;
 
         /// <summary>额外明暗倍率（进场从烟尘中显形等），1 = 原画。</summary>
         public void SetShadeMultiplier(float k) => _extraShade = Mathf.Clamp(k, 0f, 1.5f);
@@ -992,7 +994,11 @@ namespace SOA.Runtime
             float s = Mathf.Sin(_phase);
 
             // 移动步伐整体侧倾摇摆（随 flip 自然镜像）+ 准星偏转微倾（向准星方向倾身）
-            float sway = s * anim.moveSideSway * blend;
+            // 正面朝镜头的怪物：画面内的“滚转”会被读成东倒西歪——所有平面内倾角按体型收敛（越高大越稳），
+            // 并取消原本给侧身立绘用的“向前倾”（正面立绘的“前”是朝镜头，平面内倾斜只会变成歪向一边）
+            bool frontFacingEnemy = faction == ActorFaction.Enemy;
+            float rollK = frontFacingEnemy ? Mathf.Clamp(3f / Mathf.Max(0.5f, _height), 0.3f, 1f) * enemyRollScale : 1f;
+            float sway = s * anim.moveSideSway * blend * rollK;
             // 横移侧倾：按镜头右方向的横向速度向移动方向倾身（重心偏移），平滑过渡
             float latSpeed = Vector3.Dot(_vel, CameraRight());
             float lateral = Mathf.Clamp(latSpeed / Mathf.Max(0.5f, anim.runSpeedReference * 0.6f), -1f, 1f);
@@ -1005,9 +1011,9 @@ namespace SOA.Runtime
                 else if (latK > 0.55f) want = latSpeed < 0f ? -1 : 1;
                 if (want != _sideState) { _sideState = want; UpdatePoseTexture(); }
             }
-            _sideLean = Mathf.Lerp(_sideLean, -lateral * strafeLeanDegrees, 1f - Mathf.Exp(-8f * dt));
+            _sideLean = Mathf.Lerp(_sideLean, -lateral * strafeLeanDegrees * rollK, 1f - Mathf.Exp(-3f * dt));   // 慢跟随：不随每一步左右抖
             // 敌人待机的局部朝向微调：极慢的 Perlin 摆动（±1.5°），同类怪各自不同
-            float idleDrift = faction == ActorFaction.Enemy ? (Mathf.PerlinNoise(t * 0.23f, _noiseSeed + 7f) * 2f - 1f) * 1.5f * idle : 0f;
+            float idleDrift = faction == ActorFaction.Enemy ? (Mathf.PerlinNoise(t * 0.23f, _noiseSeed + 7f) * 2f - 1f) * 0.6f * rollK * idle : 0f;
             _rigRoot.localRotation = Quaternion.Euler(0f, 0f, -sway - _aimX * aimTiltDegrees * aimFree + _airTilt + _sideLean + idleDrift);
 
             // ---- 攻击曲线 ----
@@ -1086,20 +1092,20 @@ namespace SOA.Runtime
             if (_rig.locomotion == Locomotion.Hover)
             {
                 bob = Mathf.Sin(t * anim.hoverBobFrequency * Mathf.PI * 2f) * anim.hoverBobHeight * H;
-                bodyAngle = -anim.leanAngle * 0.6f * blend * fwd;
+                bodyAngle = frontFacingEnemy ? 0f : -anim.leanAngle * 0.6f * blend * fwd;
             }
             else if (_rig.locomotion == Locomotion.Quadruped)
             {
                 // 四足：前后肢交替带来的躯干俯仰摇摆（2 倍步频）+ 落地下沉，待机时肩背随呼吸起伏
-                float rock = Mathf.Sin(_phase * 2f) * anim.stepAngle * 0.16f * blend;
+                float rock = Mathf.Sin(_phase * 2f) * anim.stepAngle * 0.16f * blend * rollK;
                 bob = (Mathf.Abs(s) - 0.5f) * anim.bobHeight * 1.3f * H * blend + breath * anim.breathAmount * 1.4f * H * idle;
-                bodyAngle = -anim.leanAngle * 0.7f * blend * fwd + rock * fwd;
+                bodyAngle = (frontFacingEnemy ? 0f : -anim.leanAngle * 0.7f * blend * fwd) + rock * fwd;
                 _quadRock = rock;
             }
             else
             {
                 bob = Mathf.Abs(s) * anim.bobHeight * H * blend + breath * anim.breathAmount * H * idle;
-                bodyAngle = -anim.leanAngle * blend * fwd;
+                bodyAngle = frontFacingEnemy ? 0f : -anim.leanAngle * blend * fwd;
             }
             // 挥击 / 扑咬瞬间躯干顺着出招方向前冲（随挥击进度，回位时衰减）
             float lungeT = anim.attackReach > 0.0001f ? atkReach / anim.attackReach : 0f;
@@ -1110,7 +1116,7 @@ namespace SOA.Runtime
             // ---- 头部：呼吸点头 + 警觉微转 + 移动时朝前注视 + 攻击后仰 / 压低 ----
             float alert = (Mathf.PerlinNoise(t * anim.alertTurnSpeed, _noiseSeed) * 2f - 1f) * anim.alertTurnAngle;
             float headAngle = (breath * anim.idleHeadAngle + alert) * idle
-                              - anim.lookTiltAngle * blend * fwd
+                              - (frontFacingEnemy ? 0f : anim.lookTiltAngle * blend * fwd)
                               + atkHead * fwd
                               + jA * _jitterSigns.w;
             if (_rig.locomotion == Locomotion.Quadruped) headAngle -= _quadRock * 0.7f * fwd;   // 头部稳定：抵消躯干摇摆，视线锁定目标（像真实四足兽）

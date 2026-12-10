@@ -92,7 +92,7 @@ namespace SOA.Core.Combat
         /// <summary>走位侧摆：推进时的横向蛇形漂移量（米），相位 / 频率按个体错开，靠近停靠点（progress→1）时收敛到 0。</summary>
         public static float WeaveOffset(float time, float seed01, float amplitude, float progress01)
         {
-            float freq = 0.35f + 0.25f * Clamp01(seed01);
+            float freq = 0.18f + 0.12f * Clamp01(seed01);   // 慢而大的弧线，不是左右抖
             float phase = seed01 * 6.2831853f;
             float fade = 1f - Clamp01(progress01);
             return (float)Math.Sin(time * freq * 6.2831853f + phase) * amplitude * fade;

@@ -115,7 +115,7 @@ namespace SOA.Runtime
         [Tooltip("进场起点的明暗（从远景烟尘里显形）")]
         [Range(0f, 1f)] [SerializeField] float entranceStartShade = 0.3f;
         [Tooltip("推进时横向蛇形走位幅度（米），同类怪按个体相位错开")]
-        [SerializeField] float weaveAmplitude = 0.7f;
+        [SerializeField] float weaveAmplitude = 0.35f;
         [Tooltip("起手被打断时硬直姿态图显示时长（秒）")]
         [SerializeField] float staggerPoseSeconds = 0.45f;
         [Tooltip("首领在场时让出躯干通道的横移速度（米/秒）")]
