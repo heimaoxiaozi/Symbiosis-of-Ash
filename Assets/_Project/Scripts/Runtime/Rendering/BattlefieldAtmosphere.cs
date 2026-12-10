@@ -11,15 +11,16 @@ namespace SOA.Runtime
     public class BattlefieldAtmosphere : MonoBehaviour
     {
         [Header("火星")]
-        [SerializeField] float emberRate = 16f;
+        [SerializeField] float emberRate = 26f;
         [SerializeField] Color emberColor = new Color(1f, 0.55f, 0.18f, 0.9f);
         [Header("尘埃 / 烟雾")]
         [SerializeField] float dustRate = 5f;
-        [SerializeField] Color dustColor = new Color(0.62f, 0.56f, 0.5f, 0.07f);
+        [SerializeField] Color dustColor = new Color(0.6f, 0.54f, 0.48f, 0.1f);
         [Header("远景火光（世界坐标，镜头前纵深 25～45m 的街道两侧）")]
         [SerializeField] Vector3[] fireGlows =
         {
             new Vector3(-6.5f, 1.6f, 32f), new Vector3(7.2f, 2.2f, 38f), new Vector3(-3.2f, 0.9f, 44f), new Vector3(4.6f, 1.2f, 27f),
+            new Vector3(-5.2f, 0.8f, 16f), new Vector3(5.6f, 1.0f, 19f),   // 近景两侧残火（参考图左右废墟的明火）
         };
         [SerializeField] float fireGlowSize = 6f;
         [SerializeField] Color fireGlowColor = new Color(1f, 0.45f, 0.15f, 0.22f);

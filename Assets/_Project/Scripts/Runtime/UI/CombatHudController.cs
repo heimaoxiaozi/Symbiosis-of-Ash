@@ -475,7 +475,7 @@ namespace SOA.Runtime
                     ratio = Mathf.Clamp01(b.GaugeRatio);
                     bool ready = b.GaugeFull;
                     ringColor = ready ? GothicUiTheme.FusionAmber : GothicUiTheme.IronBorder;
-                    label = ready ? "READY\nBurst I" : $"充能\n{Mathf.RoundToInt(ratio * 100f)}%";
+                    label = ready ? "FULL BURST\nREADY" : $"FULL BURST\n{Mathf.RoundToInt(ratio * 100f)}%";
                     break;
                 case BurstStage.Full:
                     ratio = 1f;

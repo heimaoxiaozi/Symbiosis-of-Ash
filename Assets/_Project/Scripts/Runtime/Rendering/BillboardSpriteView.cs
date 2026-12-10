@@ -137,7 +137,7 @@ namespace SOA.Runtime
         [Range(0f, 1f)] [SerializeField] float hitFlashIntensity = 0.45f;
         [Tooltip("原画还原度：立绘颜色有多少直接按原画输出（走自发光通道，不受冷月光 / 环境光染色），其余才受场景光照明暗。\n" +
                  "0 = 纯受光（会被冷色月光与环境光洗灰），1 = 完全不受光。默认 0.85：色彩浓郁通透，又保留一点受光层次。")]
-        [Range(0f, 1f)] [SerializeField] float artFidelity = 0.85f;
+        [Range(0f, 1f)] [SerializeField] float artFidelity = 0.9f;
         [Tooltip("显示器官 / 变异部位的程序化占位球（调试用，默认关）")]
         [SerializeField] bool showMutationPlaceholders = false;
 

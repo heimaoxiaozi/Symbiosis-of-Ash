@@ -198,6 +198,20 @@ namespace SOA.EditorTools
         // ======================= 2.5D 角色与怪物 =======================
 
         /// <summary>从战斗 HUD 移除一组元素：解除 CombatHudController 的字段布线并停用节点。</summary>
+        /// <summary>把切角按钮换成圆形底 + 金属描边环（NIKKE 式圆键），点击区域与 Button 不变。</summary>
+        static void MakeRoundButton(Button btn, Color ringColor)
+        {
+            var img = btn.GetComponent<Image>();
+            ProceduralSpriteBinding.Bind(img, ProceduralSpriteKind.Circle, 256);
+            img.type = Image.Type.Simple;
+            img.color = new Color(0.10f, 0.09f, 0.08f, 0.88f);
+            var ring = GothicUiTheme.CreatePanel("RoundRing", btn.transform,
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, ringColor);
+            ProceduralSpriteBinding.Bind(ring, ProceduralSpriteKind.Ring, 256, thickness: 0.09f);
+            ring.raycastTarget = false;
+            ring.transform.SetSiblingIndex(0);
+        }
+
         static void StripHud(SerializedObject hudSo, GameObject node, params string[] props)
         {
             foreach (var prop in props)
@@ -536,10 +550,12 @@ namespace SOA.EditorTools
 
             var coverBtn = GothicUiTheme.CreateButton("UI05_CoverBtn", canvasGo.transform, "蹲伏\nCOVER", 22,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(30f, 232f), new Vector2(156f, 88f), GothicUiTheme.CardBg, GothicUiTheme.SanityCyan, out _); // 左下操作区
+                new Vector2(36f, 318f), new Vector2(124f, 124f), GothicUiTheme.CardBg, GothicUiTheme.SanityCyan, out _); // 左下：头像卡上方、掩体条左侧的圆形蹲伏键
+            MakeRoundButton(coverBtn, GothicUiTheme.SanityCyan);
             var coverOverlay = GothicUiTheme.CreatePanel("CoverStateOverlay", coverBtn.transform,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0f));
             coverOverlay.raycastTarget = false;
+            ProceduralSpriteBinding.Bind(coverOverlay, ProceduralSpriteKind.Circle, 256); // 圆形键的蹲伏高亮也用圆形
             coverOverlay.transform.SetSiblingIndex(0); // 状态高亮覆盖放在文字下面，蹲伏时亮起不遮挡“COVER”
 
             var stickOuter = GothicUiTheme.CreatePanel("UI05_VirtualJoystick", canvasGo.transform,
@@ -564,11 +580,12 @@ namespace SOA.EditorTools
             // 6. UI-06 / UI-07 右下角：普攻按钮 + Burst 连携大招键（I/II/III → Full Burst）+ 2 个随行伙伴自动招式监视槽（不可点击）
             var fireBtn = GothicUiTheme.CreateButton("Btn_BasicAttack", canvasGo.transform, "射击\nFIRE", 24,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-30f, 232f), new Vector2(156f, 88f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim, out _); // 右下操作区
+                new Vector2(-37f, 307f), new Vector2(134f, 134f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim, out _); // 右下圆形簇顶端（对标参考图）
+            MakeRoundButton(fireBtn, GothicUiTheme.GoldTrim);
 
             var burstBase = GothicUiTheme.CreatePanel("UI07_BurstButton", canvasGo.transform,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-42f, 64f), new Vector2(226f, 226f), GothicUiTheme.ObsidianBg, GothicUiTheme.FusionAmber);
+                new Vector2(-40f, 50f), new Vector2(225f, 225f), GothicUiTheme.ObsidianBg, GothicUiTheme.FusionAmber); // 右下角 FULL BURST 充能大圆
             var burstFill = GothicUiTheme.CreatePanel("BurstGaugeFill", burstBase.transform,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(-16f, -16f), GothicUiTheme.FusionAmber);
             ProceduralSpriteBinding.Bind(burstBase, ProceduralSpriteKind.Circle, 512);
@@ -638,7 +655,7 @@ namespace SOA.EditorTools
             // 7. 事件提示条（Toast，紧凑切角战术提示条，宽度收窄，弱点暴露等短促收起）
             var toastImg = GothicUiTheme.CreatePanel("EventToastBanner", canvasGo.transform,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -452f), new Vector2(720f, 52f), GothicUiTheme.ObsidianBg, GothicUiTheme.GoldTrim);
+                new Vector2(0f, -340f), new Vector2(660f, 52f), GothicUiTheme.ObsidianBg, GothicUiTheme.GoldTrim); // 中上：弱点暴露 · 锁定射击
             GothicUiTheme.ApplyEtchedFrame(toastImg); // 锐角切边 + 金属描边的战术提示条质感
             var toastTxt = GothicUiTheme.CreateText("ToastText", toastImg.transform, "", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
@@ -663,8 +680,8 @@ namespace SOA.EditorTools
             // 7.4 全队共享掩体血条（CoverState）：头像卡上方横贯下半屏，常驻显示
             var coverBar = GothicUiTheme.CreatePanel("Mid_CoverDurabilityBar", canvasGo.transform,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 236f), new Vector2(600f, 34f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 紧贴角色卡上沿，横贯两侧按钮之间：
-                // 左右操作键占 x 30～186 / 894～1050（y 232～320），条宽 600 → x 240～840，与两键各留 54px 间隙，不重叠
+                new Vector2(-40f, 336f), new Vector2(480f, 36f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 头像卡上方：
+                // 蹲伏键 x 36～160、射击键 x 909～1043（y 307～441），条 x 260～740，两侧各留 ≥100px，不重叠
             GothicUiTheme.ApplyEtchedFrame(coverBar);
             var coverFill = GothicUiTheme.CreatePanel("CoverFill", coverBar.transform,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
@@ -681,12 +698,20 @@ namespace SOA.EditorTools
                     new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
                     new Vector2(-190f + i * 46f, 300f), new Vector2(36f, 36f), GothicUiTheme.IronBorder, GothicUiTheme.GoldTrim);
                 var pipRt = pip.rectTransform; // 移到掩体条上方居中
-                pipRt.anchorMin = pipRt.anchorMax = pipRt.pivot = new Vector2(0.5f, 0f);
-                pipRt.anchoredPosition = new Vector2((i - 1) * 56f, 278f);
-                pipRt.sizeDelta = new Vector2(44f, 44f);   // 掩体条正上方，紧凑排布
+                pipRt.anchorMin = pipRt.anchorMax = new Vector2(0f, 0f);
+                pipRt.pivot = new Vector2(0.5f, 0.5f);
+                // 右下圆形簇（对标参考图）：I 在射击键左下，II / III 沿左侧竖排，FULL BURST 大圆在右下
+                Vector2[] pipCenters = { new Vector2(826f, 352f), new Vector2(726f, 236f), new Vector2(726f, 104f) };
+                pipRt.anchoredPosition = pipCenters[i];
+                pipRt.sizeDelta = new Vector2(112f, 112f);
                 ProceduralSpriteBinding.Bind(pip, ProceduralSpriteKind.Circle, 128);
                 pip.raycastTarget = false;
-                GothicUiTheme.CreateText($"PipLbl_{i}", pip.transform, (i == 0 ? "I" : i == 1 ? "II" : "III"), 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+                string[] pipOwner = { "铁证", "泣环", "烬" };
+                GothicUiTheme.CreateText($"PipLbl_{i}", pip.transform, $"BURST {(i == 0 ? "I" : i == 1 ? "II" : "III")}\n{pipOwner[i]}", 18, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+                var pipRing = GothicUiTheme.CreatePanel($"PipRing_{i}", pip.transform,
+                    Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.FusionAmber);
+                ProceduralSpriteBinding.Bind(pipRing, ProceduralSpriteKind.Ring, 256, thickness: 0.08f);
+                pipRing.raycastTarget = false;
                 burstPips[i] = pip;
             }
             // 7.7 底部三角色头像状态槽 = 分阶 Burst 按钮（NIKKE 式）：按场上站位排列 —— 左 铁证(I) · 中 烬(III) · 右 泣环(II)
@@ -698,14 +723,14 @@ namespace SOA.EditorTools
             var burstOwnerRings = new Image[3];
             var burstOwnerHp = new Image[3];
             string[] defaultOwnerNames = { "铁证", "泣环", "烬" };
-            float[] cardX = { -222f, 222f, 0f };   // 下标 = 阶位 I / II / III（收拢）
+            float[] cardX = { 39f, 236f, 433f };   // 下标 = 阶位 I / II / III：左下一排（铁证 · 泣环 · 烬，对标参考图）
             for (int i = 0; i < 3; i++)
             {
                 string roman = i == 0 ? "I" : i == 1 ? "II" : "III";
                 var ob = GothicUiTheme.CreateButton($"UI08_SquadCard_{roman}", canvasGo.transform,
                     $"{defaultOwnerNames[i]} · BURST {roman}", 18,
-                    new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(cardX[i], 20f), new Vector2(210f, 200f), GothicUiTheme.CardBg, GothicUiTheme.GoldTrim, out var obLbl);
+                    new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                    new Vector2(cardX[i], 56f), new Vector2(178f, 236f), GothicUiTheme.CardBg, GothicUiTheme.GoldTrim, out var obLbl);
                 var lrt = obLbl.rectTransform;                 // 名字 / 阶位放在头像下方
                 lrt.anchorMin = new Vector2(0f, 0f); lrt.anchorMax = new Vector2(1f, 0f); lrt.pivot = new Vector2(0.5f, 0f);
                 lrt.anchoredPosition = new Vector2(0f, 30f); lrt.sizeDelta = new Vector2(-12f, 30f);
@@ -869,7 +894,7 @@ namespace SOA.EditorTools
             StripHud(hso, whistleBtn.gameObject, "whistleBtn", "whistleBtnLabel");                                      // 哨音
             StripHud(hso, autoMonitorRoot.gameObject);                                                                  // 自动招式监视槽（改由三角色头像槽）
             hso.FindProperty("companionAutoSkillSlots").arraySize = 0;
-            StripHud(hso, burstBase.gameObject, "burstBtn", "burstGaugeFill", "burstRingBorder", "burstStageLabel");   // 旧单个 Burst 大圆键（改由三张卡上的充能环）
+            // FULL BURST 大圆键保留：右下角显示共享充能 %，点击 = 交给下一段担当者（与三张头像卡等价）
             StripHud(hso, stickOuter.gameObject);                                                                       // 摇杆盘：Aim Only 直接在下方准星区拖拽
 
             hso.ApplyModifiedPropertiesWithoutUndo();
