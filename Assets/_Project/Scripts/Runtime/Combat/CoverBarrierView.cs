@@ -25,7 +25,8 @@ namespace SOA.Runtime
         [Tooltip("各耐久分级立绘的内容底边 / 顶边（UV y，自下而上）：完好 / 受损 / 濒破 / 碎裂")]
         [SerializeField] Vector2[] tierContentV = { new Vector2(0.197f, 0.72f), new Vector2(0.085f, 0.75f), new Vector2(0.034f, 0.72f), new Vector2(0.034f, 0.6f) };
 
-        readonly System.Collections.Generic.Dictionary<long, Sprite> _segCache = new System.Collections.Generic.Dictionary<long, Sprite>();
+        // 按“整排立绘”引用缓存各块截图（不用 GetInstanceID：Unity 6 已标记过时，警告即编译错误）
+        readonly System.Collections.Generic.Dictionary<Sprite, Sprite[]> _segCache = new System.Collections.Generic.Dictionary<Sprite, Sprite[]>();
         [SerializeField] Sprite intactSprite;       // 完好
         [SerializeField] Sprite damagedSprite;      // 受损
         [SerializeField] Sprite criticalSprite;     // 濒破（炸穿缺口，两截残墙）
@@ -141,8 +142,12 @@ namespace SOA.Runtime
         /// <summary>从整排分级立绘截一节隔离墩（底边对齐地面、底部中心 pivot），缓存复用。</summary>
         Sprite SegmentSprite(Sprite full, int tierIndex, int block)
         {
-            long key = ((long)full.GetInstanceID() << 8) | (uint)(block & 0xff);
-            if (_segCache.TryGetValue(key, out var cached) && cached != null) return cached;
+            if (!_segCache.TryGetValue(full, out var segs) || segs == null)
+            {
+                segs = new Sprite[Mathf.Max(blockSegmentsU.Length, block + 1)];
+                _segCache[full] = segs;
+            }
+            if (block < segs.Length && segs[block] != null) return segs[block];
             var tex = full.texture;
             var fr = full.rect;
             var u = block < blockSegmentsU.Length ? blockSegmentsU[block] : new Vector2(0f, 1f);
@@ -150,7 +155,7 @@ namespace SOA.Runtime
             var rect = new Rect(fr.x + fr.width * u.x, fr.y + fr.height * v.x, fr.width * (u.y - u.x), fr.height * (v.y - v.x));
             var sp = Sprite.Create(tex, rect, new Vector2(0.5f, 0f), full.pixelsPerUnit, 0, SpriteMeshType.FullRect);
             sp.name = full.name + "_seg" + block;
-            _segCache[key] = sp;
+            if (block < segs.Length) segs[block] = sp;
             return sp;
         }
 
