@@ -427,8 +427,20 @@ namespace SOA.Runtime
         void OnTelegraphStart()
         {
             float tele = _combat != null ? _combat.telegraphSeconds : 0.6f;
+            // 落点预警圈：在掩体前的命中位置收缩闪烁，收到中心即出手（看到就该蹲）
+            var warnPos = ImpactPoint(); warnPos.z += 0.7f;   // 掩体迎敌面前方的地面（镜头看得见）
+            var warnColor = IsBoss ? new Color(0.9f, 0.08f, 0.05f, 0.95f) : isElite ? new Color(1f, 0.45f, 0.08f, 0.9f) : new Color(1f, 0.2f, 0.15f, 0.8f);
+            if (Style == MonsterAttackStyle.Spit) warnColor = FxTint(warnColor);
+            WeaponFx.DangerMarker(warnPos, warnColor, IsBoss ? 3.2f : isElite ? 1.6f : 0.9f, tele);
             switch (Style)
             {
+                case MonsterAttackStyle.Spit:
+                {
+                    // 酸囊蓄能：嘴下一团黄绿光鼓胀
+                    float hover = _spriteView != null ? _spriteView.HoverHeight : 0f;
+                    WeaponFx.CoreCharge(transform, Vector3.up * (hover + ViewHeight * 0.42f), FxTint(new Color(1f, 0.5f, 0.15f, 0.9f)), ViewHeight * 0.16f, tele);
+                    break;
+                }
                 case MonsterAttackStyle.BossNova:
                     // 首领起手：胸口核心蓄能高光 + 低频地鸣镜头震
                     WeaponFx.CoreCharge(transform, Vector3.up * ViewHeight * 0.52f, new Color(1f, 0.45f, 0.12f, 1f), ViewHeight * 0.3f, tele + 0.2f);
@@ -448,7 +460,10 @@ namespace SOA.Runtime
             {
                 if (_player == null) return;
                 _player.ReceiveHit(dmg);   // Core：Cover 全额由掩体承受；Aiming 按 cover.aimingAbsorbRatio 分担
-                WeaponFx.HitBurst(impact, new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 1.6f : 0.8f, 0.2f);
+                WeaponFx.HitBurst(impact, Style == MonsterAttackStyle.Spit ? FxTint(new Color(1f, 0.6f, 0.25f, 1f)) : new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 1.6f : 0.8f, 0.2f);
+                // 掩体被打的实感：水泥碎块飞溅 + 灰尘（首领 / 精英更多更猛）
+                WeaponFx.Debris(impact, new Color(0.62f, 0.6f, 0.56f, 1f), IsBoss ? 18 : isElite ? 12 : 7, IsBoss ? 2.2f : 1.3f, IsBoss ? 1.5f : 1f);
+                WeaponFx.HitBurst(impact + Vector3.up * 0.3f, new Color(0.55f, 0.52f, 0.48f, 0.55f), IsBoss ? 2.6f : 1.4f, 0.5f);
                 // 命中小队 / 掩体：不震镜头（受击者自身抖、掩体按耐久下降自己抖）；首领重击仍用顿帧表达分量
                 if (IsBoss || isElite) CombatFeedbackBus.RaiseHitStop(IsBoss ? 0.06f : 0.03f);
             };
@@ -472,31 +487,49 @@ namespace SOA.Runtime
                     _leapTo = to + (flat.sqrMagnitude > 1e-4f ? flat.normalized * reach : Vector3.zero);
                     _leapT = 0f;
                     // 落地后爪击掀起一道贴地裂痕冲向掩体，抵达时在掩体迎敌面爪痕 + 结算（怪物站在中景，不再瞬间“隔空”爪到掩体）
-                    _leapLand = () => WeaponFx.GroundShockwave(transform.position, impact, 26f, 0.9f, false,
-                        () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.35f, 0.2f, 1f), 1.1f); hit(); });
+                    WeaponFx.ImpactRing(to, new Color(0.55f, 0.5f, 0.45f, 0.6f), 1.2f, 0.35f);          // 起跳扬尘
+                    _leapLand = () =>
+                    {
+                        WeaponFx.ImpactRing(transform.position, new Color(0.6f, 0.55f, 0.5f, 0.7f), 1.6f, 0.4f);   // 落地扬尘
+                        WeaponFx.GroundShockwave(transform.position, impact, 26f, 0.9f, false,
+                            () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.35f, 0.2f, 1f), 1.6f); WeaponFx.ClawSlash(impact + Vector3.right * 0.25f, new Color(1f, 0.75f, 0.5f, 0.8f), 1.2f); hit(); });
+                    };
                     break;
                 }
                 case MonsterAttackStyle.Spit:
                 {
                     float hover = _spriteView != null ? _spriteView.HoverHeight : 0f;
                     var mouth = transform.position + Vector3.up * (hover + h * 0.5f) - dir * 0.2f;
-                    WeaponFx.Projectile(mouth, impact, 11f, FxTint(new Color(1f, 0.45f, 0.15f, 0.95f)), 0.55f, 0.35f, hit);
+                    var acid = FxTint(new Color(1f, 0.45f, 0.15f, 0.95f));
+                    WeaponFx.Projectile(mouth, impact, 11f, acid, 0.75f, 0.35f, () =>
+                    {
+                        hit();
+                        WeaponFx.HitBurst(impact, acid, 2.2f, 0.3f);                                 // 酸液泼溅
+                        WeaponFx.Debris(impact, acid, 8, 1.1f, 0.8f);                                // 飞溅液滴
+                        WeaponFx.AcidPuddle(impact + Vector3.forward * 0.6f, acid, 0.9f, 2.2f);      // 掩体迎敌面前留下一滩冒泡酸液
+                    });
                     break;
                 }
                 case MonsterAttackStyle.Smash:
                     _lungePunch = 1f;
-                    WeaponFx.GroundShockwave(transform.position, impact, 9f, 1.5f, false, () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.5f, 0.2f, 1f), 1.4f); hit(); });
+                    WeaponFx.ImpactRing(transform.position, new Color(1f, 0.5f, 0.15f, 0.8f), 2.6f, 0.45f);   // 重拳砸地熔光圈
+                    WeaponFx.Debris(transform.position + Vector3.up * 0.2f, new Color(0.5f, 0.42f, 0.36f, 1f), 10, 1.8f, 1.2f);
+                    WeaponFx.GroundShockwave(transform.position, impact, 9f, 1.5f, false, () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.5f, 0.2f, 1f), 1.8f); hit(); });
                     break;
                 case MonsterAttackStyle.BossNova:
                 {
                     _lungePunch = 1f;
                     WeaponFx.HitBurst(transform.position + Vector3.up * h * 0.52f, new Color(1f, 0.5f, 0.15f, 1f), h * 0.55f, 0.35f);
+                    WeaponFx.ImpactRing(transform.position, new Color(1f, 0.35f, 0.08f, 0.9f), 6f, 0.6f);     // 双拳砸地：大熔光环
+                    WeaponFx.Debris(transform.position + Vector3.up * 0.3f, new Color(0.35f, 0.25f, 0.2f, 1f), 22, 3f, 1.8f);
+                    CombatFeedbackBus.RaiseCameraShake(0.32f, 0.35f);                                         // 首领砸地：远处震源，镜头大震
                     WeaponFx.GroundShockwave(transform.position, impact, 7f, 2.8f, false, hit);
                     // 弹幕：三团熔岩火球砸向掩体线（纯表现，伤害只随冲击波结算一次）
                     for (int i = -1; i <= 1; i++)
                     {
                         var p = impact + new Vector3(i * 1.6f, 0f, 0f);
-                        WeaponFx.Projectile(transform.position + Vector3.up * h * 0.75f, p, 9f + i, new Color(1f, 0.4f, 0.1f, 0.95f), 0.8f, 1.2f, null);
+                        WeaponFx.Projectile(transform.position + Vector3.up * h * 0.75f, p, 9f + i, new Color(1f, 0.4f, 0.1f, 0.95f), 1.1f, 1.2f,
+                            () => WeaponFx.AcidPuddle(p + Vector3.forward * 0.7f, new Color(1f, 0.35f, 0.05f, 1f), 1.1f, 2.5f));   // 熔岩火球落地留一滩熔岩
                     }
                     break;
                 }
