@@ -53,6 +53,10 @@ namespace SOA.EditorTools
                     return Finish(log, false);
                 }
 
+                // 0) 运行时 Shader 集合 + 变体保留材质（否则真机上立绘 Shader 变体被剔除 → 粉色 / 黑块）
+                var shaderSet = RenderPipelineSetup.CreateOrUpdateShaderSet(UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline != null);
+                log.AppendLine($"Shader：lit={(shaderSet.lit != null ? shaderSet.lit.name : "null")} unlit={(shaderSet.unlit != null ? shaderSet.unlit.name : "null")} sprite={(shaderSet.sprite != null ? shaderSet.sprite.name : "null")}  变体保留材质 {shaderSet.keepVariants?.Length ?? 0}");
+
                 // 1) 先按当前代码重建沙盒场景与 HUD 预制体（确保最新 HUD / 掩体 / 镜头参数已保存进场景）
                 if (rebuildScene)
                 {

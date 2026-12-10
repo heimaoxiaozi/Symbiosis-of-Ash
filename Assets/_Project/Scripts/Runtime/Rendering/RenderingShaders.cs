@@ -21,6 +21,8 @@ namespace SOA.Runtime
         public Shader unlit;
         [Tooltip("飘字等 Sprite（URP: Universal Render Pipeline/Unlit；内置管线: Sprites/Default）")]
         public Shader sprite;
+        [Tooltip("变体保留材质：与运行时立绘材质同一组关键字（Cutout + 自发光 + 关高光 / 反射），被本资源引用后打包不会剔除这些 Shader 变体")]
+        public Material[] keepVariants;
 
         public static RenderingShaders Current { get; set; }
     }
