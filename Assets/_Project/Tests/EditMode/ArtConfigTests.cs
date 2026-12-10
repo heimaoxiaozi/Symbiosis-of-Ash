@@ -210,6 +210,40 @@ namespace SOA.Tests
         }
 
         [Test]
+        public void MutantRoster_HasPairedSprites_AndSandboxEncounter()
+        {
+            // 变异种 4 怪：常态 + 攻击整图同尺寸（PoseSprites_MatchBodySize 覆盖），攻击图为自由构图；
+            // 立绘 .meta 统一 BottomCenter（alignment 7）站地脚点；enc_mutant_sandbox 三波混编
+            var db = TestConfig.Load();
+            var root = FindSpritesRoot();
+            var expect = new[]
+            {
+                ("mob_mutant_crawler", "enemy_crawler", Locomotion.Quadruped),
+                ("mob_bone_carapace", "enemy_bonecarapace", Locomotion.Biped),
+                ("mob_bone_flyer", "enemy_boneflyer", Locomotion.Hover),
+                ("boss_devourer", "boss_devourer", Locomotion.Biped),
+            };
+            foreach (var (key, file, loco) in expect)
+            {
+                var a = db.Art(key);
+                Assert.That(a.sprite, Is.EqualTo($"Characters/{file}.png"), key);
+                Assert.That(a.attackSprite, Is.EqualTo($"Characters/{file}_attack.png"), key);
+                Assert.That(a.attackPoseFreeform, Is.True, key + "：正面攻击整图与本体构图不同");
+                Assert.That(a.rig.locomotion, Is.EqualTo(loco), key);
+                foreach (var rel in new[] { a.sprite, a.attackSprite })
+                    Assert.That(File.ReadAllText(Path.Combine(root, rel) + ".meta"), Does.Contain("alignment: 7"), rel + " 必须 BottomCenter");
+            }
+            Assert.That(db.Art("mob_bone_flyer").rig.hoverHeight, Is.GreaterThan(0f), "骨翼飞行怪要悬空");
+            Assert.That(db.Monster("boss_devourer").rank, Is.EqualTo(MonsterRank.Boss));
+            Assert.That(db.Monster("mob_bone_carapace").rank, Is.EqualTo(MonsterRank.Elite));
+
+            var enc = db.Raw.encounters.Find(e => e.encounterId == "enc_mutant_sandbox");
+            Assert.That(enc, Is.Not.Null);
+            Assert.That(enc.waves.Count, Is.EqualTo(3));
+            Assert.That(enc.waves[2].monsters[0].monsterId, Is.EqualTo("boss_devourer"));
+        }
+
+        [Test]
         public void PoseSprites_MatchBodySize()
         {
             // 姿态整图共用本体的蒙皮网格与 rig，必须与本体同尺寸（同一裁切框对齐），否则换图时会错位 / 拉伸

@@ -45,6 +45,8 @@ namespace SOA.Runtime
             public Texture2D coverTexture;
             [Tooltip("可选：出手 / 空手姿态整图（与本体同尺寸同对齐，如 qihuan_throw_release）")]
             public Texture2D attackTexture;
+            [Tooltip("攻击图与本体构图不同（怪物整图攻击姿态）：显示时部位骨骼动作归零")]
+            public bool attackPoseFreeform;
             [Tooltip("可选：爆发过载姿态整图（Burst / Full Burst 期间，如 ash_burst_overload）")]
             public Texture2D burstTexture;
             [Tooltip("可选：命中爆裂特效贴图（如 vfx_purple_lightning_burst）")]

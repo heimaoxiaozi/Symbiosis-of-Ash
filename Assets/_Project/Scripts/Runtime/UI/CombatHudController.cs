@@ -647,6 +647,33 @@ namespace SOA.Runtime
             }
         }
 
+        const int BossBarSegments = 5;   // 首领分段血条：5 段（4 条刻度），纯表现，不影响 Core 结算
+        bool _bossTicksBuilt;
+
+        /// <summary>在 bossBarFill 上铺等分刻度格（NIKKE 式分段血条）。只建一次，随血条父节点缩放。</summary>
+        void EnsureBossBarTicks()
+        {
+            if (_bossTicksBuilt || bossBarFill == null) return;
+            _bossTicksBuilt = true;
+            var parent = bossBarFill.rectTransform.parent as RectTransform;
+            if (parent == null) return;
+            for (int i = 1; i < BossBarSegments; i++)
+            {
+                var go = new GameObject($"BossTick_{i}", typeof(RectTransform), typeof(Image));
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(parent, false);
+                float x = (float)i / BossBarSegments;
+                rt.anchorMin = new Vector2(x, 0f);
+                rt.anchorMax = new Vector2(x, 1f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = new Vector2(3f, 0f);
+                rt.anchoredPosition = Vector2.zero;
+                var img = go.GetComponent<Image>();
+                img.color = new Color(0.05f, 0.03f, 0.03f, 0.85f);
+                img.raycastTarget = false;
+            }
+        }
+
         void UpdateBossBar()
         {
             if (bossBarRoot == null) return;
@@ -663,6 +690,7 @@ namespace SOA.Runtime
 
             if (bossBarFill != null)
             {
+                EnsureBossBarTicks();
                 bossBarFill.fillAmount = target.HpRatio;
                 bossBarFill.color = target.IsBoss ? GothicUiTheme.ErrorCrimson : GothicUiTheme.FusionAmber;
             }

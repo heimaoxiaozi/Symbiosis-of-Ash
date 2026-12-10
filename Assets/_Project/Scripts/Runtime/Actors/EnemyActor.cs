@@ -108,6 +108,8 @@ namespace SOA.Runtime
                 _cooldown = attackInterval;
                 LastAttackTime = Time.time;
                 _view?.TriggerAttack(_player.transform.position);
+                // 攻击姿态整图（art.json attackSprite，如 enemy_crawler_attack）；没有攻击图时无事发生
+                (_view as IWeaponMountView)?.PulsePose(ActorPose.Attack, Mathf.Clamp(attackInterval * 0.4f, 0.35f, 0.7f));
                 _player.ReceiveHit(attackDamage);
             }
         }

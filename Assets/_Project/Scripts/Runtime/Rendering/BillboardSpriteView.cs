@@ -524,7 +524,11 @@ namespace SOA.Runtime
             bool weaponAway = _handEmpty && _rig.attackTexture != null;
             if (_coverBlend > 0.45f && _rig.coverTexture != null && !weaponAway) { want = _rig.coverTexture; _poseRig = 0f; }
             else if (burst && _rig.burstTexture != null) { want = _rig.burstTexture; _poseRig = 0f; }
-            else if ((attack || burst) && _rig.attackTexture != null) want = _rig.attackTexture; // 无爆发图时降级为出手图
+            else if ((attack || burst) && _rig.attackTexture != null)
+            {
+                want = _rig.attackTexture;                                   // 无爆发图时降级为出手图
+                if (_rig.attackPoseFreeform) _poseRig = 0f;                  // 怪物整图攻击姿态：构图不同，骨骼动作归零
+            }
             if (want == _shownTex) return;
             _shownTex = want;
             if (_mat.HasProperty(s_baseMap)) _mat.SetTexture(s_baseMap, want);

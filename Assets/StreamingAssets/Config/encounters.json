@@ -19,7 +19,11 @@
     { "id": "mob_spire_acolyte", "nameZh": "黑日侍祭", "nameEn": "Black Sun Acolyte", "rank": "Normal", "homeZone": "zone5_black_sun_spire", "baseHp": 100, "baseAttack": 14, "dropTableId": "dt_spire_trash" },
     { "id": "mob_spire_herald", "nameZh": "蚀日先驱", "nameEn": "Eclipse Herald", "rank": "Elite", "homeZone": "zone5_black_sun_spire", "baseHp": 300, "baseAttack": 26, "dropTableId": "dt_spire_elite" },
     { "id": "boss_black_sun_herald", "nameZh": "蚀日先驱者", "nameEn": "Void-Eclipse Harbinger", "rank": "Boss", "homeZone": "zone5_black_sun_spire", "baseHp": 2200, "baseAttack": 52, "dropTableId": "dt_boss_blacksun" },
-    { "id": "boss_mother_hive_empress", "nameZh": "蚀日母巢之皇", "nameEn": "Mother-Hive Empress", "rank": "Boss", "homeZone": "zone5_black_sun_spire", "baseHp": 3200, "baseAttack": 60, "dropTableId": "dt_boss_mother_hive" }
+    { "id": "boss_mother_hive_empress", "nameZh": "蚀日母巢之皇", "nameEn": "Mother-Hive Empress", "rank": "Boss", "homeZone": "zone5_black_sun_spire", "baseHp": 3200, "baseAttack": 60, "dropTableId": "dt_boss_mother_hive" },
+    { "id": "mob_mutant_crawler", "nameZh": "畸变爬行者", "nameEn": "Mutant Crawler", "rank": "Normal", "homeZone": "zone1_rust_overpass", "baseHp": 70, "baseAttack": 9, "dropTableId": "dt_rust_trash" },
+    { "id": "mob_bone_flyer", "nameZh": "骨翼飞行怪", "nameEn": "Bonewing Flyer", "rank": "Normal", "homeZone": "zone1_rust_overpass", "baseHp": 55, "baseAttack": 10, "dropTableId": "dt_rust_trash" },
+    { "id": "mob_bone_carapace", "nameZh": "骨甲重装", "nameEn": "Bone Carapace", "rank": "Elite", "homeZone": "zone1_rust_overpass", "baseHp": 260, "baseAttack": 20, "dropTableId": "dt_rust_elite" },
+    { "id": "boss_devourer", "nameZh": "畸变巨兽·暴吞者", "nameEn": "The Devourer", "rank": "Boss", "homeZone": "zone1_rust_overpass", "baseHp": 1400, "baseAttack": 40, "dropTableId": "dt_boss_rust" }
   ],
   "dropTables": [
     {
@@ -262,6 +266,18 @@
         { "waveId": "w2", "trigger": "AfterDelay", "spawnDelay": 8, "isElite": true, "monsters": [ { "monsterId": "mob_rust_brute", "count": 1 } ] }
       ],
       "completionDropTableId": "dt_outpost_completion"
+    },
+    {
+      "encounterId": "enc_mutant_sandbox",
+      "zoneId": "zone1_rust_overpass",
+      "nameZh": "变异种沙盒·三波混编",
+      "clearCondition": "BossDefeated",
+      "waves": [
+        { "waveId": "w1", "trigger": "Immediate", "formation": "Arc", "spawnStagger": 0.25, "depthBias": 0.55, "monsters": [ { "monsterId": "mob_mutant_crawler", "count": 3 }, { "monsterId": "mob_bone_flyer", "count": 2 } ] },
+        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "formation": "Flank", "spawnStagger": 0.3, "depthBias": 0.5, "monsters": [ { "monsterId": "mob_bone_carapace", "count": 1 }, { "monsterId": "mob_mutant_crawler", "count": 2 }, { "monsterId": "mob_bone_flyer", "count": 1 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_devourer", "count": 1 } ] }
+      ],
+      "completionDropTableId": ""
     }
   ]
 }
