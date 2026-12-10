@@ -1,0 +1,34 @@
+# 手补的 Unity / Newtonsoft API（格式同 unity-api.txt）。存根里缺、但 Unity 里确实存在的 API 写在这里。
+# 编译检查报“缺存根”时，把对应签名补一行即可；--gen 重新生成时不会覆盖本文件。
+# 常量（编译成字面量，元数据里没有引用）
+M|UnityEngine.Mathf|public const float PI = 3.14159274f;
+M|UnityEngine.Mathf|public const float Deg2Rad = 0.0174532924f;
+M|UnityEngine.Mathf|public const float Rad2Deg = 57.29578f;
+M|UnityEngine.Mathf|public const float Infinity = float.PositiveInfinity;
+M|UnityEngine.Mathf|public const float NegativeInfinity = float.NegativeInfinity;
+M|UnityEngine.Mathf|public static readonly float Epsilon;
+# 只在源码里当枚举常量用的类型
+T|UnityEngine|enum|UnityEngine.Rendering.RenderQueue|
+E|UnityEngine.Rendering.RenderQueue|Background = 1000
+E|UnityEngine.Rendering.RenderQueue|Geometry = 2000
+E|UnityEngine.Rendering.RenderQueue|AlphaTest = 2450
+E|UnityEngine.Rendering.RenderQueue|GeometryLast = 2500
+E|UnityEngine.Rendering.RenderQueue|Transparent = 3000
+E|UnityEngine.Rendering.RenderQueue|Overlay = 4000
+T|UnityEngine|enum|UnityEngine.SpriteAlignment|
+E|UnityEngine.SpriteAlignment|Center = 0
+E|UnityEngine.SpriteAlignment|TopLeft = 1
+E|UnityEngine.SpriteAlignment|TopCenter = 2
+E|UnityEngine.SpriteAlignment|TopRight = 3
+E|UnityEngine.SpriteAlignment|LeftCenter = 4
+E|UnityEngine.SpriteAlignment|RightCenter = 5
+E|UnityEngine.SpriteAlignment|BottomLeft = 6
+E|UnityEngine.SpriteAlignment|BottomCenter = 7
+E|UnityEngine.SpriteAlignment|BottomRight = 8
+E|UnityEngine.SpriteAlignment|Custom = 9
+# 扩展方法（ImageConversion）：按实例方法近似
+M|UnityEngine.Texture2D|public bool LoadImage(byte[] p0) => throw null;
+M|UnityEngine.Texture2D|public bool LoadImage(byte[] p0, bool p1) => throw null;
+M|UnityEngine.Texture2D|public byte[] EncodeToPNG() => throw null;
+# Unity 6.x 已“过时且报错”的 API：保留声明并标 error，误用时与 Unity 一样编译失败
+M|UnityEngine.Object|[global::System.Obsolete("Unity 6.x: GetInstanceID is obsolete (error). Use your own key or GetEntityId.", true)] public int GetInstanceID() => throw null;
