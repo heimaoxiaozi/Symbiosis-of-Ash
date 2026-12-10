@@ -274,16 +274,19 @@ namespace SOA.EditorTools
                 // 三块共用同一套耐久分级立绘，由 CoverBarrierView 统一切图 / 受损抖动。全部在小队身后，深度测试保证人物压在掩体前。
                 var barrierGo = new GameObject("CoverBarrierSprite");
                 barrierGo.transform.SetParent(root.transform, false);
-                // 前后两排的遮挡层次：
-                //   前排 烬（z 0）——前面没有掩体，完整露出；
-                //   后排 铁证 / 泣环（z FlankOffsetZ）——各自躲在一节矮墩后面（墩在她们与镜头之间），下半身被墩挡住；
-                //   中墩在烬的右后方（比后排更远），从烬和泣环之间露出，补足纵深。
-                // 每块各取整排立绘里的一节混凝土隔离墩（CoverBarrierView 截取 + 按 blockHeights 等比缩放）。
+                // 掩体布局（“前”= 靠近怪物，“后”= 靠近镜头 / 玩家）：
+                //   靠怪物一侧（前）：铁证、泣环身后各一块较高掩体（左断墙 / 沙袋墙），从两人肩背后露出，人物压在掩体前；
+                //                     中断柱在烬与泣环之间最远处，最高；
+                //   靠玩家一侧（后）：铁证、泣环与镜头之间各一块收窄矮掩体，只挡她们的小腿 / 脚；
+                //   烬在最靠玩家的位置，身前不放掩体，完整露出。
+                // 每块用独立掩体美术（4 级耐久），由 CoverBarrierView 统一切图 / 受损抖动；缺图回退整排立绘截段。
                 var blocks = new[]
                 {
-                    new { name = "CoverBlock_Left",   x = -FlankOffsetX - 0.1f, z = FlankOffsetZ - 0.45f },
-                    new { name = "CoverBlock_Center", x = 1.15f,                z = FlankOffsetZ + 1.3f },   // 更远更高：断柱从烬与泣环之间、泣环肩后露出
-                    new { name = "CoverBlock_Right",  x = FlankOffsetX + 0.1f,  z = FlankOffsetZ - 0.45f },
+                    new { name = "CoverBlock_LeftFar",   art = "left",   x = -FlankOffsetX - 0.25f, z = FlankOffsetZ + 0.65f, h = 2.4f, w = 0.85f },
+                    new { name = "CoverBlock_Center",    art = "center", x = 1.15f,                 z = FlankOffsetZ + 1.3f,  h = 3.6f, w = 1f },
+                    new { name = "CoverBlock_RightFar",  art = "right",  x = FlankOffsetX + 0.3f,   z = FlankOffsetZ + 0.65f, h = 1.9f, w = 0.8f },
+                    new { name = "CoverBlock_LeftNear",  art = "right",  x = -FlankOffsetX - 0.1f,  z = FlankOffsetZ - 0.45f, h = 1.1f, w = 0.59f },
+                    new { name = "CoverBlock_RightNear", art = "left",   x = FlankOffsetX + 0.1f,   z = FlankOffsetZ - 0.45f, h = 1.2f, w = 0.59f },
                 };
                 var renderers = new SpriteRenderer[blocks.Length];
                 for (int b = 0; b < blocks.Length; b++)
@@ -292,7 +295,7 @@ namespace SOA.EditorTools
                     bgo.transform.SetParent(barrierGo.transform, false);
                     var bsr = bgo.AddComponent<SpriteRenderer>();
                     bsr.sprite = intact;
-                    bsr.sortingOrder = 2 - b % 2;   // 中块离镜头更近，排序上也在两侧块之前
+                    bsr.sortingOrder = blocks[b].z < FlankOffsetZ ? 3 : 1;   // 靠镜头的矮掩体排在前（深度测试为主，排序只作兜底）
                     bsr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     bsr.receiveShadows = false;
                     bgo.transform.position = new Vector3(blocks[b].x, 0f, blocks[b].z);   // 底部中心 pivot 立于地面；缩放由 CoverBarrierView 按块高度设定
@@ -304,14 +307,18 @@ namespace SOA.EditorTools
                     LoadBarrierSprite("cover_barrier_damaged"),
                     LoadBarrierSprite("cover_barrier_critical"),
                     LoadBarrierSprite("cover_barrier_shattered"));
-                // 三块独立美术（各 4 级耐久）：左 = 带钢筋的断墙，中 = L 形断柱，右 = 沙袋矮墙；缺图时自动回退整排立绘截段
-                string[] blockArt = { "left", "center", "right" }, tierArt = { "intact", "damaged", "critical", "shattered" };
-                var tierSprites = new Sprite[blockArt.Length * 4];
-                for (int b = 0; b < blockArt.Length; b++)
+                string[] tierArt = { "intact", "damaged", "critical", "shattered" };
+                var tierSprites = new Sprite[blocks.Length * 4];
+                var heights = new float[blocks.Length];
+                var widths = new float[blocks.Length];
+                for (int b = 0; b < blocks.Length; b++)
+                {
                     for (int t = 0; t < 4; t++)
-                        tierSprites[b * 4 + t] = LoadBarrierSprite($"cover_{blockArt[b]}_{tierArt[t]}");
-                // 左断墙 / 中断柱 / 右沙袋墙：完好态高度（米）+ 横向宽度倍率（后排两侧总宽收到原来约 50%：高 ×0.85、宽再压 0.59）
-                barrierView.SetBlockArt(tierSprites, new[] { 1.7f, 3.6f, 1.3f }, new[] { 0.59f, 1f, 0.59f });
+                        tierSprites[b * 4 + t] = LoadBarrierSprite($"cover_{blocks[b].art}_{tierArt[t]}");
+                    heights[b] = blocks[b].h;
+                    widths[b] = blocks[b].w;
+                }
+                barrierView.SetBlockArt(tierSprites, heights, widths);
                 // 有掩体立绘时隐藏灰墙占位块与铁锈顶沿（只留节点作尺寸基准）：
                 // 顶沿是铁锈橙色、比立绘宽一截，会从立绘上沿和两端露出成“橙色残留色块”。
                 // 掩体在小队身后，不再需要灰墙做深度遮挡。
