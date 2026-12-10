@@ -113,6 +113,19 @@ namespace SOA.Core.Combat
             return flags;
         }
 
+        /// <summary>
+        /// 受击击退倍率：首领霸体不后退（否则被持续火力一路推远、迟迟不出招，反而更好打）；精英只微退；普通怪全额。
+        /// </summary>
+        public static float KnockbackScale(MonsterRank rank)
+        {
+            switch (rank)
+            {
+                case MonsterRank.Boss: return 0f;
+                case MonsterRank.Elite: return 0.35f;
+                default: return 1f;
+            }
+        }
+
         static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 }

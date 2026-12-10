@@ -587,7 +587,8 @@ namespace SOA.Runtime
                 var push = (transform.position - _player.transform.position);
                 push.y = 0f;
                 if (push.sqrMagnitude > 0.01f)
-                    _knockVel += push.normalized * (isCritical ? 3.2f : 1.3f);   // 冲量：约 0.1s 内滑退 0.35 / 0.14m 再停稳
+                    _knockVel += push.normalized * (isCritical ? 3.2f : 1.3f)   // 冲量：约 0.1s 内滑退 0.35 / 0.14m 再停稳
+                                 * MonsterStaging.KnockbackScale(IsBoss ? MonsterRank.Boss : (isElite ? MonsterRank.Elite : MonsterRank.Normal)));   // 首领不后退
             }
 
             if (!IsAlive) Die();

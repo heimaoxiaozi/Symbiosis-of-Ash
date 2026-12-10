@@ -113,5 +113,13 @@ namespace SOA.Tests
             var c = TestConfig.Load().Combat;
             Assert.That(c.fire.autoAimRadius, Is.GreaterThanOrEqualTo(36f + 6f + 5f));
         }
+
+        [Test]
+        public void Boss_IsNotKnockedBack()
+        {
+            Assert.That(MonsterStaging.KnockbackScale(MonsterRank.Boss), Is.EqualTo(0f), "首领霸体：受击不后退");
+            Assert.That(MonsterStaging.KnockbackScale(MonsterRank.Elite), Is.InRange(0.01f, 0.5f));
+            Assert.That(MonsterStaging.KnockbackScale(MonsterRank.Normal), Is.EqualTo(1f));
+        }
     }
 }
