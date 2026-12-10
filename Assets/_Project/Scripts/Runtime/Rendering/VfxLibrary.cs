@@ -44,6 +44,51 @@ namespace SOA.Runtime
         /// 镜头震动统一由本作 CombatFeedbackBus 控制：生成时把该实例 CFXR_Effect.cameraShake.enabled 关掉。
         /// 按组件名取、反射改字段，素材包没导入也不会编译失败（不扫 AppDomain，Unity 会对此报 UAC0005 警告）。
         /// </summary>
+        // ---- 对象池：每种特效一组实例，播完（CFXR clearBehavior=Disable 自动停用）就复用，不再每发子弹 Instantiate / Destroy ----
+        const int MaxPerPrefab = 24;
+        readonly Dictionary<GameObject, List<GameObject>> _pool = new Dictionary<GameObject, List<GameObject>>();
+
+        GameObject Acquire(Entry e)
+        {
+            if (!_pool.TryGetValue(e.prefab, out var list)) _pool[e.prefab] = list = new List<GameObject>(8);
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                var g = list[i];
+                if (g == null) { list.RemoveAt(i); continue; }      // 换场景被销毁
+                if (!g.activeSelf) return g;
+            }
+            if (list.Count >= MaxPerPrefab) return null;
+            var go = Instantiate(e.prefab);
+            go.SetActive(false);
+            PrepareInstance(go, e);
+            list.Add(go);
+            return go;
+        }
+
+        /// <summary>新实例一次性设置：粒子随层级缩放、染色、关掉素材自带镜头震动、播完停用而不是销毁（回池）。</summary>
+        static void PrepareInstance(GameObject go, Entry e)
+        {
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = ps.main;
+                main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                if (e.tint != Color.white)
+                {
+                    var sc = main.startColor;
+                    main.startColor = sc.mode == ParticleSystemGradientMode.Color ? new ParticleSystem.MinMaxGradient(sc.color * e.tint) : new ParticleSystem.MinMaxGradient(e.tint);
+                }
+            }
+            DisablePackCameraShake(go);
+            bool handled = false;
+            foreach (var c in go.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (c == null || c.GetType().Name != "CFXR_Effect") continue;
+                var f = c.GetType().GetField("clearBehavior");
+                if (f != null && f.FieldType.IsEnum) { f.SetValue(c, Enum.ToObject(f.FieldType, 1)); handled = true; }   // ClearBehavior.Disable
+            }
+            if (!handled) go.AddComponent<VfxAutoDisable>();   // 非 CFXR 素材：粒子全部播完后自己停用回池
+        }
+
         static void DisablePackCameraShake(GameObject go)
         {
             foreach (var c in go.GetComponentsInChildren<MonoBehaviour>(true))
@@ -75,21 +120,11 @@ namespace SOA.Runtime
             if (lib._last.TryGetValue(key, out var t) && now - t < e.minInterval) return true;
             lib._last[key] = now;
 
-            var go = Instantiate(e.prefab, pos, Quaternion.identity);
-            DisablePackCameraShake(go);
+            var go = lib.Acquire(e);
+            if (go == null) return true;                 // 该特效同时在场的实例已达上限：跳过这一个（不叠程序特效）
+            go.transform.SetPositionAndRotation(pos, Quaternion.identity);
             go.transform.localScale = Vector3.one * (e.scale * scaleMul);
-            // 素材默认多为 Local 缩放：改成随层级缩放，transform 放大才对粒子生效
-            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
-            {
-                var main = ps.main;
-                main.scalingMode = ParticleSystemScalingMode.Hierarchy;
-                if (e.tint != Color.white)
-                {
-                    var sc = main.startColor;
-                    main.startColor = sc.mode == ParticleSystemGradientMode.Color ? new ParticleSystem.MinMaxGradient(sc.color * e.tint) : new ParticleSystem.MinMaxGradient(e.tint);
-                }
-            }
-            Destroy(go, 5f);   // 兜底：素材自带播完自毁，这里防止循环型粒子残留
+            go.SetActive(true);                           // 粒子 playOnAwake → 重新播放；CFXR 播完自己 SetActive(false) 回池
             return true;
         }
     }
