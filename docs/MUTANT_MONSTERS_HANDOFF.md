@@ -126,3 +126,20 @@ dotnet run --project tools/CoreTests -c Release
 - [ ] 顶部血条**仅**暴吞者（首领）出现；爬行者/飞行怪/骨甲精英均无血条。
 - [ ] w3 暴吞者 + 杂兵纵列推进；Boss 远景循环大招，掩体承伤明显。
 - [ ] 挂接差分图后：起手/出手瞬间本体由常态图换到攻击姿态图，收招/硬直切回常态图。
+
+---
+
+## 6. 实机反馈修复（2026-12-10，`claude/mutant-combat-feel`）
+
+- **首领压迫感**：`boss_devourer` `rig.worldHeight` 4.2 → 5.4（× 首领体型 2.15）；起手时胸口核心蓄能高光（`WeaponFx.CoreCharge`）+ 地鸣镜头震，
+  起手 / 出手期间立绘前倾放大（`BillboardSpriteView.SetAirborne` 的 scale），出手瞬间再冲一下。
+- **爬行者跳跃感**：`Lunge` 风格推进时一跳一跳（2.4 次/秒，腾空加速、落地减速）；出手为抛物线跃扑（滞空 0.42s、最远 2.4m），落地才爪击结算。
+  只改 RigRoot 高度，脚底投影留在地面。
+- **攻击特效 + 扣 COVER**：出手按 `style` 出特效，命中才结算伤害——Lunge 爪痕 / Spit 火团弹道 / Smash 贴地熔岩冲击波 + 爪痕 /
+  BossNova 冲击波 + 三团熔岩弹幕；落点为本怪正前方掩体迎敌面（`CoverLineFitter.WallZ`）。
+  Core 规则：`combat.cover.aimingAbsorbRatio`（0.5）——掩体在小队与敌群之间，Aiming 探身时也替小队挡一半，Cover 时全挡；设 0 恢复旧行为。
+- **橙色残留色块**：战斗沙盒移除安全屋篝火（橙色自发光球 + 暖色点光，位于左前方）；有掩体立绘时隐藏灰墙占位块与铁锈顶沿。
+- **泣环环刃飞行**：出手缓起（不再整块突飞）、斜置圆盘自旋 + 章动摆动、紫电残影（`WeaponFx.Ghost`）+ 沿途电火花、
+  瞄准目标立绘躯干中心（含悬空高度，`BillboardSpriteView.HoverHeight`），命中顿帧衔接紫电爆裂与跳字；离手 / 接刃大小过渡。
+- **铁证冲击波不再“橙色圆环乱飞”**：`WeaponFx.GroundShockwave` 改为砸点地面冲击环原地展开（`ImpactRing`）→ 熔岩裂痕沿地面逐段点亮（原地火星）
+  → 落点再展开一圈冲击环；没有任何移动的圆环，所有临时物体寿命结束即销毁。怪物重砸 / 首领震波共用同一实现。

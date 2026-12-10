@@ -31,6 +31,11 @@ namespace SOA.Runtime
 
         public void Configure(float top, float z) { designTop = top; wallZ = z; }
 
+        /// <summary>掩体墙所在世界 Z（怪物攻击落点用）。</summary>
+        public float WallZ => wallZ;
+        /// <summary>当前墙顶世界高度（米）。</summary>
+        public float WallTop => designTop * transform.localScale.y;
+
         void LateUpdate()
         {
             var cam = Camera.main;

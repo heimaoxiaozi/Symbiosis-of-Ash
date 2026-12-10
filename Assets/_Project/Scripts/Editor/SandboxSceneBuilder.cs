@@ -189,7 +189,8 @@ namespace SOA.EditorTools
             moon.shadows = LightShadows.Soft;
             moon.shadowStrength = 0.70f; // 阴影清晰但不纯黑，脚底站位空间可读
 
-            // 战斗沙盒不放安全屋篝火（橙色自发光球 + 暖色点光会在左侧掩体与角色脚下留下橙色色块）；CampfireFlicker 留给安全屋场景。
+            // 战斗沙盒不放安全屋篝火：原篝火（橙色自发光球 + 暖色点光，位于左前方 (-4.2, 0, -2.5)）会在左侧掩体与
+            // 角色脚下留下一大块橙色色块。篝火只属于安全屋场景（CampfireFlicker 组件保留，供安全屋使用）。
         }
 
         // ======================= 2.5D 角色与怪物 =======================
@@ -270,6 +271,11 @@ namespace SOA.EditorTools
                     LoadBarrierSprite("cover_barrier_damaged"),
                     LoadBarrierSprite("cover_barrier_critical"),
                     LoadBarrierSprite("cover_barrier_shattered"));
+                // 有掩体立绘时隐藏灰墙占位块与铁锈顶沿（只留节点作尺寸基准）：
+                // 顶沿是铁锈橙色、比立绘宽一截，会从立绘上沿和两端露出成“橙色残留色块”。
+                // 掩体在小队身后，不再需要灰墙做深度遮挡。
+                wall.GetComponent<MeshRenderer>().enabled = false;
+                lip.GetComponent<MeshRenderer>().enabled = false;
             }
             else
             {

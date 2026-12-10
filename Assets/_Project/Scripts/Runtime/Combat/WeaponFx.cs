@@ -112,37 +112,85 @@ namespace SOA.Runtime
             Runner.StartCoroutine(ShockwaveRoutine(from, to, speed, width, fullBurst, onArrive));
         }
 
+        /// <summary>
+        /// 贴地冲击波（铁证砸击 / 怪物重砸 / 首领震波）：不再让圆环当投射物飞出去——
+        ///   ① 砸点处地面圆环原地展开扩散（弹坑）；② 一道熔岩裂痕沿地面向落点“烧”过去（只在路径上留下原地淡出的火星，没有移动的圆环）；
+        ///   ③ 落点处再展开一圈冲击环 + 爆闪，然后回调结算。所有临时物体在各自寿命结束时销毁。
+        /// </summary>
         static IEnumerator ShockwaveRoutine(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive)
         {
             from.y = 0.03f; to.y = 0.03f;
             float dist = Vector3.Distance(from, to);
             float dur = Mathf.Clamp(dist / Mathf.Max(1f, speed), 0.12f, 1.2f);
             var lava = fullBurst ? new Color(0.95f, 0.45f, 1f, 0.95f) : new Color(1f, 0.42f, 0.10f, 0.95f);
-            var ring = NewSprite("Shockwave", RuntimeSpriteFactory.GetCircleSprite(256, 0.22f), lava, 26);
-            var core = NewSprite("ShockwaveCore", RuntimeSpriteFactory.GetSoftGlowSprite(96), new Color(1f, 0.8f, 0.4f, 0.8f), 27);
-            ring.transform.rotation = core.transform.rotation = Quaternion.Euler(90f, 0f, 0f); // 平铺地面
+            ImpactRing(from, lava, width * 1.1f, 0.3f);                       // ① 砸点弹坑
             float t = 0f, sparkTimer = 0f;
             while (t < dur)
             {
                 t += Time.deltaTime;
                 float k = Mathf.Clamp01(t / dur);
                 var p = Vector3.Lerp(from, to, k);
-                ring.transform.position = p; core.transform.position = p + Vector3.up * 0.02f;
-                float s = width * Mathf.Lerp(0.6f, 1.25f, k);
-                ring.transform.localScale = new Vector3(s, s, 1f);
-                core.transform.localScale = new Vector3(s * 0.7f, s * 0.7f, 1f);
                 sparkTimer -= Time.deltaTime;
-                if (sparkTimer <= 0f)
+                if (sparkTimer <= 0f)                                          // ② 裂痕：原地火星，逐段点亮
                 {
-                    sparkTimer = 0.035f;
-                    HitBurst(p + new Vector3(UnityEngine.Random.Range(-0.3f, 0.3f), 0.1f, 0f), lava, width * 0.35f, 0.25f);
+                    sparkTimer = 0.03f;
+                    var side = new Vector3(UnityEngine.Random.Range(-0.18f, 0.18f) * width, 0.06f, 0f);
+                    HitBurst(p + side, lava, width * 0.32f, 0.3f);
                 }
                 yield return null;
             }
-            UnityEngine.Object.Destroy(ring.gameObject);
-            UnityEngine.Object.Destroy(core.gameObject);
+            ImpactRing(to, lava, width * 1.4f, 0.32f);                         // ③ 落点冲击环
             HitBurst(to + Vector3.up * 0.4f, lava, width * 1.2f, 0.22f);
             onArrive?.Invoke();
+        }
+
+        /// <summary>地面冲击环：贴地平铺的圆环在原地由小到大展开并淡出，寿命结束即销毁（不移动）。</summary>
+        public static void ImpactRing(Vector3 pos, Color c, float radius, float life = 0.3f)
+        {
+            Runner.StartCoroutine(ImpactRingRoutine(pos, c, radius, life));
+        }
+
+        static IEnumerator ImpactRingRoutine(Vector3 pos, Color c, float radius, float life)
+        {
+            pos.y = 0.04f;
+            var ring = NewSprite("ImpactRing", RuntimeSpriteFactory.GetCircleSprite(256, 0.12f), c, 26);
+            ring.transform.position = pos;
+            ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);          // 平铺地面
+            float t = 0f;
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / life);
+                float s = radius * 2f * (1f - (1f - k) * (1f - k));              // 快速展开、末段收速
+                ring.transform.localScale = new Vector3(s, s, 1f);
+                ring.color = new Color(c.r, c.g, c.b, c.a * (1f - k));
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(ring.gameObject);
+        }
+
+        /// <summary>残影：在给定位置留下一张同贴图的淡紫残像，寿命内淡出后销毁（环刃飞行拖影）。</summary>
+        public static void Ghost(Sprite sprite, Vector3 pos, Quaternion rot, Vector3 scale, Color c, float life = 0.14f)
+        {
+            if (sprite == null) return;
+            Runner.StartCoroutine(GhostRoutine(sprite, pos, rot, scale, c, life));
+        }
+
+        static IEnumerator GhostRoutine(Sprite sprite, Vector3 pos, Quaternion rot, Vector3 scale, Color c, float life)
+        {
+            var sr = NewSprite("Afterimage", sprite, c, 24);
+            sr.transform.SetPositionAndRotation(pos, rot);
+            sr.transform.localScale = scale;
+            float t = 0f;
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / life);
+                sr.color = new Color(c.r, c.g, c.b, c.a * (1f - k));
+                sr.transform.localScale = scale * Mathf.Lerp(1f, 0.85f, k);
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(sr.gameObject);
         }
 
         /// <summary>命中爆闪 / 火星：一团面向镜头的柔光，放大后淡出。</summary>
@@ -168,6 +216,96 @@ namespace SOA.Runtime
                 yield return null;
             }
             UnityEngine.Object.Destroy(sr.gameObject);
+        }
+
+        // ---------------- 怪物攻击特效（MonsterAttackFx 调用） ----------------
+
+        /// <summary>爪击：三道斜向撕裂光痕在命中点快速划过后淡出（爬行者扑击 / 精英近战）。</summary>
+        public static void ClawSlash(Vector3 pos, Color c, float size)
+        {
+            Runner.StartCoroutine(ClawRoutine(pos, c, size));
+        }
+
+        static IEnumerator ClawRoutine(Vector3 pos, Color c, float size)
+        {
+            const int n = 3;
+            var marks = new SpriteRenderer[n];
+            for (int i = 0; i < n; i++)
+            {
+                marks[i] = NewSprite("ClawSlash", RuntimeSpriteFactory.GetSoftGlowSprite(96), c, 32);
+                marks[i].transform.position = pos + new Vector3((i - 1) * size * 0.22f, 0f, 0f);
+            }
+            float life = 0.22f, t = 0f;
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / life);
+                float grow = Mathf.Min(1f, k * 4f);                 // 前 1/4 划开
+                for (int i = 0; i < n; i++)
+                {
+                    var tr = marks[i].transform;
+                    FaceCamera(tr);
+                    tr.rotation *= Quaternion.Euler(0f, 0f, -35f);
+                    tr.localScale = new Vector3(size * 0.12f, size * Mathf.Lerp(0.2f, 1f, grow), 1f);
+                    marks[i].color = new Color(c.r, c.g, c.b, c.a * (1f - k * k));
+                }
+                yield return null;
+            }
+            for (int i = 0; i < n; i++) UnityEngine.Object.Destroy(marks[i].gameObject);
+        }
+
+        /// <summary>弹幕 / 吐射：发光火团沿微弧线飞向目标，沿途留残焰，抵达后爆开并回调（骨翼飞行怪 / 首领弹幕）。</summary>
+        public static void Projectile(Vector3 from, Vector3 to, float speed, Color c, float size, float arc, Action onArrive)
+        {
+            Runner.StartCoroutine(ProjectileRoutine(from, to, speed, c, size, arc, onArrive));
+        }
+
+        static IEnumerator ProjectileRoutine(Vector3 from, Vector3 to, float speed, Color c, float size, float arc, Action onArrive)
+        {
+            var core = NewSprite("MonsterShot", RuntimeSpriteFactory.GetSoftGlowSprite(96), new Color(1f, 0.85f, 0.55f, 1f), 30);
+            var halo = NewSprite("MonsterShotHalo", RuntimeSpriteFactory.GetSoftGlowSprite(96), c, 29);
+            float dur = Mathf.Clamp(Vector3.Distance(from, to) / Mathf.Max(1f, speed), 0.15f, 1.2f), t = 0f, trail = 0f;
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / dur);
+                var p = Vector3.Lerp(from, to, k) + Vector3.up * (4f * arc * k * (1f - k));
+                core.transform.position = halo.transform.position = p;
+                FaceCamera(core.transform); FaceCamera(halo.transform);
+                core.transform.localScale = Vector3.one * size * 0.55f;
+                halo.transform.localScale = Vector3.one * size * (1.1f + 0.15f * Mathf.Sin(t * 40f));
+                trail -= Time.deltaTime;
+                if (trail <= 0f) { trail = 0.03f; HitBurst(p, new Color(c.r, c.g, c.b, 0.6f), size * 0.6f, 0.2f); }
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(core.gameObject);
+            UnityEngine.Object.Destroy(halo.gameObject);
+            HitBurst(to, c, size * 2.2f, 0.25f);
+            onArrive?.Invoke();
+        }
+
+        /// <summary>首领核心蓄能：胸口一团脉动高光，持续 seconds 后熄灭（暴吞者起手）。跟随 anchor 移动。</summary>
+        public static void CoreCharge(Transform anchor, Vector3 localOffset, Color c, float size, float seconds)
+        {
+            Runner.StartCoroutine(CoreChargeRoutine(anchor, localOffset, c, size, seconds));
+        }
+
+        static IEnumerator CoreChargeRoutine(Transform anchor, Vector3 localOffset, Color c, float size, float seconds)
+        {
+            var glow = NewSprite("CoreCharge", RuntimeSpriteFactory.GetSoftGlowSprite(96), c, 33);
+            float t = 0f;
+            while (t < seconds && anchor != null)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / Mathf.Max(0.01f, seconds));
+                glow.transform.position = anchor.position + localOffset;
+                FaceCamera(glow.transform);
+                float pulse = 0.85f + 0.25f * Mathf.Sin(t * 22f);
+                glow.transform.localScale = Vector3.one * size * Mathf.Lerp(0.4f, 1.2f, k) * pulse;
+                glow.color = new Color(c.r, c.g, c.b, c.a * Mathf.Lerp(0.5f, 1f, k));
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(glow.gameObject);
         }
 
         static readonly Dictionary<Texture2D, Sprite> s_texSprites = new Dictionary<Texture2D, Sprite>();
