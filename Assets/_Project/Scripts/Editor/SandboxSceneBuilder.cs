@@ -77,7 +77,7 @@ namespace SOA.EditorTools
             playerGo.AddComponent<RecoilShaker>(); // 后坐力挫动（连射/重击档，参数来自 combat.recoil；TODO(Antigravity) 可改挂枪口骨骼）
 
             var camGo = Camera.main.gameObject;
-            camGo.transform.position = new Vector3(0f, 3.2f, -5.6f); // 贴地超低机位越肩（与 PortraitCameraRig.offset 一致，首帧不跳）
+            camGo.transform.position = new Vector3(0f, 3.35f, -6.3f); // 贴地超低机位越肩（与 PortraitCameraRig.offset 一致，首帧不跳）
             var mainCam = camGo.GetComponent<Camera>();
             mainCam.backgroundColor = new Color(0.06f, 0.04f, 0.06f, 1f);
             SetRef(pa, "input", input);
@@ -87,7 +87,7 @@ namespace SOA.EditorTools
             var rig = camGo.AddComponent<PortraitCameraRig>();
             SetRef(rig, "target", playerGo.transform);
             var rso = new SerializedObject(rig);
-            rso.FindProperty("offset").vector3Value = new Vector3(0f, 3.15f, -5.6f);   // 再拉近：小队头顶约 40% 屏高、脚约 83%（不压底部状态带）；   // 越肩略高机位微俯：小队占下半屏，地平线约 38% 屏高，中景敌群露在小队头顶之上
+            rso.FindProperty("offset").vector3Value = new Vector3(0f, 3.3f, -6.3f);   // 小队比 -5.6 版缩小约 11%，脚约 80% 屏高（不压底部状态带）；   // 越肩略高机位微俯：小队占下半屏，地平线约 38% 屏高，中景敌群露在小队头顶之上
             rso.FindProperty("lookAheadDistance").floatValue = 18f;                   // 平视向纵深
             rso.FindProperty("lookAtHeight").floatValue = -0.5f;
             rso.ApplyModifiedPropertiesWithoutUndo();
