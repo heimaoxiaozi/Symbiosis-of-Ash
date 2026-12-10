@@ -415,6 +415,13 @@ namespace SOA.Runtime
             return new Vector3(Mathf.Clamp(transform.position.x, -2.4f, 2.4f), y, z);
         }
 
+        /// <summary>攻击特效颜色：交火配置 fxTint 优先（如骨翼酸液黄绿），否则用风格默认色。</summary>
+        Color FxTint(Color fallback)
+        {
+            var t = _combat != null ? _combat.fxTint : null;
+            return t != null && t.Length >= 3 ? new Color(t[0], t[1], t[2], fallback.a) : fallback;
+        }
+
         void OnTelegraphStart()
         {
             float tele = _combat != null ? _combat.telegraphSeconds : 0.6f;
@@ -471,7 +478,7 @@ namespace SOA.Runtime
                 {
                     float hover = _spriteView != null ? _spriteView.HoverHeight : 0f;
                     var mouth = transform.position + Vector3.up * (hover + h * 0.5f) - dir * 0.2f;
-                    WeaponFx.Projectile(mouth, impact, 11f, new Color(1f, 0.45f, 0.15f, 0.95f), 0.55f, 0.35f, hit);
+                    WeaponFx.Projectile(mouth, impact, 11f, FxTint(new Color(1f, 0.45f, 0.15f, 0.95f)), 0.55f, 0.35f, hit);
                     break;
                 }
                 case MonsterAttackStyle.Smash:

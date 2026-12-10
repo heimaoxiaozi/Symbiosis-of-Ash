@@ -26,7 +26,7 @@
     { "id": "enemy_bonecarapace", "nameZh": "骨甲重装变异怪", "nameEn": "Bone-Carapace Juggernaut", "rank": "Elite", "homeZone": "zone1_rust_overpass", "baseHp": 600, "baseAttack": 24, "dropTableId": "dt_rust_elite",
       "combat": { "style": "Smash", "attackDepth": 0.92, "telegraphSeconds": 0.9, "attackSeconds": 0.25, "recoverSeconds": 0.8, "attackCooldown": 3.5, "coverDamage": 30, "repeat": true, "poiseMax": 60, "superArmorInTelegraph": true } },
     { "id": "enemy_boneflyer", "nameZh": "骨翼变异飞行怪", "nameEn": "Bone-Wing Stalker", "rank": "Normal", "homeZone": "zone1_rust_overpass", "baseHp": 200, "baseAttack": 14, "dropTableId": "dt_rust_trash",
-      "combat": { "style": "Spit", "attackDepth": 0.85, "telegraphSeconds": 0.6, "attackSeconds": 0.15, "recoverSeconds": 0.4, "attackCooldown": 2.2, "coverDamage": 14, "repeat": true, "poiseMax": 6, "superArmorInTelegraph": false } },
+      "combat": { "style": "Spit", "attackDepth": 0.85, "telegraphSeconds": 0.6, "attackSeconds": 0.15, "recoverSeconds": 0.4, "attackCooldown": 2.2, "coverDamage": 14, "repeat": true, "poiseMax": 6, "superArmorInTelegraph": false, "fxTint": [0.72, 0.95, 0.2] } },
     { "id": "boss_devourer", "nameZh": "暴吞者", "nameEn": "The Devourer", "rank": "Boss", "homeZone": "zone1_rust_overpass", "baseHp": 3800, "baseAttack": 55, "dropTableId": "dt_boss_rust",
       "combat": { "style": "BossNova", "attackDepth": 0.92, "telegraphSeconds": 1.2, "attackSeconds": 0.4, "recoverSeconds": 1.0, "attackCooldown": 4.5, "coverDamage": 40, "repeat": true, "poiseMax": 200, "superArmorInTelegraph": true } }
   ],

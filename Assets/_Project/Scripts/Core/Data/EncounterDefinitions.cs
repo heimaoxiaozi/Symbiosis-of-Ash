@@ -91,6 +91,7 @@ namespace SOA.Core.Data
         public bool repeat = true;            // true=停在原地循环攻击(吐射/重砸/Boss循环)；false=一次性(扑击后结束)
         public float poiseMax = 0f;           // 霸体韧性上限；0=无霸体，起手期间任意受击即被打断
         public bool superArmorInTelegraph = false; // 起手/前摇期间完全免打断（精英/Boss 抗单发锁控）
+        public float[] fxTint;                // 可选：攻击特效 / 弹道颜色 RGB(0~1)，如骨翼的酸液黄绿；空 = 按攻击风格的默认熔火橙
     }
 
     /// <summary>怪物定义（含首领），由遭遇波次按 id 引用。</summary>

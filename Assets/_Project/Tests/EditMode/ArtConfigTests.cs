@@ -309,5 +309,18 @@ namespace SOA.Tests
             foreach (var rel in new[] { a.moveSideSprite, a.moveSideMirrorSprite, a.telegraphSprite, a.staggerSprite })
                 Assert.That(File.ReadAllText(Path.Combine(root, rel) + ".meta"), Does.Contain("alignment: 7"), rel + " 必须 BottomCenter");
         }
+
+        [Test]
+        public void Boneflyer_Redesign_HasPoses_AndAcidTint()
+        {
+            // 骨翼重设计：吐酸前摇（酸囊鼓胀）+ 受击硬直；吐酸弹道用交火配置 fxTint 的黄绿色
+            var db = TestConfig.Load();
+            var a = db.Art("enemy_boneflyer");
+            Assert.That(a.telegraphSprite, Is.EqualTo("Characters/enemy_boneflyer_windup.png"));
+            Assert.That(a.staggerSprite, Is.EqualTo("Characters/enemy_boneflyer_stagger.png"));
+            var tint = db.Monster("enemy_boneflyer").combat.fxTint;
+            Assert.That(tint, Is.Not.Null.And.Length.EqualTo(3));
+            Assert.That(tint[1], Is.GreaterThan(tint[0]).And.GreaterThan(tint[2]), "酸液黄绿：绿通道最高");
+        }
     }
 }
