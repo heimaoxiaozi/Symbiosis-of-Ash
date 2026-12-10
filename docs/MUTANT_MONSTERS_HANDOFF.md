@@ -139,3 +139,7 @@ dotnet run --project tools/CoreTests -c Release
   BossNova 冲击波 + 三团熔岩弹幕；落点为本怪正前方掩体迎敌面（`CoverLineFitter.WallZ`）。
   Core 规则：`combat.cover.aimingAbsorbRatio`（0.5）——掩体在小队与敌群之间，Aiming 探身时也替小队挡一半，Cover 时全挡；设 0 恢复旧行为。
 - **橙色残留色块**：战斗沙盒移除安全屋篝火（橙色自发光球 + 暖色点光，位于左前方）；有掩体立绘时隐藏灰墙占位块与铁锈顶沿。
+- **泣环环刃飞行**：出手缓起（不再整块突飞）、斜置圆盘自旋 + 章动摆动、紫电残影（`WeaponFx.Ghost`）+ 沿途电火花、
+  瞄准目标立绘躯干中心（含悬空高度，`BillboardSpriteView.HoverHeight`），命中顿帧衔接紫电爆裂与跳字；离手 / 接刃大小过渡。
+- **铁证冲击波不再“橙色圆环乱飞”**：`WeaponFx.GroundShockwave` 改为砸点地面冲击环原地展开（`ImpactRing`）→ 熔岩裂痕沿地面逐段点亮（原地火星）
+  → 落点再展开一圈冲击环；没有任何移动的圆环，所有临时物体寿命结束即销毁。怪物重砸 / 首领震波共用同一实现。
