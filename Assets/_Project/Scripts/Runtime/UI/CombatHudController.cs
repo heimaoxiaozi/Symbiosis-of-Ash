@@ -45,6 +45,9 @@ namespace SOA.Runtime
         [SerializeField] RectTransform sanityPenaltyOverlay;
         [SerializeField] Text sanityText;
         [SerializeField] Text corruptionBadgeText;
+        [Tooltip("战斗 HUD 是否显示 SAN 条与侵蚀等级徽章。默认关闭：左上状态区只留 HP，视觉重心给首领血条 / 波次 / Burst。\n" +
+                 "只影响显示，理智与侵蚀的数据、规则、事件照常运作；打开即恢复原布局。")]
+        [SerializeField] bool showSanityAndCorruption = false;
 
         [Header("UI-02 货币与安全屋切换")]
         [SerializeField] Text soulEssenceText;
@@ -124,9 +127,31 @@ namespace SOA.Runtime
         AudioClip _weakPointClip;
         string _currentPortraitKey;
 
+        /// <summary>
+        /// 精简左上状态区：隐藏 SAN 条（含侵蚀扣上限段）与侵蚀等级徽章，并把状态框收矮、HP 条垂直居中。
+        /// 纯表现开关（showSanityAndCorruption），不改任何数据与规则；节点只是停用，打开开关即原样恢复。
+        /// </summary>
+        void ApplyVitalsLayout()
+        {
+            var sanBg = sanityFill != null ? sanityFill.transform.parent as RectTransform : null;
+            var corrBadge = corruptionBadgeText != null ? corruptionBadgeText.transform.parent as RectTransform : null;
+            if (sanBg != null) sanBg.gameObject.SetActive(showSanityAndCorruption);
+            if (corrBadge != null) corrBadge.gameObject.SetActive(showSanityAndCorruption);
+            if (showSanityAndCorruption || hpFill == null) return;
+
+            var hpBg = hpFill.transform.parent as RectTransform;
+            var panel = hpBg != null ? hpBg.parent as RectTransform : null;
+            if (panel == null) return;
+            const float compactHeight = 150f;                 // 头像框 132 + 上下各 9
+            panel.sizeDelta = new Vector2(panel.sizeDelta.x, compactHeight);
+            hpBg.sizeDelta = new Vector2(hpBg.sizeDelta.x, 52f);
+            hpBg.anchoredPosition = new Vector2(hpBg.anchoredPosition.x, -(compactHeight - 52f) * 0.5f);
+        }
+
         void Awake()
         {
             if (worldCamera == null) worldCamera = Camera.main;
+            ApplyVitalsLayout();
             ApplyProceduralSprites();
             InitAlertAudio();
             WireButtons();

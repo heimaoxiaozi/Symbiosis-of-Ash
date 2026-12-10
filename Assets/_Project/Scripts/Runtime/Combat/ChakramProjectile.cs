@@ -22,6 +22,8 @@ namespace SOA.Runtime
         [SerializeField] float arcHeight = 1.4f;        // 弧线拱高（米）
         [SerializeField] float sideCurve = 1.1f;        // 侧向弧度（米），去程与回程相反 → 回旋轨迹
         [SerializeField] float spinDegPerSec = 1260f;
+        [SerializeField] float discTilt = 52f;          // 盘面相对镜头的倾角：飞行时呈斜置旋转的圆盘（不是一块正对镜头的贴片）
+        [SerializeField] float ghostInterval = 0.03f;   // 残影间隔（秒）
 
         SpriteRenderer _sr;
         TrailRenderer _trail;
@@ -32,7 +34,9 @@ namespace SOA.Runtime
         Action _onReturned;
         Texture2D _hitVfx;
         Vector3 _p0, _p1, _p2;
-        float _t, _dur, _spin, _speedScale = 1f;
+        float _t, _dur, _spin, _speedScale = 1f, _ghostTimer, _sparkTimer, _flightTime;
+        BillboardSpriteView _targetView;
+        Vector3 _baseScale = Vector3.one;
         enum Phase { Idle, Out, Back }
         Phase _phase = Phase.Idle;
 
@@ -72,6 +76,7 @@ namespace SOA.Runtime
                 float w = Mathf.Max(0.01f, _sr.sprite.bounds.size.x);
                 transform.localScale = Vector3.one * (size / w);
             }
+            _baseScale = transform.localScale;
 
             _trail = gameObject.AddComponent<TrailRenderer>();
             _trail.time = 0.16f;
@@ -98,16 +103,26 @@ namespace SOA.Runtime
             _speedScale = Mathf.Max(0.1f, speedScale);
 
             _p0 = handPos();
-            _p2 = target.transform.position + Vector3.up * 1.0f;
+            _targetView = target.GetComponentInChildren<BillboardSpriteView>();
+            _p2 = AimPoint(target);
             BuildArc(_p0, _p2, +1f);
             _dur = Mathf.Clamp(Vector3.Distance(_p0, _p2) / (outSpeed * _speedScale), 0.22f, 0.8f);
             _t = 0f;
+            _flightTime = 0f;
             _phase = Phase.Out;
             transform.position = _p0;
             gameObject.SetActive(true);
             _trail.Clear();
             _trail.emitting = true;
             return true;
+        }
+
+        /// <summary>目标高度导向：瞄准目标立绘的躯干中心（含悬空高度），飞行怪 / 首领不会打到脚下。</summary>
+        Vector3 AimPoint(EnemyActor t)
+        {
+            float h = _targetView != null && _targetView.WorldHeight > 0.1f ? _targetView.WorldHeight : 2f;
+            float hover = _targetView != null ? _targetView.HoverHeight : 0f;
+            return t.transform.position + Vector3.up * (hover + h * 0.5f);
         }
 
         void BuildArc(Vector3 a, Vector3 b, float side)
@@ -132,15 +147,18 @@ namespace SOA.Runtime
             if (_phase == Phase.Out)
             {
                 // 目标还活着就追踪其当前位置（弧线终点随目标更新）
-                if (_target != null && _target.IsAlive) _p2 = _target.transform.position + Vector3.up * 1.0f;
+                if (_target != null && _target.IsAlive) _p2 = AimPoint(_target);
                 float k = Mathf.Clamp01(_t / _dur);
-                transform.position = Bezier(_p0, _p1, _p2, k);
+                // 出手缓起：离手瞬间不“瞬移”，先加速再全速掠出（避免整块突飞）
+                float u = Mathf.Lerp(k, k * k * (3f - 2f * k), 0.55f);
+                transform.position = Bezier(_p0, _p1, _p2, u);
                 if (k >= 1f)
                 {
                     var hit = _target != null && _target.IsAlive ? _target : null;
                     // 命中爆裂：贴图特效（vfx_purple_lightning_burst）+ 受击火花；伤害 / 跳字由 onHit 结算
                     WeaponFx.SpriteBurst(transform.position, _hitVfx, new Color(0.78f, 0.45f, 1f, 1f), size * 2.4f * Mathf.Sqrt(_speedScale));
                     WeaponFx.HitBurst(transform.position, new Color(0.9f, 0.7f, 1f, 1f), size * 0.9f, 0.14f);
+                    CombatFeedbackBus.RaiseHitStop(0.025f);                     // 命中顿帧，衔接紫电爆裂与跳字
                     _onHit?.Invoke(hit);
                     _onHit = null;
                     // 回旋：从命中点按反向侧弧飞回手部
@@ -159,10 +177,32 @@ namespace SOA.Runtime
                 if (k >= 1f) Recall();
             }
 
-            // 面向镜头 + 自旋
+            // 斜置圆盘自旋：盘面相对镜头倾斜 discTilt（带轻微章动摆动），在盘面内高速旋转 —— 读得出“回旋的刃盘”
+            _flightTime += dt;
             _spin += spinDegPerSec * _speedScale * dt;
             var cam = Camera.main;
-            transform.rotation = (cam != null ? cam.transform.rotation : Quaternion.identity) * Quaternion.Euler(0f, 0f, -_spin);
+            float wobble = Mathf.Sin(_flightTime * 9f) * 8f;
+            transform.rotation = (cam != null ? cam.transform.rotation : Quaternion.identity)
+                                 * Quaternion.Euler(discTilt + wobble, 0f, wobble * 0.6f)
+                                 * Quaternion.Euler(0f, 0f, -_spin);
+            // 离手 / 接刃时大小过渡（与手持环刃等大），中段略放大一点更好读；远近由透视按纵深自然缩小
+            float grow = Mathf.Min(1f, _flightTime / 0.08f);
+            float mid = _phase == Phase.Out ? Mathf.Sin(Mathf.Clamp01(_t / Mathf.Max(0.01f, _dur)) * Mathf.PI) : 0f;
+            transform.localScale = _baseScale * Mathf.Lerp(0.75f, 1f, grow) * (1f + 0.18f * mid);
+
+            // 紫电残影 + 沿途电火花
+            _ghostTimer -= dt;
+            if (_ghostTimer <= 0f)
+            {
+                _ghostTimer = ghostInterval;
+                WeaponFx.Ghost(_sr.sprite, transform.position, transform.rotation, transform.localScale, new Color(0.72f, 0.45f, 1f, 0.45f), 0.14f);
+            }
+            _sparkTimer -= dt;
+            if (_sparkTimer <= 0f)
+            {
+                _sparkTimer = 0.06f;
+                WeaponFx.HitBurst(transform.position + UnityEngine.Random.insideUnitSphere * size * 0.3f, new Color(0.8f, 0.55f, 1f, 0.8f), size * 0.25f, 0.12f);
+            }
         }
 
         void Recall()

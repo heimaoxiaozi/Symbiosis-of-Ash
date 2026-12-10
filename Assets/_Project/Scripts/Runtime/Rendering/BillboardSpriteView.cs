@@ -485,6 +485,22 @@ namespace SOA.Runtime
         public void SetWeaponRecoil(float kick) => _weaponKick = kick;
         public Texture2D HitVfxTexture => _rig != null ? _rig.hitVfxTexture : null;
         /// <summary>同一帧立即换图：出手帧切空手图、接刃帧切回持刃图，绝不与飞行环刃同时出现两把。</summary>
+        float _airHeight, _airScale = 1f, _airTilt;
+
+        /// <summary>
+        /// 怪物表现位移（由 EnemyActor 逐帧驱动）：height = 立绘离地高度（米，跳跃 / 跃扑抛物线，脚底投影留在地面），
+        /// scale = 体型冲压倍率（首领前倾逼近时短暂放大），tilt = 平面内侧倾（度）。都只影响 RigRoot，不改 Actor 的真实位置。
+        /// </summary>
+        /// <summary>立绘悬空高度（米，Hover 类怪物，已含体型倍率）。</summary>
+        public float HoverHeight => _hover;
+
+        public void SetAirborne(float height, float scale = 1f, float tilt = 0f)
+        {
+            _airHeight = height;
+            _airScale = scale <= 0f ? 1f : scale;
+            _airTilt = tilt;
+        }
+
         public void SetHandEmpty(bool empty)
         {
             if (_handEmpty == empty) return;
@@ -493,6 +509,8 @@ namespace SOA.Runtime
         }
 
         public Transform HoldPoint => _holdPoint != null ? _holdPoint : _muzzle;
+
+        public void SetCoverSink(float sinkRatio) => coverSinkRatio = Mathf.Clamp(sinkRatio, 0f, 0.95f);
 
         public void SetCoverOcclusion(float occlusionRatio, float peekRatio)
         {
@@ -726,10 +744,11 @@ namespace SOA.Runtime
             _coverBlend = Mathf.Lerp(_coverBlend, _inCover ? 1f : 0f, coverK);
             float poseScale = Mathf.Lerp(1f, coverScale, _coverBlend);
             float aimFree = 1f - _coverBlend; // 蹲伏时准星跟随减弱（人缩在掩体后）
-            _rigRoot.localScale = new Vector3(fx * poseScale, poseScale, poseScale);
+            float airS = poseScale * _airScale;
+            _rigRoot.localScale = new Vector3(fx * airS, airS, airS);
             _rigRoot.localPosition = new Vector3(
                 _aimX * aimShiftRatio * _height * aimFree,
-                -coverSinkRatio * _height * _coverBlend + _aimY * aimLiftRatio * _height * aimFree,
+                -coverSinkRatio * _height * _coverBlend + _aimY * aimLiftRatio * _height * aimFree + _airHeight,
                 0f);
             ApplyBrightness(Mathf.Lerp(1f, coverBrightness, _coverBlend));
             UpdatePoseTexture();
@@ -743,7 +762,7 @@ namespace SOA.Runtime
 
             // 移动步伐整体侧倾摇摆（随 flip 自然镜像）+ 准星偏转微倾（向准星方向倾身）
             float sway = s * anim.moveSideSway * blend;
-            _rigRoot.localRotation = Quaternion.Euler(0f, 0f, -sway - _aimX * aimTiltDegrees * aimFree);
+            _rigRoot.localRotation = Quaternion.Euler(0f, 0f, -sway - _aimX * aimTiltDegrees * aimFree + _airTilt);
 
             // ---- 攻击曲线 ----
             float atkHand = 0f, atkHead = 0f, atkBody = 0f, atkReach = 0f;

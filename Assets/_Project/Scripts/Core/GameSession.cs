@@ -236,6 +236,7 @@ namespace SOA.Core
 
         /// <summary>战斗手感调参入口（Aiming/Cover/Burst/后坐力）。</summary>
         public CombatTuningDef CombatTuning => Db.Combat;
+        float CoverAimingShare => Db.Combat.cover != null ? Db.Combat.cover.aimingAbsorbRatio : 0f;
 
         /// <summary>
         /// 伤害进入主角：Cover 架势下先由掩体承伤，掩体未碎则完全吸收、碎裂后溢出部分转主角；
@@ -243,11 +244,17 @@ namespace SOA.Core
         /// </summary>
         public LethalOutcome DamagePlayer(float rawDamage, out CompanionInstance sacrificed)
         {
-            if (Stance.InCover && !Cover.Shattered && rawDamage > 0f)
+            // 掩体位于小队与敌群之间：Cover 时整发由掩体承受；Aiming 探身时按 aimingAbsorbRatio 分担（其余打到主角）。
+            // 掩体碎裂后不再分担，溢出部分转主角。
+            if (!Cover.Shattered && rawDamage > 0f)
             {
-                float absorbed = Cover.Absorb(rawDamage);
-                rawDamage -= absorbed;
-                if (rawDamage <= 0f) { sacrificed = null; return LethalOutcome.NotLethal; }
+                float share = Stance.InCover ? 1f : CoverAimingShare;
+                if (share > 0f)
+                {
+                    float absorbed = Cover.Absorb(rawDamage * share);
+                    rawDamage -= absorbed;
+                    if (rawDamage <= 1e-4f) { sacrificed = null; return LethalOutcome.NotLethal; }
+                }
             }
             return Death.ApplyDamageToPlayer(Player, rawDamage, Roster.Active, out sacrificed);
         }

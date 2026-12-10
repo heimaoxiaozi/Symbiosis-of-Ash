@@ -31,6 +31,11 @@ namespace SOA.Runtime
 
         public void Configure(float top, float z) { designTop = top; wallZ = z; }
 
+        /// <summary>掩体墙所在世界 Z（怪物攻击落点用）。</summary>
+        public float WallZ => wallZ;
+        /// <summary>当前墙顶世界高度（米）。</summary>
+        public float WallTop => designTop * transform.localScale.y;
+
         void LateUpdate()
         {
             var cam = Camera.main;
@@ -50,15 +55,14 @@ namespace SOA.Runtime
             if (Time.unscaledTime >= _refreshAt) { RefreshSquad(); _refreshAt = Time.unscaledTime + 1f; }
 
             // 0. 掩体在小队身后（NIKKE 式布局）：角色在前景完整可见，不缩放墙高；
-            //    Cover 下沉到“墙顶在画面上对应的高度”以下 = 缩回掩体后
+            //    Cover 不往地面里沉（否则脚 / 腿陷进地面、与掩体底部糊成一片）——脚底贴地，靠蹲伏姿态图 + 缩放藏身
             if (WallBehindSquad())
             {
                 transform.localScale = Vector3.one;
                 foreach (var c in _squad)
                 {
-                    if (!TryActor(c, out float h, out float z, out var occView)) continue;
-                    float occ = CoverOcclusion.ProjectedHeight(_camY, _camZ, designTop, wallZ, z) / h;
-                    occView?.SetCoverOcclusion(Mathf.Min(occ, 0.95f), peek);
+                    if (!TryActor(c, out _, out _, out var occView)) continue;
+                    occView?.SetCoverSink(0f);
                 }
                 if (!_validated) { _validated = true; ValidateLayering(); }
                 return;
