@@ -692,8 +692,8 @@ namespace SOA.EditorTools
 
             // 7. 事件提示条（Toast，紧凑切角战术提示条，宽度收窄，弱点暴露等短促收起）
             var toastImg = GothicUiTheme.CreatePanel("EventToastBanner", canvasGo.transform,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -340f), new Vector2(660f, 52f), GothicUiTheme.ObsidianBg, GothicUiTheme.GoldTrim); // 中上：弱点暴露 · 锁定射击
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(-110f, 318f), new Vector2(600f, 48f), GothicUiTheme.ObsidianBg, GothicUiTheme.GoldTrim); // 下方状态带之上、角色脚下空地：不再压住首领头胸 / 弱点
             GothicUiTheme.ApplyEtchedFrame(toastImg); // 锐角切边 + 金属描边的战术提示条质感
             var toastTxt = GothicUiTheme.CreateText("ToastText", toastImg.transform, "", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 

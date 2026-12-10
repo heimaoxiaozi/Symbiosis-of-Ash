@@ -335,7 +335,7 @@ namespace SOA.Runtime
             float bestD = radius * radius;
             foreach (var e in EnemyActor.All)
             {
-                if (!e.IsAlive) continue;
+                if (!e.IsTargetable) continue;
                 float d = (e.transform.position - transform.position).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = e; }
             }
@@ -350,7 +350,7 @@ namespace SOA.Runtime
             float bestD = radius * radius;
             foreach (var e in EnemyActor.All)
             {
-                if (!e.IsAlive || !s.WeakPoints.IsExposed(e.Id)) continue;
+                if (!e.IsTargetable || !s.WeakPoints.IsExposed(e.Id)) continue;
                 float d = (e.transform.position - transform.position).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = e; }
             }

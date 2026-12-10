@@ -23,8 +23,8 @@ namespace SOA.Tests
             Assert.That(c.fire.shotDamage, Is.EqualTo(18f).Within(1e-4));
             Assert.That(c.fire.autoAimRadius, Is.EqualTo(55f).Within(1e-4));
             Assert.That(c.fire.autoAimRadius, Is.GreaterThanOrEqualTo(c.fire.falloffEnd), "索敌半径要覆盖到衰减终点（远景出生点）");
-            Assert.That(c.fire.burstGainOnDealt, Is.EqualTo(0.6f).Within(1e-4));
-            Assert.That(c.fire.burstGainOnHit, Is.EqualTo(0.5f).Within(1e-4));
+            Assert.That(c.fire.burstGainOnDealt, Is.EqualTo(0.12f).Within(1e-4));
+            Assert.That(c.fire.burstGainOnHit, Is.EqualTo(0.25f).Within(1e-4));
         }
 
         [Test]

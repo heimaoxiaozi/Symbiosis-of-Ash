@@ -14,6 +14,8 @@ namespace SOA.Runtime
             public float amount;
             public bool isCritical;
             public bool isPlayerTarget;
+            /// <summary>目标标识（同一目标的普通伤害会合并成一个跳字）；0 = 不合并。</summary>
+            public int targetKey;
         }
 
         public struct ShotTracerEvent
@@ -37,14 +39,15 @@ namespace SOA.Runtime
         /// </summary>
         public static event Action<Transform, bool> RecoilRequested;
 
-        public static void RaiseDamagePopup(Vector3 worldPos, float amount, bool isCritical, bool isPlayerTarget = false)
+        public static void RaiseDamagePopup(Vector3 worldPos, float amount, bool isCritical, bool isPlayerTarget = false, int targetKey = 0)
         {
             DamagePopupRequested?.Invoke(new DamagePopupEvent
             {
                 worldPosition = worldPos,
                 amount = amount,
                 isCritical = isCritical,
-                isPlayerTarget = isPlayerTarget
+                isPlayerTarget = isPlayerTarget,
+                targetKey = targetKey
             });
         }
 

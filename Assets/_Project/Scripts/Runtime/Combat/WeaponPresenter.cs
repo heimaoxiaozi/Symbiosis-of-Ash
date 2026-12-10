@@ -90,19 +90,22 @@ namespace SOA.Runtime
             var muzzle = MuzzlePos();
             CombatFeedbackBus.RaiseRecoil(transform, heavy);
             Sfx.Play(SfxId.RifleShot, fullBurst ? 1f : 0.8f, null, fullBurst ? 0.95f : 1f);
-            WeaponFx.MuzzleFlash(muzzle, Height * 0.32f, fullBurst);                                   // 枪口火光加大
-            WeaponFx.HitBurst(muzzle, new Color(1f, 0.85f, 0.5f, 0.9f), Height * 0.18f, 0.07f);       // 枪口硬亮核心
+            // 连射下枪口只留小火光：原来的大火光 + 硬亮核心 + 黄色弹道线每秒 8 次，看起来像从墙头射出一条线
+            // 开火姿态图 ash_fire 已自带枪口火光：普通连射不再叠程序火光，只在 Full Burst 加一小团
+            if (fullBurst) WeaponFx.MuzzleFlash(muzzle, Height * 0.16f, true);
             var cam = Camera.main;
             var side = cam != null ? cam.transform.right : Vector3.right;
             WeaponFx.ShellEject(muzzle - side * 0.15f, side);
-            var impact = target.AimPoint;   // 躯干可见中心（半遮挡时抬到墙顶之上）
-            CombatFeedbackBus.RaiseShotTracer(muzzle, impact, crit);
+            // 不画弹道线：子弹“直接打在怪物身上”——命中点随机散布在躯干上，火花 + 小爆闪
+            var impact = target.AimPoint + new Vector3(UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-0.4f, 0.4f), 0f) * Mathf.Max(1f, target.ViewHeight * 0.25f);
             // 开火姿态脉冲（ash_fire；Full Burst 时用爆发过载图 ash_burst_overload），缺图自动降级
             _mount?.PulsePose(fullBurst ? ActorPose.Burst : ActorPose.Attack, 0.14f);
             // 命中火花（hitVfxSprite，如 vfx_rifle_hit_spark；缺图回退程序化爆闪）
             if (target.IsAlive)
                 WeaponFx.SpriteBurst(impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.3f,
-                    _mount != null ? _mount.HitVfxTexture : null, new Color(1f, 0.7f, 0.3f, 1f), (crit ? 0.95f : 0.6f) * (fullBurst ? 1.3f : 1f), 0.16f);
+                    _mount != null ? _mount.HitVfxTexture : null, new Color(1f, 0.7f, 0.3f, 1f), (crit ? 1.1f : 0.75f) * (fullBurst ? 1.3f : 1f), 0.14f);
+            if (target.IsAlive)
+                WeaponFx.HitBurst(impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.35f, crit ? new Color(1f, 0.35f, 0.2f, 1f) : new Color(1f, 0.8f, 0.45f, 0.95f), crit ? 0.7f : 0.4f, 0.08f);
             onHit?.Invoke(target.IsAlive ? target : null);
             return true;
         }

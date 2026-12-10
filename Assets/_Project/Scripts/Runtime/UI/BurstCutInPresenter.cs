@@ -14,9 +14,9 @@ namespace SOA.Runtime
         [SerializeField] string[] order = { "ash", "ironjaw", "weeping_halo" };
         [SerializeField] Color[] stripColors =
         {
-            new Color(0.95f, 0.62f, 0.22f, 0.92f),   // 烬：琥珀
-            new Color(0.92f, 0.32f, 0.12f, 0.92f),   // 铁证：熔火橙红
-            new Color(0.55f, 0.28f, 0.92f, 0.92f),   // 泣环：紫电
+            new Color(0.36f, 0.2f, 0.08f, 0.96f),    // 烬：暗琥珀（原纯亮色块太像占位色）
+            new Color(0.38f, 0.1f, 0.05f, 0.96f),    // 铁证：暗熔火
+            new Color(0.2f, 0.09f, 0.36f, 0.96f),    // 泣环：暗紫
         };
         [Tooltip("单条特写从进场到离场的时长（秒，不受顿帧影响）")]
         [SerializeField] float stripDuration = 0.62f;
@@ -89,11 +89,28 @@ namespace SOA.Runtime
                 strip.sizeDelta = new Vector2(2200f, stripHeight);
                 strip.localRotation = Quaternion.Euler(0f, 0f, slantDegrees);
 
-                // 速度线：几条细长亮条，随特写一起横向滑动
-                _lines[i] = new RectTransform[6];
-                for (int k = 0; k < 6; k++)
+                // 角色主题色的亮光晕：条带中间偏右一团径向亮色（用 Unity 内置圆形 UI 贴图，不新建 Shader）
+                var accent = stripColors[Mathf.Min(i, stripColors.Length - 1)];
+                var glow = NewImage("Glow", strip, new Color(Mathf.Min(1f, accent.r * 2.6f), Mathf.Min(1f, accent.g * 2.6f), Mathf.Min(1f, accent.b * 2.6f), 0.55f));
+                glow.sprite = RuntimeSpriteFactory.GetSoftGlowSprite(128);
+                glow.rectTransform.anchorMin = glow.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                glow.rectTransform.sizeDelta = new Vector2(1500f, stripHeight * 1.6f);
+                glow.rectTransform.anchoredPosition = new Vector2(220f, 0f);
+                // 上下两道亮边：切角条带的硬边，替代纯色块
+                for (int e = 0; e < 2; e++)
                 {
-                    var l = NewImage("Line" + k, strip, new Color(1f, 1f, 1f, 0.35f)).rectTransform;
+                    var edge = NewImage("Edge" + e, strip, new Color(1f, 0.92f, 0.75f, 0.9f)).rectTransform;
+                    edge.anchorMin = new Vector2(0f, e); edge.anchorMax = new Vector2(1f, e);
+                    edge.pivot = new Vector2(0.5f, e);
+                    edge.sizeDelta = new Vector2(0f, 6f);
+                    edge.anchoredPosition = Vector2.zero;
+                }
+
+                // 速度线：细长亮条，随特写一起横向滑动
+                _lines[i] = new RectTransform[12];
+                for (int k = 0; k < 12; k++)
+                {
+                    var l = NewImage("Line" + k, strip, new Color(1f, 1f, 1f, Random.Range(0.18f, 0.45f))).rectTransform;
                     l.anchorMin = l.anchorMax = new Vector2(0.5f, 0.5f);
                     l.sizeDelta = new Vector2(Random.Range(260f, 620f), Random.Range(4f, 10f));
                     l.anchoredPosition = new Vector2(Random.Range(-900f, 900f), Random.Range(-stripHeight * 0.45f, stripHeight * 0.45f));

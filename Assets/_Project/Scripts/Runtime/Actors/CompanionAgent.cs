@@ -175,7 +175,7 @@ namespace SOA.Runtime
             float bestScore = 0f;
             foreach (var e in EnemyActor.All)
             {
-                if (!e.IsAlive) continue;
+                if (!e.IsTargetable) continue;
                 if ((e.transform.position - transform.position).sqrMagnitude > perceptionRadius * perceptionRadius) continue;
                 Fill(s, e);
                 float score = _brain.BestScore(_ctx);

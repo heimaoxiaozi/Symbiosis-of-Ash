@@ -51,9 +51,34 @@ namespace SOA.Runtime
             return p + Vector3.up * (0.42f * n) + Vector3.right * side;
         }
 
+        // 连射跳字合并（规则在 Core）：同一目标 0.3s 内的普通伤害累加成一个数字
+        readonly SOA.Core.Combat.DamagePopupCoalescer _coalescer = new SOA.Core.Combat.DamagePopupCoalescer(0.3f);
+        readonly System.Collections.Generic.Dictionary<int, Vector3> _lastPos = new System.Collections.Generic.Dictionary<int, Vector3>();
+        readonly System.Collections.Generic.List<SOA.Core.Combat.DamagePopupCoalescer.Popup> _flush = new System.Collections.Generic.List<SOA.Core.Combat.DamagePopupCoalescer.Popup>();
+
         void OnDamagePopup(CombatFeedbackBus.DamagePopupEvent evt)
         {
             if (container == null) return;
+            if (evt.targetKey != 0) _lastPos[evt.targetKey] = evt.worldPosition;
+            if (!_coalescer.Add(evt.targetKey, evt.amount, Time.unscaledTime, evt.isCritical || evt.isPlayerTarget)) return;
+            Spawn(evt);
+        }
+
+        void Update()
+        {
+            if (_coalescer.PendingCount == 0) return;
+            _flush.Clear();
+            _coalescer.Flush(Time.unscaledTime, _flush);
+            foreach (var p in _flush)
+            {
+                if (!_lastPos.TryGetValue(p.key, out var pos)) continue;
+                Spawn(new CombatFeedbackBus.DamagePopupEvent { worldPosition = pos, amount = p.amount });
+                _lastPos.Remove(p.key);
+            }
+        }
+
+        void Spawn(CombatFeedbackBus.DamagePopupEvent evt)
+        {
             evt.worldPosition = Destack(evt.worldPosition);
             FloatingDamageText inst;
             Text textComp;

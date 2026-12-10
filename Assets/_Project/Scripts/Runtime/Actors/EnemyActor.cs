@@ -29,6 +29,8 @@ namespace SOA.Runtime
         public bool IsBoss { get; private set; }
         public string MonsterId { get; private set; }
         public bool IsAlive => Hp > 0f;
+        /// <summary>可被锁定：活着且已落地（首领从天而降的登场演出期间不吃子弹，免得弹道射向画面外）。</summary>
+        public bool IsTargetable => IsAlive && _entranceT < 0f;
         public float HpRatio => maxHp <= 0f ? 0f : Hp / maxHp;
 
         Action<EnemyActor> _onKilled;
@@ -406,7 +408,7 @@ namespace SOA.Runtime
         [SerializeField] float frontRowGap = 3.5f;
         float _air;
         float BodyScale => IsBoss ? 2.15f : (isElite ? 1.45f : 1f);
-        float ViewHeight => _spriteView != null && _spriteView.WorldHeight > 0.1f ? _spriteView.WorldHeight : 2f * BodyScale;
+        public float ViewHeight => _spriteView != null && _spriteView.WorldHeight > 0.1f ? _spriteView.WorldHeight : 2f * BodyScale;
 
         /// <summary>怪物攻击落点：本怪正前方的掩体迎敌面（掩体在小队与敌群之间）；没有掩体时取主角身前。</summary>
         Vector3 ImpactPoint()
@@ -428,10 +430,12 @@ namespace SOA.Runtime
         {
             float tele = _combat != null ? _combat.telegraphSeconds : 0.6f;
             // 落点预警圈：在掩体前的命中位置收缩闪烁，收到中心即出手（看到就该蹲）
-            var warnPos = ImpactPoint(); warnPos.z += 0.7f;   // 掩体迎敌面前方的地面（镜头看得见）
+            // 预警圈放在掩体前方的地面，并且整圈都落在掩体之后（离镜头更远）：
+            // 原来首领圈半径 3.2、起始放大 1.7 倍，圆盘一直铺到镜头前，整个下半屏连人带 HUD 被染红
+            var warnPos = ImpactPoint(); warnPos.z += IsBoss ? 2.4f : 1.2f;
             var warnColor = IsBoss ? new Color(0.9f, 0.08f, 0.05f, 0.95f) : isElite ? new Color(1f, 0.45f, 0.08f, 0.9f) : new Color(1f, 0.2f, 0.15f, 0.8f);
             if (Style == MonsterAttackStyle.Spit) warnColor = FxTint(warnColor);
-            WeaponFx.DangerMarker(warnPos, warnColor, IsBoss ? 3.2f : isElite ? 1.6f : 0.9f, tele);
+            WeaponFx.DangerMarker(warnPos, warnColor, IsBoss ? 1.6f : isElite ? 1.1f : 0.75f, tele);
             Sfx.Play(SfxId.Warning, IsBoss ? 0.9f : 0.5f, null, IsBoss ? 0.8f : 1.1f);
             if (IsBoss) Sfx.Play(SfxId.BossRoar, 0.9f, transform.position);
             else if (isElite || UnityEngine.Random.value < 0.35f) Sfx.Play(SfxId.MonsterGrowl, isElite ? 0.9f : 0.6f, transform.position, isElite ? 0.75f : 1.15f);
@@ -522,7 +526,7 @@ namespace SOA.Runtime
                     WeaponFx.ImpactRing(transform.position, new Color(1f, 0.5f, 0.15f, 0.8f), 2.6f, 0.45f);   // 重拳砸地熔光圈
                     Sfx.Play(SfxId.Slam, 0.7f, transform.position, 1.25f);
                     WeaponFx.Debris(transform.position + Vector3.up * 0.2f, new Color(0.5f, 0.42f, 0.36f, 1f), 10, 1.8f, 1.2f);
-                    WeaponFx.GroundShockwave(transform.position, impact, 9f, 1.5f, false, () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.5f, 0.2f, 1f), 1.8f); hit(); });
+                    WeaponFx.GroundShockwave(transform.position, impact, 9f, 1.5f, false, () => { WeaponFx.ClawSlash(impact + Vector3.forward * 0.8f, new Color(1f, 0.5f, 0.2f, 1f), 1.1f); hit(); });   // 爪痕落在掩体前，别贴镜头横穿 HUD
                     break;
                 case MonsterAttackStyle.BossNova:
                 {
@@ -623,7 +627,8 @@ namespace SOA.Runtime
                 AimPoint + Vector3.up * (ViewHeight * 0.3f),
                 amount,
                 isCritical,
-                false);
+                false,
+                GetInstanceID());
             TriggerHitFlash(isCritical);
             if (_player != null)
             {

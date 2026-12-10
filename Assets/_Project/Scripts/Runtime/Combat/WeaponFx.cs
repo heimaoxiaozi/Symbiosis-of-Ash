@@ -148,7 +148,7 @@ namespace SOA.Runtime
                 }
                 yield return null;
             }
-            ImpactRing(to, lava, width * 1.4f, 0.32f);                         // ③ 落点冲击环
+            ImpactRing(to, lava, Mathf.Min(width * 1.4f, 1.8f), 0.32f);        // ③ 落点冲击环（落点在掩体线、离镜头近：限制半径，免得一圈红弧横穿 HUD）
             HitBurst(to + Vector3.up * 0.4f, lava, width * 1.2f, 0.22f);
             onArrive?.Invoke();
         }
@@ -433,13 +433,13 @@ namespace SOA.Runtime
             {
                 t += Time.deltaTime;
                 float k = Mathf.Clamp01(t / seconds);
-                float rs = radius * 2f * Mathf.Lerp(1.7f, 1f, k * k);
+                float rs = radius * 2f * Mathf.Lerp(1.3f, 1f, k * k);
                 ring.transform.localScale = new Vector3(rs, rs, 1f);
                 float blink = 0.65f + 0.35f * Mathf.Sin(t * Mathf.Lerp(10f, 34f, k));     // 越接近出手闪得越快
                 ring.color = new Color(c.r, c.g, c.b, c.a * blink);
                 float fs = radius * 2f * k;
                 fill.transform.localScale = new Vector3(fs, fs, 1f);
-                fill.color = new Color(c.r, c.g, c.b, 0.35f * c.a);
+                fill.color = new Color(c.r, c.g, c.b, 0.22f * c.a);
                 yield return null;
             }
             UnityEngine.Object.Destroy(ring.gameObject);

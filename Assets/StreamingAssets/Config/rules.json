@@ -44,8 +44,8 @@
       "falloffStart": 18.0,
       "falloffEnd": 50.0,
       "falloffMinMul": 0.6,
-      "burstGainOnDealt": 0.6,
-      "burstGainOnHit": 0.5,
+      "burstGainOnDealt": 0.12,
+      "burstGainOnHit": 0.25,
       "burstGainOnCompanionSkill": 4.0
     },
     "hero": {

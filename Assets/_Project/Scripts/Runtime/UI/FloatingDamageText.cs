@@ -25,6 +25,7 @@ namespace SOA.Runtime
         float _rise;
         float _popScale;
         float _popTime;
+        bool _screenAnchored;   // true = 固定在屏幕位置（角色受伤跳字），不跟随世界坐标
 
         public void Initialize(Text textComp, Camera cam, Vector3 worldPos, float amount, bool isCritical, bool isPlayerTarget)
         {
@@ -59,10 +60,15 @@ namespace SOA.Runtime
                 else if (isPlayerTarget)
                 {
                     // 主角受伤：赤红
+                    // 角色受伤：不再贴在烬的背上（又小又看不见），固定弹在左下“队伍总血量”条正上方，大红字
                     label.text = $"-{rounded}";
-                    label.fontSize = 34;
+                    label.fontSize = 50;
                     label.fontStyle = FontStyle.Bold;
                     _baseColor = GothicUiTheme.DamageOnPlayer;
+                    _screenAnchored = true;
+                    _screenJitter = new Vector2(Random.Range(-40f, 40f), 0f);
+                    _popScale = 1.6f;
+                    _popTime = 0.2f;
                 }
                 else if (amount >= heavyThreshold)
                 {
@@ -117,7 +123,14 @@ namespace SOA.Runtime
 
         void UpdatePosition()
         {
-            if (_rt == null || _cam == null) return;
+            if (_rt == null) return;
+            if (_screenAnchored)
+            {
+                // 状态带在 1080×1920 下 y 70~292、x 39~769：跳字从带子上沿（约 17% 屏高）往上飘
+                _rt.position = new Vector3(Screen.width * 0.36f + _screenJitter.x, Screen.height * 0.175f + _elapsed * _rise * 0.6f, 0f);
+                return;
+            }
+            if (_cam == null) return;
             var sp = _cam.WorldToScreenPoint(_worldPos);
             if (sp.z < 0f)
             {
@@ -128,7 +141,9 @@ namespace SOA.Runtime
             float halfW = _rt.rect.width * _rt.lossyScale.x * 0.5f + Screen.width * 0.02f;
             float halfH = _rt.rect.height * _rt.lossyScale.y * 0.5f + Screen.height * 0.01f;
             float x = Mathf.Clamp(sp.x + _screenJitter.x, halfW, Mathf.Max(halfW, Screen.width - halfW));
-            float y = Mathf.Clamp(sp.y + _screenJitter.y + _elapsed * _rise, halfH, Mathf.Max(halfH, Screen.height - halfH));
+            // 顶部 13% 留给首领名 / 血条 / 波次条：跳字不飘进去压住文字
+            float topLimit = Screen.height * 0.87f - halfH;
+            float y = Mathf.Clamp(sp.y + _screenJitter.y + _elapsed * _rise, halfH, Mathf.Max(halfH, topLimit));
             _rt.position = new Vector3(x, y, 0f);
         }
     }

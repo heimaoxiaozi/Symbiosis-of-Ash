@@ -926,8 +926,7 @@ namespace SOA.Runtime
 
         void OnBurstStageAdvanced(BurstStageAdvanced evt)
         {
-            if (evt.to == BurstStage.I || evt.to == BurstStage.II || evt.to == BurstStage.III)
-                ShowToast($"Burst {evt.to} 命中 · 衔接下一段连携！", GothicUiTheme.FusionAmber, 1.4f);
+            // 连携段推进由右下 Burst 槽 + 角色特写表达，不再弹战场中间的提示条（原文案像调试信息）
         }
 
         void OnFullBurstTriggered(FullBurstTriggered evt)
@@ -943,7 +942,15 @@ namespace SOA.Runtime
             // 紧凑战术提示，短促收起不长期遮挡战场
             ShowToast("弱点暴露 · 锁定射击 / AUTO AIM", GothicUiTheme.ErrorCrimson, 1.6f);
         }
-        void OnSkillEvolved(SkillEvolved evt) => ShowToast($"招式质变：{evt.skillId} → {evt.newStage}", GothicUiTheme.GoldTrim);
+        void OnSkillEvolved(SkillEvolved evt)
+        {
+            // 只给玩家看显示名与阶段中文名，不露配置 id（如 halo_profane_bolt / Mature）
+            string name = null;
+            try { name = _session?.Db?.Skill(evt.skillId)?.nameZh; } catch (System.Exception) { }
+            if (string.IsNullOrEmpty(name)) return;
+            string stage = evt.newStage == SOA.Core.Data.SkillStage.Calamity ? "灾厄" : evt.newStage == SOA.Core.Data.SkillStage.Mature ? "成熟" : "萌芽";
+            ShowToast($"招式质变 · {name}【{stage}】", GothicUiTheme.GoldTrim, 1.8f);
+        }
         void OnCompanionSacrificed(CompanionSacrificed evt) => ShowToast("伙伴舍命替死！已陷入重伤，请送入安全屋疗养岗", GothicUiTheme.ErrorCrimson);
         void OnPlayerRevived(PlayerRevived evt) => ShowToast($"篝火重塑肉身 · 左臂侵蚀加深 (Lv.{evt.corruptionLevel})", GothicUiTheme.CorrosionPurple);
         void OnOrganDevoured(OrganDevoured evt) => ShowToast($"器官吞噬完成：解锁外观模块 [{evt.visualPartId}]", GothicUiTheme.FusionAmber);
