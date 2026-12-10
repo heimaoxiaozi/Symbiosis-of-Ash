@@ -698,32 +698,48 @@ namespace SOA.EditorTools
             GothicUiTheme.ApplyBarFill(bossFill);
             bossBar.gameObject.SetActive(false);
 
-            // 7.4 全队共享掩体血条（CoverState）：头像卡上方横贯下半屏，常驻显示
+            // 7.4 底部居中“队伍总血量 + 掩体耐久”双条（参考图）：
+            //   队伍总血量 HP: 1104 / 1200（标签在上）→ 红橙血条 → 青色掩体条 → 掩体耐久 COVER [完好]: 259 / 300（标签在下）
+            //   条宽 350（x 365～715），在 Burst I 徽章（x 770 起）与射击键（x 900 起）左侧，不重叠；头像卡顶部 y 292 之上。
+            var teamHpBg = GothicUiTheme.CreatePanel("Mid_TeamHpBar", canvasGo.transform,
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 376f), new Vector2(350f, 12f), new Color(0.08f, 0.04f, 0.04f, 0.92f));
+            var teamHpBuffer = GothicUiTheme.CreatePanel("HpBufferFill", teamHpBg.transform,
+                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.HpBuffer);
+            teamHpBuffer.type = Image.Type.Filled;
+            teamHpBuffer.fillMethod = Image.FillMethod.Horizontal;
+            teamHpBuffer.raycastTarget = false;
+            GothicUiTheme.ApplyBarFill(teamHpBuffer);
+            var teamHpFill = GothicUiTheme.CreatePanel("HpFill", teamHpBg.transform,
+                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.92f, 0.26f, 0.18f, 1f));
+            teamHpFill.type = Image.Type.Filled;
+            teamHpFill.fillMethod = Image.FillMethod.Horizontal;
+            GothicUiTheme.ApplyBarFill(teamHpFill);
+            var teamHpText = GothicUiTheme.CreateText("HpText", teamHpBg.transform, "队伍总血量 HP: 1200 / 1200", 26, TextAnchor.LowerCenter, GothicUiTheme.BoneText, true);
+            teamHpText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            teamHpText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            teamHpText.rectTransform.pivot = new Vector2(0.5f, 0f);
+            teamHpText.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+            teamHpText.rectTransform.sizeDelta = new Vector2(0f, 34f);
+            teamHpText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            teamHpText.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.85f);
+
             var coverBar = GothicUiTheme.CreatePanel("Mid_CoverDurabilityBar", canvasGo.transform,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 340f), new Vector2(340f, 26f), new Color(0.03f, 0.05f, 0.06f, 0.92f)); // 屏幕水平居中、收短（参考图）：
-                // 条 x 370～710，Burst I 徽章 x 770 起、射击键 x 900 起，均不重叠；标签放在条上方
-            GothicUiTheme.ApplyEtchedFrame(coverBar);
+                new Vector2(0f, 360f), new Vector2(350f, 10f), new Color(0.03f, 0.05f, 0.06f, 0.92f)); // 紧贴队伍血条下方
             var coverFill = GothicUiTheme.CreatePanel("CoverFill", coverBar.transform,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
             coverFill.type = Image.Type.Filled;
             coverFill.fillMethod = Image.FillMethod.Horizontal;
             GothicUiTheme.ApplyBarFill(coverFill);
-            var coverLbl = GothicUiTheme.CreateText("CoverLabel", coverBar.transform, "掩体耐久 COVER: 300 / 300", 24, TextAnchor.LowerCenter, GothicUiTheme.BoneText, true);
-            coverLbl.rectTransform.anchorMin = new Vector2(0f, 1f);
-            coverLbl.rectTransform.anchorMax = new Vector2(1f, 1f);
-            coverLbl.rectTransform.pivot = new Vector2(0.5f, 0f);
-            coverLbl.rectTransform.anchoredPosition = new Vector2(0f, 4f);
-            coverLbl.rectTransform.sizeDelta = new Vector2(0f, 34f);
-            coverLbl.horizontalOverflow = HorizontalWrapMode.Overflow;   // 条收短后标签允许超出条宽，不折行
-            // 分格：16 段刻度（参考图的格子血条）
-            for (int seg = 1; seg < 16; seg++)
-            {
-                var tick = GothicUiTheme.CreatePanel($"CoverTick_{seg}", coverBar.transform,
-                    new Vector2(seg / 16f, 0f), new Vector2(seg / 16f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4f, 0f),
-                    new Color(0.02f, 0.03f, 0.04f, 0.95f));
-                tick.raycastTarget = false;
-            }
+            var coverLbl = GothicUiTheme.CreateText("CoverLabel", coverBar.transform, "掩体耐久 COVER [完好]: 300 / 300", 24, TextAnchor.UpperCenter, GothicUiTheme.BoneText, true);
+            coverLbl.rectTransform.anchorMin = new Vector2(0f, 0f);
+            coverLbl.rectTransform.anchorMax = new Vector2(1f, 0f);
+            coverLbl.rectTransform.pivot = new Vector2(0.5f, 1f);
+            coverLbl.rectTransform.anchoredPosition = new Vector2(0f, -2f);
+            coverLbl.rectTransform.sizeDelta = new Vector2(0f, 32f);
+            coverLbl.horizontalOverflow = HorizontalWrapMode.Overflow;   // 标签允许超出条宽，不折行
+            coverLbl.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.85f);
 
             // 7.6 Burst 分阶指示灯 I/II/III（Burst 按钮上方）+ Full Burst 增伤横幅（默认隐藏）
             var burstPips = new Image[3];
@@ -847,9 +863,11 @@ namespace SOA.EditorTools
             hso.FindProperty("worldCamera").objectReferenceValue = cam;
 
             hso.FindProperty("ashPortraitImage").objectReferenceValue = portraitFrame;
-            hso.FindProperty("hpFill").objectReferenceValue = hpFill;
-            hso.FindProperty("hpBufferFill").objectReferenceValue = hpBuffer;
-            hso.FindProperty("hpText").objectReferenceValue = hpText;
+            // 血量改由底部“队伍总血量”条显示；左上 ASH 状态框整体隐藏，释放左上角视野
+            hso.FindProperty("hpFill").objectReferenceValue = teamHpFill;
+            hso.FindProperty("hpBufferFill").objectReferenceValue = teamHpBuffer;
+            hso.FindProperty("hpText").objectReferenceValue = teamHpText;
+            vitalsPanel.gameObject.SetActive(false);
             hso.FindProperty("sanityFill").objectReferenceValue = sanFill;
             hso.FindProperty("sanityPenaltyOverlay").objectReferenceValue = sanPenalty.rectTransform;
             hso.FindProperty("sanityText").objectReferenceValue = sanText;

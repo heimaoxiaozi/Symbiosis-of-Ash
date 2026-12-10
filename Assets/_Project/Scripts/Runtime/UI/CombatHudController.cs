@@ -141,7 +141,8 @@ namespace SOA.Runtime
 
             var hpBg = hpFill.transform.parent as RectTransform;
             var panel = hpBg != null ? hpBg.parent as RectTransform : null;
-            if (panel == null) return;
+            // 血条已移到底部“队伍总血量”时不再套左上状态框的精简布局
+            if (panel == null || panel.name != "UI01_VitalsSanity") return;
             // 参考图的紧凑状态框：小头像 + 一条短血条（不再横跨半屏），与顶部波次条留出间距
             const float compactHeight = 108f, compactWidth = 372f, portraitSize = 92f, barH = 40f;
             panel.sizeDelta = new Vector2(compactWidth, compactHeight);
@@ -417,7 +418,8 @@ namespace SOA.Runtime
                 else _hpBuffer = Mathf.MoveTowards(_hpBuffer, hpRatio, Time.deltaTime * 0.55f);
                 hpBufferFill.fillAmount = _hpBuffer;
             }
-            if (hpText != null) hpText.text = $"HP: {Mathf.RoundToInt(hpRatio * 100f)}% / {Mathf.RoundToInt(p.maxHp)}";
+            // 队伍共享血条：直接显示剩余数值（不显示百分比）
+            if (hpText != null) hpText.text = $"队伍总血量 HP: {Mathf.CeilToInt(Mathf.Max(0f, p.hp))} / {Mathf.RoundToInt(p.maxHp)}";
 
             float baseMax = Mathf.Max(1f, p.baseSanityMax);
             float sanityRatio = Mathf.Clamp01(p.sanity / baseMax);
@@ -589,8 +591,9 @@ namespace SOA.Runtime
                 if (key != _cardPortraitKeys[i])
                 {
                     _cardPortraitKeys[i] = key;
-                    var sp = PortraitSprites.Get(key);
-                    burstOwnerPortraits[i].sprite = sp;
+                    var card = PortraitSprites.GetCard(key);
+                    var sp = card != null ? card : PortraitSprites.Get(key);
+                    burstOwnerPortraits[i].sprite = sp;   // 优先用美术成品方形头像（Resources/Portraits），缺图回退立绘头部截取
                     burstOwnerPortraits[i].color = sp != null ? Color.white : GothicUiTheme.PanelBg;
                 }
                 // 担当者不在小队：头像压暗
@@ -677,7 +680,7 @@ namespace SOA.Runtime
                 }
                 coverBarLabel.text = cover.Shattered
                     ? "掩体碎裂 · 保护失效"
-                    : $"掩体 COVER [{tierTag}]: {cover.Durability:0} / {cover.Max:0}";
+                    : $"掩体耐久 COVER [{tierTag}]: {cover.Durability:0} / {cover.Max:0}";
             }
         }
 

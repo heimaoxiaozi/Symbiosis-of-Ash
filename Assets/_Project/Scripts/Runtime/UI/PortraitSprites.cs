@@ -14,6 +14,28 @@ namespace SOA.Runtime
         /// <summary>头像框相对头部部位框的放大倍数（带一点肩颈，更像 NIKKE 头像槽）。</summary>
         const float HeadPadding = 1.6f;
 
+        static readonly Dictionary<string, Sprite> s_cardCache = new Dictionary<string, Sprite>();
+
+        /// <summary>
+        /// 底部队员卡专用方形头像（美术成品半身像）：Resources/Portraits/portrait_{artKey}.png。
+        /// 没有返回 null，HUD 回退到从立绘按 rig.head 截取。
+        /// </summary>
+        public static Sprite GetCard(string artKey)
+        {
+            if (string.IsNullOrEmpty(artKey)) return null;
+            if (s_cardCache.TryGetValue(artKey, out var c)) return RuntimeSpriteFactory.IsUsable(c) ? c : null;
+            Sprite sp = null;
+            var tex = Resources.Load<Texture2D>("Portraits/portrait_" + artKey);
+            if (tex != null)
+            {
+                sp = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                sp.name = "PortraitCard_" + artKey;
+                RuntimeSpriteFactory.Protect(sp);
+            }
+            s_cardCache[artKey] = sp;
+            return sp;
+        }
+
         public static Sprite Get(string artKey)
         {
             if (string.IsNullOrEmpty(artKey)) return null;
