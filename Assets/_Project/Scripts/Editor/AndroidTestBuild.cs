@@ -9,12 +9,12 @@ namespace SOA.EditorTools
 {
     /// <summary>
     /// 一键出 Android 真机测试包：重建战斗沙盒场景 → 核对构建场景 / 竖屏 / 包名 → 输出到固定目录。
-    /// 菜单：SOA → Build Android Test APK。输出 D:\蚀日血契Symbiosis of Ash APK\CombatSandbox_test.apk，
+    /// 菜单：SOA → Build Android Test APK。输出 D:\Symbiosis of Ash APK\CombatSandbox_test.apk，
     /// 并在同目录写 build_report.txt（状态、大小、耗时、错误）。
     /// </summary>
     public static class AndroidTestBuild
     {
-        const string OutputDir = @"D:\蚀日血契Symbiosis of Ash APK";
+        const string OutputDir = @"D:\Symbiosis of Ash APK";
         const string ApkName = "CombatSandbox_test.apk";
         const string ScenePath = "Assets/_Project/Scenes/CombatSandbox.unity";
         const string FallbackAppId = "com.soa.symbiosisofash";
