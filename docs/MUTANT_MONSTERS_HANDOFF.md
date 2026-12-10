@@ -29,7 +29,9 @@
 
 ## 1. 四类变异种 · 双姿态贴图映射（待去底立绘落盘后挂接）
 
-> ⚠️ 本次 8 张怪物设定图**未落到云端会话磁盘**（对话内可见，`uploads` 目录无文件），因此尚未去底入库。
+> ✅ 2026-12-10 已挂接：8 张已去底入库（`claude/mutant-enemies-art-v2`），每对同尺寸、脚底贴底边、`.meta` alignment 7；
+> art.json 4 条已补 `sprite` / `attackSprite` / `rig`，并设 `attackPoseFreeform: true`（正面攻击整图与常态构图不同，显示攻击图时部位骨骼动作归零防撕扯）。
+> 首领分段血条刻度已在 `CombatHudController.EnsureBossBarTicks` 铺 5 段（纯表现）。
 > 下表为约定好的目标文件名与「常态↔攻击」配对，图片落盘后按『第 5 节·入库步骤』一键挂接，**代码零改动**。
 
 | # | 怪物 | id | 常态图（idle，推进/收招显示） | 攻击图（attack，起手+出手显示） | rig 建议 |

@@ -49,6 +49,11 @@ namespace SOA.Core.Data
         /// </summary>
         public string coverSprite;
         public string attackSprite;
+        /// <summary>
+        /// attackSprite 与本体构图不同（如怪物正面攻击整图：抬手 / 扑击，部位框对不上）。true 时显示攻击图期间
+        /// 部位骨骼动作归零，避免撕扯；默认 false = 与本体同构图（如 ash_fire / qihuan_throw_release）。
+        /// </summary>
+        public bool attackPoseFreeform;
         /// <summary>可选：爆发过载姿态整图（本角色 Burst 分段技能 / Full Burst 开火时显示）。</summary>
         public string burstSprite;
 

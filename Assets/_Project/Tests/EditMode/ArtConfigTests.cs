@@ -210,6 +210,33 @@ namespace SOA.Tests
         }
 
         [Test]
+        public void MutantRoster_HasPairedSprites()
+        {
+            // 变异种 4 怪：常态 + 攻击整图（尺寸一致由 PoseSprites_MatchBodySize 覆盖），攻击图为自由构图；
+            // 立绘 .meta 统一 BottomCenter（alignment 7）站地脚点
+            var db = TestConfig.Load();
+            var root = FindSpritesRoot();
+            var expect = new[]
+            {
+                ("enemy_crawler", Locomotion.Quadruped),
+                ("enemy_bonecarapace", Locomotion.Biped),
+                ("enemy_boneflyer", Locomotion.Hover),
+                ("boss_devourer", Locomotion.Biped),
+            };
+            foreach (var (key, loco) in expect)
+            {
+                var a = db.Art(key);
+                Assert.That(a.sprite, Is.EqualTo($"Characters/{key}.png"), key);
+                Assert.That(a.attackSprite, Is.EqualTo($"Characters/{key}_attack.png"), key);
+                Assert.That(a.attackPoseFreeform, Is.True, key + "：正面攻击整图与本体构图不同");
+                Assert.That(a.rig.locomotion, Is.EqualTo(loco), key);
+                foreach (var rel in new[] { a.sprite, a.attackSprite })
+                    Assert.That(File.ReadAllText(Path.Combine(root, rel) + ".meta"), Does.Contain("alignment: 7"), rel + " 必须 BottomCenter");
+            }
+            Assert.That(db.Art("enemy_boneflyer").rig.hoverHeight, Is.GreaterThan(0f), "骨翼飞行怪要悬空");
+        }
+
+        [Test]
         public void PoseSprites_MatchBodySize()
         {
             // 姿态整图共用本体的蒙皮网格与 rig，必须与本体同尺寸（同一裁切框对齐），否则换图时会错位 / 拉伸

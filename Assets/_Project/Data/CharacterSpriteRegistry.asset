@@ -56,6 +56,7 @@ MonoBehaviour:
     projectileTexture: {fileID: 0}
     coverTexture: {fileID: 2800000, guid: 9eb4e9e4af6e43a6a92d7e5b39542663, type: 3}
     attackTexture: {fileID: 2800000, guid: 7966480eb52d463c837e625ed0d59613, type: 3}
+    attackPoseFreeform: 0
     burstTexture: {fileID: 2800000, guid: 789e0dfccdb44679acd5f69910d11839, type: 3}
     hitVfxTexture: {fileID: 2800000, guid: ae837a05e04045849ac18521d28e37a1, type: 3}
     holdPoint: {x: -1, y: -1}
@@ -103,6 +104,7 @@ MonoBehaviour:
     projectileTexture: {fileID: 0}
     coverTexture: {fileID: 0}
     attackTexture: {fileID: 0}
+    attackPoseFreeform: 0
     burstTexture: {fileID: 0}
     hitVfxTexture: {fileID: 0}
     holdPoint: {x: -1, y: -1}
@@ -150,6 +152,7 @@ MonoBehaviour:
     projectileTexture: {fileID: 2800000, guid: e3bbe323ae7045ed94ecddf832e0b0bf, type: 3}
     coverTexture: {fileID: 2800000, guid: c38c43f7748e44d1ae420ccdaf5bf850, type: 3}
     attackTexture: {fileID: 2800000, guid: c50191ee662f4df28a1731824a1f6037, type: 3}
+    attackPoseFreeform: 0
     burstTexture: {fileID: 0}
     hitVfxTexture: {fileID: 2800000, guid: c3b793b43c9d4304874d09fb0eefc787, type: 3}
     holdPoint: {x: 0.73, y: 0.55}
@@ -197,6 +200,7 @@ MonoBehaviour:
     projectileTexture: {fileID: 0}
     coverTexture: {fileID: 0}
     attackTexture: {fileID: 0}
+    attackPoseFreeform: 0
     burstTexture: {fileID: 0}
     hitVfxTexture: {fileID: 0}
     holdPoint: {x: -1, y: -1}
@@ -244,6 +248,7 @@ MonoBehaviour:
     projectileTexture: {fileID: 0}
     coverTexture: {fileID: 0}
     attackTexture: {fileID: 0}
+    attackPoseFreeform: 0
     burstTexture: {fileID: 0}
     hitVfxTexture: {fileID: 0}
     holdPoint: {x: -1, y: -1}
@@ -291,6 +296,199 @@ MonoBehaviour:
     projectileTexture: {fileID: 0}
     coverTexture: {fileID: 0}
     attackTexture: {fileID: 0}
+    attackPoseFreeform: 0
+    burstTexture: {fileID: 0}
+    hitVfxTexture: {fileID: 0}
+    holdPoint: {x: -1, y: -1}
+    muzzle: {x: -1, y: -1}
+  - key: enemy_crawler
+    texture: {fileID: 2800000, guid: 48f13072c04c4c2d9093a5910e8f5529, type: 3}
+    locomotion: 1
+    baseFacing: 1
+    worldHeight: 1.3
+    hoverHeight: 0
+    bodyPivot: {x: 0.5, y: 0.55}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.14
+        y: 0.3
+        width: 0.32
+        height: 0.36
+      pivot: {x: 0.32, y: 0.55}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 0.2
+        height: 0.29
+      pivot: {x: 0.15, y: 0.29}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0.46
+        y: 0
+        width: 0.24
+        height: 0.38
+      pivot: {x: 0.55, y: 0.38}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.72
+        y: 0
+        width: 0.28
+        height: 0.42
+      pivot: {x: 0.8, y: 0.42}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 0}
+    coverTexture: {fileID: 0}
+    attackTexture: {fileID: 2800000, guid: 67efe68013c6432aaa2e5cfe2f90d1e6, type: 3}
+    attackPoseFreeform: 1
+    burstTexture: {fileID: 0}
+    hitVfxTexture: {fileID: 0}
+    holdPoint: {x: -1, y: -1}
+    muzzle: {x: -1, y: -1}
+  - key: enemy_bonecarapace
+    texture: {fileID: 2800000, guid: 5869a65ce6fa44938c341a27fc9ec256, type: 3}
+    locomotion: 0
+    baseFacing: 1
+    worldHeight: 2.6
+    hoverHeight: 0
+    bodyPivot: {x: 0.48, y: 0.45}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.37
+        y: 0.78
+        width: 0.2
+        height: 0.2
+      pivot: {x: 0.47, y: 0.8}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.62
+        y: 0.2
+        width: 0.36
+        height: 0.52
+      pivot: {x: 0.68, y: 0.68}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0.28
+        y: 0
+        width: 0.18
+        height: 0.2
+      pivot: {x: 0.37, y: 0.18}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.48
+        y: 0
+        width: 0.14
+        height: 0.2
+      pivot: {x: 0.55, y: 0.18}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 0}
+    coverTexture: {fileID: 0}
+    attackTexture: {fileID: 2800000, guid: fe23789fa3a54e08a01bd5bdf42eb3ce, type: 3}
+    attackPoseFreeform: 1
+    burstTexture: {fileID: 0}
+    hitVfxTexture: {fileID: 0}
+    holdPoint: {x: -1, y: -1}
+    muzzle: {x: -1, y: -1}
+  - key: enemy_boneflyer
+    texture: {fileID: 2800000, guid: 41b99ec5f15f4f8aa11c727a8f0071fd, type: 3}
+    locomotion: 2
+    baseFacing: 1
+    worldHeight: 1.8
+    hoverHeight: 2.6
+    bodyPivot: {x: 0.5, y: 0.45}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.43
+        y: 0.42
+        width: 0.19
+        height: 0.19
+      pivot: {x: 0.52, y: 0.48}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.6
+        y: 0.16
+        width: 0.16
+        height: 0.25
+      pivot: {x: 0.63, y: 0.41}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0.62
+        width: 0.36
+        height: 0.38
+      pivot: {x: 0.36, y: 0.66}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.64
+        y: 0.62
+        width: 0.36
+        height: 0.38
+      pivot: {x: 0.64, y: 0.66}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 0}
+    coverTexture: {fileID: 0}
+    attackTexture: {fileID: 2800000, guid: 5261992b5f8e487ea33a6f658c52d090, type: 3}
+    attackPoseFreeform: 1
+    burstTexture: {fileID: 0}
+    hitVfxTexture: {fileID: 0}
+    holdPoint: {x: -1, y: -1}
+    muzzle: {x: -1, y: -1}
+  - key: boss_devourer
+    texture: {fileID: 2800000, guid: d789438f20cc4b2d8430d7d6be580cc0, type: 3}
+    locomotion: 0
+    baseFacing: 1
+    worldHeight: 4.2
+    hoverHeight: 0
+    bodyPivot: {x: 0.5, y: 0.45}
+    head:
+      rect:
+        serializedVersion: 2
+        x: 0.4
+        y: 0.72
+        width: 0.2
+        height: 0.2
+      pivot: {x: 0.5, y: 0.74}
+    hand:
+      rect:
+        serializedVersion: 2
+        x: 0.76
+        y: 0.18
+        width: 0.24
+        height: 0.5
+      pivot: {x: 0.8, y: 0.66}
+    footL:
+      rect:
+        serializedVersion: 2
+        x: 0.18
+        y: 0
+        width: 0.22
+        height: 0.18
+      pivot: {x: 0.3, y: 0.18}
+    footR:
+      rect:
+        serializedVersion: 2
+        x: 0.56
+        y: 0
+        width: 0.24
+        height: 0.18
+      pivot: {x: 0.66, y: 0.18}
+    weaponTexture: {fileID: 0}
+    projectileTexture: {fileID: 0}
+    coverTexture: {fileID: 0}
+    attackTexture: {fileID: 2800000, guid: 3c768432aec248ac9cba042b7ed7e85f, type: 3}
+    attackPoseFreeform: 1
     burstTexture: {fileID: 0}
     hitVfxTexture: {fileID: 0}
     holdPoint: {x: -1, y: -1}
@@ -338,6 +536,7 @@ MonoBehaviour:
     projectileTexture: {fileID: 0}
     coverTexture: {fileID: 0}
     attackTexture: {fileID: 0}
+    attackPoseFreeform: 0
     burstTexture: {fileID: 0}
     hitVfxTexture: {fileID: 0}
     holdPoint: {x: -1, y: -1}

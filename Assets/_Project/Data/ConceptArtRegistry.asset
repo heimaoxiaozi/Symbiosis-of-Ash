@@ -251,6 +251,62 @@ MonoBehaviour:
       y: 0.46
       width: 0.34
       height: 0.38
+  - key: enemy_crawler
+    texture: {fileID: 2800000, guid: c589a17614ab8564d93eaad77e958148, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.34
+      y: 0.5
+      width: 0.32
+      height: 0.46
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.36
+      y: 0.58
+      width: 0.28
+      height: 0.34
+  - key: enemy_bonecarapace
+    texture: {fileID: 2800000, guid: c589a17614ab8564d93eaad77e958148, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.02
+      y: 0.02
+      width: 0.32
+      height: 0.46
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.04
+      y: 0.08
+      width: 0.28
+      height: 0.34
+  - key: enemy_boneflyer
+    texture: {fileID: 2800000, guid: c589a17614ab8564d93eaad77e958148, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.66
+      y: 0.5
+      width: 0.32
+      height: 0.46
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.68
+      y: 0.58
+      width: 0.28
+      height: 0.34
+  - key: boss_devourer
+    texture: {fileID: 2800000, guid: b423302f44ece964dadb3d89bf62ef7f, type: 3}
+    billboardCrop:
+      serializedVersion: 2
+      x: 0.06
+      y: 0.06
+      width: 0.88
+      height: 0.88
+    portraitCrop:
+      serializedVersion: 2
+      x: 0.25
+      y: 0.52
+      width: 0.5
+      height: 0.38
   - key: mob_spore_wretch
     texture: {fileID: 2800000, guid: c589a17614ab8564d93eaad77e958148, type: 3}
     billboardCrop:
