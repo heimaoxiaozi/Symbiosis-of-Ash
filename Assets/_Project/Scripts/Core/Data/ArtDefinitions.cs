@@ -57,6 +57,16 @@ namespace SOA.Core.Data
         /// <summary>可选：爆发过载姿态整图（本角色 Burst 分段技能 / Full Burst 开火时显示）。</summary>
         public string burstSprite;
 
+        // ---- 怪物扩展姿态（均与 sprite 同尺寸同对齐，自由构图：显示时部位骨骼动作归零） ----
+        /// <summary>可选：3/4 侧身移动图（朝画面左）。横向移动速度占主导时显示。</summary>
+        public string moveSideSprite;
+        /// <summary>可选：侧身移动图的镜像（朝画面右，预先镜像好的图片文件，不做运行时翻转）。</summary>
+        public string moveSideMirrorSprite;
+        /// <summary>可选：出招前摇（预警）图。交火状态机处于起手阶段时显示，出手瞬间换 attackSprite。</summary>
+        public string telegraphSprite;
+        /// <summary>可选：受击硬直图。起手被打断（韧性削破）时短暂显示。</summary>
+        public string staggerSprite;
+
         /// <summary>可选：命中爆裂特效贴图（如泣环的 VFX/vfx_purple_lightning_burst.png）；为空用程序化爆闪。</summary>
         public string hitVfxSprite;
 
@@ -91,6 +101,8 @@ namespace SOA.Core.Data
         public RigPartDef hand;
         public RigPartDef footL;
         public RigPartDef footR;
+        /// <summary>可选：臀部区域（椭圆范围 = rect，颠动中心 = pivot）。配了就只晃臀部这一块；不配则沿用整条横带（会连大腿 / 披风一起动）。</summary>
+        public RigPartDef hip;
         /// <summary>可选：枪口 / 挥击 / 抛掷起点 [u, v]（MuzzlePoint）。缺省取 rig.hand 部位框远端。</summary>
         public float[] muzzle;
         /// <summary>可选：待机图里持握武器的中心（UV），投掷类飞行物回旋时落回这里（如泣环环刃在 idle_ready 图里的位置）。缺省 = muzzle。</summary>

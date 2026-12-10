@@ -40,9 +40,12 @@
   "combat": {
     "fire": {
       "shotDamage": 18.0,
-      "autoAimRadius": 18.0,
-      "burstGainOnDealt": 0.6,
-      "burstGainOnHit": 0.5,
+      "autoAimRadius": 55.0,
+      "falloffStart": 18.0,
+      "falloffEnd": 50.0,
+      "falloffMinMul": 0.6,
+      "burstGainOnDealt": 0.12,
+      "burstGainOnHit": 0.25,
       "burstGainOnCompanionSkill": 4.0
     },
     "hero": {
@@ -50,8 +53,9 @@
       "weapon": {
         "type": "AssaultRifle",
         "nameZh": "战损突击步枪",
-        "attackInterval": 0.5,
-        "damageMul": 1.0,
+        "attackInterval": 0.12,
+        "damageMul": 0.25,
+        "burstDamageMul": 1.0,
         "recoilTier": "BurstFire"
       },
       "burstStage": 3

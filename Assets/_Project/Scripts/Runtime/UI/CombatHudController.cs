@@ -141,11 +141,22 @@ namespace SOA.Runtime
 
             var hpBg = hpFill.transform.parent as RectTransform;
             var panel = hpBg != null ? hpBg.parent as RectTransform : null;
-            if (panel == null) return;
-            const float compactHeight = 150f;                 // 头像框 132 + 上下各 9
-            panel.sizeDelta = new Vector2(panel.sizeDelta.x, compactHeight);
-            hpBg.sizeDelta = new Vector2(hpBg.sizeDelta.x, 52f);
-            hpBg.anchoredPosition = new Vector2(hpBg.anchoredPosition.x, -(compactHeight - 52f) * 0.5f);
+            // 血条已移到底部“队伍总血量”时不再套左上状态框的精简布局
+            if (panel == null || panel.name != "UI01_VitalsSanity") return;
+            // 参考图的紧凑状态框：小头像 + 一条短血条（不再横跨半屏），与顶部波次条留出间距
+            const float compactHeight = 108f, compactWidth = 372f, portraitSize = 92f, barH = 40f;
+            panel.sizeDelta = new Vector2(compactWidth, compactHeight);
+            if (ashPortraitImage != null)
+            {
+                var prt = ashPortraitImage.rectTransform;
+                prt.sizeDelta = new Vector2(portraitSize, portraitSize);
+                prt.anchoredPosition = new Vector2(8f, 0f);
+                foreach (var t in prt.GetComponentsInChildren<Text>(true)) t.fontSize = Mathf.Min(t.fontSize, 22);
+            }
+            float barX = 8f + portraitSize + 10f;
+            hpBg.anchoredPosition = new Vector2(barX, -(compactHeight - barH) * 0.5f);
+            hpBg.sizeDelta = new Vector2(-(barX + 12f), barH);
+            if (hpText != null) hpText.fontSize = Mathf.Min(hpText.fontSize, 22);
         }
 
         void Awake()
@@ -202,6 +213,7 @@ namespace SOA.Runtime
         {
             GameBootstrap.SessionReady += BindSession;
             CombatFeedbackBus.CurrencyChanged += RefreshCurrency;
+            CombatFeedbackBus.BossEntranceRequested += OnBossEntrance;
             if (GameBootstrap.Session != null) BindSession(GameBootstrap.Session);
         }
 
@@ -209,6 +221,7 @@ namespace SOA.Runtime
         {
             GameBootstrap.SessionReady -= BindSession;
             CombatFeedbackBus.CurrencyChanged -= RefreshCurrency;
+            CombatFeedbackBus.BossEntranceRequested -= OnBossEntrance;
             UnbindSession();
         }
 
@@ -223,7 +236,7 @@ namespace SOA.Runtime
             if (basicAttackBtn != null)
                 basicAttackBtn.onClick.AddListener(() => { if (player != null) player.TriggerBasicShot(); });
             if (burstBtn != null)
-                burstBtn.onClick.AddListener(() => { if (player != null) player.PressBurst(); }); // 大圆键 = 交给下一段担当者
+                burstBtn.onClick.AddListener(() => { if (player != null) player.PressFullBurst(); }); // FULL BURST 单键：全队三段齐发
             if (burstOwnerButtons != null)
             {
                 for (int i = 0; i < burstOwnerButtons.Length; i++)
@@ -325,6 +338,7 @@ namespace SOA.Runtime
             UpdateBurst();
             UpdateCoverBar();
             UpdateBossBar();
+            UpdateWaveBarPresentation();
             UpdateCompanionAutoSkillMonitors();
             UpdateWeakPointReticle();
 
@@ -375,7 +389,7 @@ namespace SOA.Runtime
                 }
                 else if (wc.State == EncounterState.AwaitingWave)
                 {
-                    waveProgressText.text = $"Wave {waveNum}/{wc.TotalWaves}  ·  增援波次接近中...";
+                    waveProgressText.text = $"WAVE {waveNum}/{wc.TotalWaves}  ·  增援接近";
                 }
                 else if (wc.State == EncounterState.Completed)
                 {
@@ -387,7 +401,7 @@ namespace SOA.Runtime
                 }
                 else
                 {
-                    waveProgressText.text = $"Wave {waveNum}/{wc.TotalWaves}  ·  剩余敌人 {wc.AliveInCurrentWave}";
+                    waveProgressText.text = $"WAVE {waveNum}/{wc.TotalWaves}  ·  剩余 {wc.AliveInCurrentWave}";
                 }
             }
 
@@ -407,7 +421,8 @@ namespace SOA.Runtime
                 else _hpBuffer = Mathf.MoveTowards(_hpBuffer, hpRatio, Time.deltaTime * 0.55f);
                 hpBufferFill.fillAmount = _hpBuffer;
             }
-            if (hpText != null) hpText.text = $"HP: {Mathf.RoundToInt(hpRatio * 100f)}% / {Mathf.RoundToInt(p.maxHp)}";
+            // 队伍共享血条：直接显示剩余数值（不显示百分比）
+            if (hpText != null) hpText.text = $"队伍总血量 HP: {Mathf.CeilToInt(Mathf.Max(0f, p.hp))} / {Mathf.RoundToInt(p.maxHp)}";
 
             float baseMax = Mathf.Max(1f, p.baseSanityMax);
             float sanityRatio = Mathf.Clamp01(p.sanity / baseMax);
@@ -475,17 +490,17 @@ namespace SOA.Runtime
                     ratio = Mathf.Clamp01(b.GaugeRatio);
                     bool ready = b.GaugeFull;
                     ringColor = ready ? GothicUiTheme.FusionAmber : GothicUiTheme.IronBorder;
-                    label = ready ? "READY\nBurst I" : $"充能\n{Mathf.RoundToInt(ratio * 100f)}%";
+                    label = ready ? "FULL BURST\nREADY" : $"FULL BURST\n{Mathf.RoundToInt(ratio * 100f)}%";
                     break;
                 case BurstStage.Full:
                     ratio = 1f;
                     ringColor = GothicUiTheme.OverloadViolet;
                     label = $"FULL BURST\n{b.FullBurstRemaining:0.0}s";
                     break;
-                default: // I / II / III 连携窗口中
+                default: // I / II / III（单键齐发时只停留一瞬）
                     ratio = 1f;
                     ringColor = GothicUiTheme.FusionAmber;
-                    label = $"Burst {b.Stage}\n窗口 {b.WindowRemaining:0.0}s\n(按下一段)";
+                    label = "FULL BURST\nGO!";
                     break;
             }
 
@@ -505,6 +520,13 @@ namespace SOA.Runtime
                 else burstRingBorder.color = ringColor;
             }
             if (burstStageLabel != null) burstStageLabel.text = label;
+            // 就绪：整颗按钮轻微呼吸放大，提示“可以按了”
+            if (burstRingBorder != null)   // 只动外环（按钮本体的按压缩放交给 UiButtonPress）
+            {
+                bool readyPulse = b.Stage == BurstStage.None && b.GaugeFull;
+                float sc = readyPulse ? 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 5f) : 1f;
+                burstRingBorder.transform.localScale = new Vector3(sc, sc, 1f);
+            }
 
             // I/II/III 分阶指示灯：已达到的阶位点亮（Full 时三段全亮）。
             if (burstStagePips != null)
@@ -522,10 +544,9 @@ namespace SOA.Runtime
 
             UpdateBurstOwnerButtons(b);
 
-            if (fullBurstBanner != null && fullBurstBanner.activeSelf != b.IsFullBurst)
-                fullBurstBanner.SetActive(b.IsFullBurst);
-            if (b.IsFullBurst && fullBurstBannerText != null)
-                fullBurstBannerText.text = $"FULL BURST · 全队增伤 ×{_session.CombatTuning.burst.fullBurstDamageMul:0.0} · {b.FullBurstRemaining:0.0}s";
+            // 中间的 Full Burst 横幅停用（挡住首领）：剩余时间改在右下 FULL BURST 键上显示
+            if (fullBurstBanner != null && fullBurstBanner.activeSelf) fullBurstBanner.SetActive(false);
+
         }
 
         /// <summary>
@@ -547,8 +568,7 @@ namespace SOA.Runtime
 
                 if (burstOwnerLabels != null && i < burstOwnerLabels.Length && burstOwnerLabels[i] != null)
                 {
-                    string roman = i == 0 ? "I" : i == 1 ? "II" : "III";
-                    burstOwnerLabels[i].text = $"{BurstOwnerName(owner)} · BURST {roman}";
+                    burstOwnerLabels[i].text = $"【{BurstOwnerName(owner)}】";
                     burstOwnerLabels[i].color = owner == null ? GothicUiTheme.MutedText
                         : (canFire || done ? GothicUiTheme.BoneText : GothicUiTheme.MutedText);
                 }
@@ -580,8 +600,9 @@ namespace SOA.Runtime
                 if (key != _cardPortraitKeys[i])
                 {
                     _cardPortraitKeys[i] = key;
-                    var sp = PortraitSprites.Get(key);
-                    burstOwnerPortraits[i].sprite = sp;
+                    var card = PortraitSprites.GetCard(key);
+                    var sp = card != null ? card : PortraitSprites.Get(key);
+                    burstOwnerPortraits[i].sprite = sp;   // 优先用美术成品方形头像（Resources/Portraits），缺图回退立绘头部截取
                     burstOwnerPortraits[i].color = sp != null ? Color.white : GothicUiTheme.PanelBg;
                 }
                 // 担当者不在小队：头像压暗
@@ -615,7 +636,7 @@ namespace SOA.Runtime
                     foreach (var c in _session.Roster.Active)
                         if (c != null && c.defId == owner) { hp = c.maxHp > 0f ? c.hp / c.maxHp : 0f; break; }
                 burstOwnerHpFills[i].fillAmount = Mathf.Clamp01(hp);
-                burstOwnerHpFills[i].color = hp < 0.3f ? GothicUiTheme.ErrorCrimson : GothicUiTheme.HpCrimson;
+                burstOwnerHpFills[i].color = hp < 0.3f ? GothicUiTheme.ErrorCrimson : GothicUiTheme.SanityCyan;   // 参考图：卡片 HP 条青色
             }
         }
 
@@ -668,7 +689,7 @@ namespace SOA.Runtime
                 }
                 coverBarLabel.text = cover.Shattered
                     ? "掩体碎裂 · 保护失效"
-                    : $"掩体 COVER [{tierTag}]: {cover.Durability:0} / {cover.Max:0}";
+                    : $"掩体耐久 COVER [{tierTag}]: {cover.Durability:0} / {cover.Max:0}";
             }
         }
 
@@ -718,13 +739,13 @@ namespace SOA.Runtime
             {
                 EnsureBossBarTicks();
                 bossBarFill.fillAmount = target.HpRatio;
-                bossBarFill.color = GothicUiTheme.ErrorCrimson;
+                bossBarFill.color = new Color(0.93f, 0.22f, 0.17f, 1f);   // 参考图：亮红分段血条
             }
             if (bossBarNameText != null)
             {
                 string name = (!string.IsNullOrEmpty(target.MonsterId) && _session.Db.HasMonster(target.MonsterId))
                     ? _session.Db.Monster(target.MonsterId).nameZh : "首领";
-                bossBarNameText.text = $"◆ 首领 {name}";
+                bossBarNameText.text = $"BOSS: {name}";
             }
         }
 
@@ -873,6 +894,7 @@ namespace SOA.Runtime
 
         void OnStanceChanged(StanceChanged evt)
         {
+            if (player != null && player.HoldToAim) return;   // 按住射击模式：起身 / 蹲回非常频繁，看人物姿态即可，不弹提示
             if (evt.to == CombatStance.Cover)
                 ShowToast("全队蹲伏 · 掩体承伤中（起身恢复射击）", GothicUiTheme.SanityCyan, 1.6f);
             else
@@ -904,14 +926,13 @@ namespace SOA.Runtime
 
         void OnBurstStageAdvanced(BurstStageAdvanced evt)
         {
-            if (evt.to == BurstStage.I || evt.to == BurstStage.II || evt.to == BurstStage.III)
-                ShowToast($"Burst {evt.to} 命中 · 衔接下一段连携！", GothicUiTheme.FusionAmber, 1.4f);
+            // 连携段推进由右下 Burst 槽 + 角色特写表达，不再弹战场中间的提示条（原文案像调试信息）
         }
 
         void OnFullBurstTriggered(FullBurstTriggered evt)
         {
             CombatFeedbackBus.RaiseCameraShake(0.42f, 0.35f);
-            ShowToast($"FULL BURST！全队爆发增伤 {evt.duration:0}s", GothicUiTheme.OverloadViolet);
+            // 不再弹出战场中间的提示条：由 BurstCutInPresenter 的三人特写演出 + 右下 FULL BURST 键倒计时表达
         }
 
         void OnWeakPointExposed(WeakPointExposed evt)
@@ -921,18 +942,82 @@ namespace SOA.Runtime
             // 紧凑战术提示，短促收起不长期遮挡战场
             ShowToast("弱点暴露 · 锁定射击 / AUTO AIM", GothicUiTheme.ErrorCrimson, 1.6f);
         }
-        void OnSkillEvolved(SkillEvolved evt) => ShowToast($"招式质变：{evt.skillId} → {evt.newStage}", GothicUiTheme.GoldTrim);
+        void OnSkillEvolved(SkillEvolved evt)
+        {
+            // 只给玩家看显示名与阶段中文名，不露配置 id（如 halo_profane_bolt / Mature）
+            string name = null;
+            try { name = _session?.Db?.Skill(evt.skillId)?.nameZh; } catch (System.Exception) { }
+            if (string.IsNullOrEmpty(name)) return;
+            string stage = evt.newStage == SOA.Core.Data.SkillStage.Calamity ? "灾厄" : evt.newStage == SOA.Core.Data.SkillStage.Mature ? "成熟" : "萌芽";
+            ShowToast($"招式质变 · {name}【{stage}】", GothicUiTheme.GoldTrim, 1.8f);
+        }
         void OnCompanionSacrificed(CompanionSacrificed evt) => ShowToast("伙伴舍命替死！已陷入重伤，请送入安全屋疗养岗", GothicUiTheme.ErrorCrimson);
         void OnPlayerRevived(PlayerRevived evt) => ShowToast($"篝火重塑肉身 · 左臂侵蚀加深 (Lv.{evt.corruptionLevel})", GothicUiTheme.CorrosionPurple);
         void OnOrganDevoured(OrganDevoured evt) => ShowToast($"器官吞噬完成：解锁外观模块 [{evt.visualPartId}]", GothicUiTheme.FusionAmber);
         void OnFeedingRejected(FeedingRejected evt) => ShowToast($"排异反应！禁忌食物 [{evt.foodId}] 导致稳定度下降", GothicUiTheme.ErrorCrimson);
+        // 波次切换：不再弹出横跨战场的大提示条，只在顶部紧凑波次条内原位提示（短暂换字 + 描边染色 + 轻微脉冲），随即恢复。
         void OnWaveStarted(WaveStarted evt)
         {
-            if (evt.isBoss) ShowToast($"首领波降临！Wave {evt.index + 1}（击败首领即可通关）", GothicUiTheme.ErrorCrimson);
-            else if (evt.isElite) ShowToast($"精英波来袭！Wave {evt.index + 1}（敌群 {evt.monsterCount}）", GothicUiTheme.FusionAmber);
-            else ShowToast($"第 {evt.index + 1} 波敌群出现（共 {evt.monsterCount} 只）", GothicUiTheme.GoldTrim);
+            int total = encounterRunner != null && encounterRunner.ActiveWaveController != null ? encounterRunner.ActiveWaveController.TotalWaves : evt.index + 1;
+            if (evt.isBoss) FlashWaveBar($"WAVE {evt.index + 1}/{total}  ·  首领降临", GothicUiTheme.ErrorCrimson, 2.2f);
+            else if (evt.isElite) FlashWaveBar($"WAVE {evt.index + 1}/{total}  ·  精英来袭", GothicUiTheme.FusionAmber, 1.8f);
+            else FlashWaveBar($"WAVE {evt.index + 1}/{total}  ·  敌群接近", GothicUiTheme.GoldTrim, 1.5f);
         }
-        void OnWaveCleared(WaveCleared evt) => ShowToast($"第 {evt.index + 1} 波已清空！", GothicUiTheme.ReadyGreen);
+        void OnWaveCleared(WaveCleared evt) => FlashWaveBar($"WAVE {evt.index + 1}  ·  已清空", GothicUiTheme.ReadyGreen, 1.2f);
+
+        [Header("波次条（顶部紧凑条带）")]
+        [Tooltip("首领血条显示时波次条贴在其下方的 y；无首领时上移贴顶，不留空洞")]
+        [SerializeField] float waveBarYWithBoss = -116f;
+        [SerializeField] float waveBarYNoBoss = -22f;
+        float _waveFlashT, _waveFlashDur;
+        string _waveFlashText;
+        Color _waveFlashColor;
+        Image _waveBarImage;
+        RectTransform _waveBarRect;
+
+        void FlashWaveBar(string text, Color accent, float seconds)
+        {
+            _waveFlashText = text;
+            _waveFlashColor = accent;
+            _waveFlashDur = _waveFlashT = Mathf.Max(0.3f, seconds);
+        }
+
+        /// <summary>波次条：无首领时贴顶、有首领时让到血条下方（平滑移动）；波次切换时原位短提示，脉冲很轻，不挡战场。</summary>
+        void UpdateWaveBarPresentation()
+        {
+            if (encounterBarRoot == null || !encounterBarRoot.activeSelf) return;
+            if (_waveBarRect == null) _waveBarRect = encounterBarRoot.transform as RectTransform;
+            if (_waveBarImage == null) _waveBarImage = encounterBarRoot.GetComponent<Image>();
+            float dt = Time.unscaledDeltaTime;
+            if (_waveBarRect != null)
+            {
+                bool boss = bossBarRoot != null && bossBarRoot.activeSelf;
+                var p = _waveBarRect.anchoredPosition;
+                float wantY = boss ? waveBarYWithBoss : waveBarYNoBoss;
+                p.y = Mathf.Lerp(p.y, wantY, 1f - Mathf.Exp(-10f * dt));
+                _waveBarRect.anchoredPosition = p;
+            }
+            float k = 0f;
+            if (_waveFlashT > 0f)
+            {
+                _waveFlashT -= dt;
+                float u = 1f - Mathf.Clamp01(_waveFlashT / Mathf.Max(0.01f, _waveFlashDur));   // 0→1
+                // 前 15% 淡入、后 30% 淡出
+                k = Mathf.Clamp01(Mathf.Min(u / 0.15f, (1f - u) / 0.3f));
+                if (waveProgressText != null && _waveFlashT > 0f)
+                {
+                    waveProgressText.text = _waveFlashText;
+                    waveProgressText.color = Color.Lerp(GothicUiTheme.BoneText, Color.Lerp(_waveFlashColor, Color.white, 0.35f), k);
+                }
+            }
+            else if (waveProgressText != null) waveProgressText.color = GothicUiTheme.BoneText;
+            if (_waveBarImage != null) _waveBarImage.color = Color.Lerp(Color.white, _waveFlashColor, 0.55f * k);
+            if (_waveBarRect != null)
+            {
+                float pulse = 1f + 0.05f * k * Mathf.Sin(Mathf.Clamp01(1f - _waveFlashT / Mathf.Max(0.01f, _waveFlashDur)) * Mathf.PI);
+                _waveBarRect.localScale = new Vector3(pulse, pulse, 1f);
+            }
+        }
         void OnSafehouseReached(SafehouseReached evt) => ShowToast($"安全屋前哨解锁！驻守岗已扩建至 {evt.unlockedBaseSlots}/3", GothicUiTheme.ReadyGreen);
 
         void RefreshPrologueBanner(ProloguePhase phase)
@@ -969,6 +1054,14 @@ namespace SOA.Runtime
                 case ProloguePhase.Phase5_GasStationCamp: return "篝火已点燃 · 开放世界与安全屋编制已解锁";
                 default: return "";
             }
+        }
+
+        void OnBossEntrance(string monsterId)
+        {
+            string name = _session != null && !string.IsNullOrEmpty(monsterId) && _session.Db.HasMonster(monsterId)
+                ? _session.Db.Monster(monsterId).nameZh : "首领";
+            ShowToast($"⚠ 首领降临 · {name}", GothicUiTheme.ErrorCrimson, 2.4f);
+            _weakPointPulseTimer = Mathf.Max(_weakPointPulseTimer, 0.6f);   // 屏幕边缘红色脉冲预警
         }
 
         public void ShowToast(string message, Color accentColor) => ShowToast(message, accentColor, 3.2f);

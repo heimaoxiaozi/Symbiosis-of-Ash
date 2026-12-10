@@ -36,9 +36,50 @@ namespace SOA.Runtime
         public void SetContainer(RectTransform rt) => container = rt;
         public void SetPrefab(FloatingDamageText p) => prefab = p;
 
+        // 跳字防重叠：0.45s 内落在同一处（1.2m 内）的跳字依次往上错开一行、左右交错，不再糊成一团
+        readonly System.Collections.Generic.List<(Vector3 pos, float time)> _recent = new System.Collections.Generic.List<(Vector3, float)>();
+
+        Vector3 Destack(Vector3 p)
+        {
+            float now = Time.unscaledTime;
+            _recent.RemoveAll(r => now - r.time > 0.45f);
+            int n = 0;
+            foreach (var r in _recent) if ((r.pos - p).sqrMagnitude < 1.44f) n++;
+            _recent.Add((p, now));
+            if (n == 0) return p;
+            float side = (n % 2 == 1 ? 1f : -1f) * 0.22f;
+            return p + Vector3.up * (0.42f * n) + Vector3.right * side;
+        }
+
+        // 连射跳字合并（规则在 Core）：同一目标 0.3s 内的普通伤害累加成一个数字
+        readonly SOA.Core.Combat.DamagePopupCoalescer _coalescer = new SOA.Core.Combat.DamagePopupCoalescer(0.3f);
+        readonly System.Collections.Generic.Dictionary<int, Vector3> _lastPos = new System.Collections.Generic.Dictionary<int, Vector3>();
+        readonly System.Collections.Generic.List<SOA.Core.Combat.DamagePopupCoalescer.Popup> _flush = new System.Collections.Generic.List<SOA.Core.Combat.DamagePopupCoalescer.Popup>();
+
         void OnDamagePopup(CombatFeedbackBus.DamagePopupEvent evt)
         {
             if (container == null) return;
+            if (evt.targetKey != 0) _lastPos[evt.targetKey] = evt.worldPosition;
+            if (!_coalescer.Add(evt.targetKey, evt.amount, Time.unscaledTime, evt.isCritical || evt.isPlayerTarget)) return;
+            Spawn(evt);
+        }
+
+        void Update()
+        {
+            if (_coalescer.PendingCount == 0) return;
+            _flush.Clear();
+            _coalescer.Flush(Time.unscaledTime, _flush);
+            foreach (var p in _flush)
+            {
+                if (!_lastPos.TryGetValue(p.key, out var pos)) continue;
+                Spawn(new CombatFeedbackBus.DamagePopupEvent { worldPosition = pos, amount = p.amount });
+                _lastPos.Remove(p.key);
+            }
+        }
+
+        void Spawn(CombatFeedbackBus.DamagePopupEvent evt)
+        {
+            evt.worldPosition = Destack(evt.worldPosition);
             FloatingDamageText inst;
             Text textComp;
 
@@ -99,9 +140,9 @@ namespace SOA.Runtime
             var sr = spark.GetComponent<Renderer>();
             if (sr != null) sr.sharedMaterial = mat;
 
-            float dur = crit ? 0.18f : 0.095f;
+            float dur = crit ? 0.2f : 0.12f;
             float elapsed = 0f;
-            float baseW = crit ? 0.16f : 0.075f;
+            float baseW = crit ? 0.24f : 0.13f;   // 弹道光束加粗，竖屏下读得清
             while (elapsed < dur)
             {
                 elapsed += Time.unscaledDeltaTime;

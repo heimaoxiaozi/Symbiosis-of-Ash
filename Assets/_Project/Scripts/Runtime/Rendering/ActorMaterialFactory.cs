@@ -13,7 +13,7 @@ namespace SOA.Runtime
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         static readonly int MainTex = Shader.PropertyToID("_MainTex");
         public static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
-        static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
+        public static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
 
         public static Material CreateCutout(Texture2D texture, string name, float cutoff = 0.45f)
         {
@@ -39,11 +39,19 @@ namespace SOA.Runtime
             }
 
             if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f); // 双面
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.15f);
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.15f);
+            // 2D 原画不要 3D 高光与环境反射：URP Lit 默认会叠加天空环境反射 + 镜面高光，
+            // 在整张立绘上铺一层灰白“雾”（发浅发灰的根因之一），全部关掉
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0f);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 0f);
+            if (m.HasProperty("_EnvironmentReflections")) m.SetFloat("_EnvironmentReflections", 0f);
+            m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            if (m.HasProperty("_GlossyReflections")) m.SetFloat("_GlossyReflections", 0f);
+            m.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
 
-            // 受击泛白：走自发光（以立绘为自发光贴图），不改贴图颜色
+            // 自发光通道 = 立绘本身：BillboardSpriteView 用它做“原画还原底色”（artFidelity）+ 受击泛白脉冲
             if (m.HasProperty(EmissionColor))
             {
                 m.EnableKeyword("_EMISSION");

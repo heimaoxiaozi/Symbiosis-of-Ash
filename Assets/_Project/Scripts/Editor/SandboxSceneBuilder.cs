@@ -51,6 +51,8 @@ namespace SOA.EditorTools
             bso.FindProperty("conceptArtRegistry").objectReferenceValue = conceptRegistry;
             bso.FindProperty("characterSpriteRegistry").objectReferenceValue = spriteRegistry;
             if (renderingShaders != null) bso.FindProperty("renderingShaders").objectReferenceValue = renderingShaders;
+            var vfxLib = VfxLibraryBuilder.Rebuild();   // 按已导入的素材包重建成品特效库
+            bso.FindProperty("vfxLibrary").objectReferenceValue = vfxLib;
             var grant = bso.FindProperty("grantOnStart");
             grant.arraySize = 2;
             grant.GetArrayElementAtIndex(0).stringValue = "ironjaw";
@@ -77,9 +79,11 @@ namespace SOA.EditorTools
             playerGo.AddComponent<RecoilShaker>(); // 后坐力挫动（连射/重击档，参数来自 combat.recoil；TODO(Antigravity) 可改挂枪口骨骼）
 
             var camGo = Camera.main.gameObject;
-            camGo.transform.position = new Vector3(0f, 3.0f, -7.8f); // 贴地超低机位越肩（与 PortraitCameraRig.offset 一致，首帧不跳）
+            camGo.transform.position = new Vector3(0f, 3.35f, -5.9f); // 贴地超低机位越肩（与 PortraitCameraRig.offset 一致，首帧不跳）
             var mainCam = camGo.GetComponent<Camera>();
             mainCam.backgroundColor = new Color(0.06f, 0.04f, 0.06f, 1f);
+            if (camGo.GetComponent<AudioListener>() == null) camGo.AddComponent<AudioListener>();
+            new GameObject("_Sfx").AddComponent<Sfx>();   // 战斗音效（程序合成占位音，Resources/Audio）
             SetRef(pa, "input", input);
             SetRef(pa, "cam", mainCam);
 
@@ -87,9 +91,9 @@ namespace SOA.EditorTools
             var rig = camGo.AddComponent<PortraitCameraRig>();
             SetRef(rig, "target", playerGo.transform);
             var rso = new SerializedObject(rig);
-            rso.FindProperty("offset").vector3Value = new Vector3(0f, 3.0f, -7.8f);   // 贴地低机位、拉近
+            rso.FindProperty("offset").vector3Value = new Vector3(0f, 3.3f, -5.9f);   // 镜头贴近小队、立绘同步缩 6%：屏上大小不变，脚降到约 82% 屏高（不压底部状态带）；   // 越肩略高机位微俯：小队占下半屏，地平线约 38% 屏高，中景敌群露在小队头顶之上
             rso.FindProperty("lookAheadDistance").floatValue = 18f;                   // 平视向纵深
-            rso.FindProperty("lookAtHeight").floatValue = 2.2f;
+            rso.FindProperty("lookAtHeight").floatValue = -0.5f;
             rso.ApplyModifiedPropertiesWithoutUndo();
 
             // 4. 两只随行伙伴：越肩横排站位（烬居中视觉核心，铁证左翼、泣环右翼，同依托前排掩体线）
@@ -161,6 +165,8 @@ namespace SOA.EditorTools
             {
                 Debug.LogWarning("[SOA Sandbox] 缺少 Art/Sprites/Environment/env_ruins_battleground.png，远景保持镜头底色。");
             }
+            // 战场氛围：漂浮火星 + 低浓度尘埃 + 远景火光呼吸（运行时生成，世界坐标静止）
+            envRoot.AddComponent<BattlefieldAtmosphere>();
 
             // 暗黑雾效（降低密度并抬高雾色，让远处不再塌成纯黑，地面层次可读）
             // 远景交给底图自带的烟霾：关闭场景雾（雾会把 90m 外的底图整张刷灰），怪物走在画里的街道上不会发黑
@@ -196,6 +202,20 @@ namespace SOA.EditorTools
         // ======================= 2.5D 角色与怪物 =======================
 
         /// <summary>从战斗 HUD 移除一组元素：解除 CombatHudController 的字段布线并停用节点。</summary>
+        /// <summary>把切角按钮换成圆形底 + 金属描边环（NIKKE 式圆键），点击区域与 Button 不变。</summary>
+        static void MakeRoundButton(Button btn, Color ringColor)
+        {
+            var img = btn.GetComponent<Image>();
+            ProceduralSpriteBinding.Bind(img, ProceduralSpriteKind.Circle, 256);
+            img.type = Image.Type.Simple;
+            img.color = new Color(0.10f, 0.09f, 0.08f, 0.88f);
+            var ring = GothicUiTheme.CreatePanel("RoundRing", btn.transform,
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, ringColor);
+            ProceduralSpriteBinding.Bind(ring, ProceduralSpriteKind.Ring, 256, thickness: 0.09f);
+            ring.raycastTarget = false;
+            ring.transform.SetSiblingIndex(0);
+        }
+
         static void StripHud(SerializedObject hudSo, GameObject node, params string[] props)
         {
             foreach (var prop in props)
@@ -214,11 +234,12 @@ namespace SOA.EditorTools
         }
 
         // 越肩横排站位：烬居中，铁证 / 泣环分列左右，三人几乎齐平（NIKKE 式横排，允许轻微交叠）
-        const float FlankOffsetX = 1.6f;
-        const float FlankOffsetZ = -0.15f;
+        const float FlankOffsetX = 1.36f;  // 镜头拉近后两翼略收，铁证 / 泣环不被画面边缘切掉太多
+        const float RightFlankExtraX = 0.09f; // 泣环（右翼）单独右移约 2% 屏宽（镜像朝左后从 7% 回收 5%）
+        const float FlankOffsetZ = 1.3f;   // 前后错落：烬（z 0）前排突击，铁证 / 泣环后排两翼（各自躲在矮墩后）
         // 掩体在小队身后（+Z，小队与敌群之间）：NIKKE 式布局，角色在前景完整可见、背靠掩体朝纵深开火；
         // Cover 时下沉到墙顶线以下（从敌人视角缩回掩体后）。改回负值即恢复“前景掩体遮挡下半身”的旧布局。
-        const float CoverLineZ = 0.9f;
+        const float CoverLineZ = 2.0f;     // 拆分掩体整体在两翼队员身后（中块再前移 0.55m 到烬的右后方）
         const float CoverHeight = 0.95f;
 
         /// <summary>
@@ -254,23 +275,50 @@ namespace SOA.EditorTools
             var intact = LoadBarrierSprite("cover_barrier_intact");
             if (intact != null)
             {
+                // 拆分掩体（参考图）：左块（铁证身后）· 中前矮柱（烬右后方）· 右块（泣环身后），前后错落；
+                // 三块共用同一套耐久分级立绘，由 CoverBarrierView 统一切图 / 受损抖动。全部在小队身后，深度测试保证人物压在掩体前。
                 var barrierGo = new GameObject("CoverBarrierSprite");
                 barrierGo.transform.SetParent(root.transform, false);
-                var sr = barrierGo.AddComponent<SpriteRenderer>();
-                sr.sprite = intact;
-                sr.sortingOrder = 2;
-                sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                sr.receiveShadows = false;
-                // 底部中心 pivot：立于地面 y=0；按 span 等比缩放，略偏向镜头（−Z）确保盖住灰墙占位块。
-                float spriteWorldWidth = sr.sprite.bounds.size.x;
-                float scale = spriteWorldWidth > 0.001f ? span / spriteWorldWidth : 1f;
-                barrierGo.transform.localScale = new Vector3(scale, scale, 1f);
-                barrierGo.transform.position = new Vector3(0f, 0f, CoverLineZ - 0.22f);
-                barrierGo.AddComponent<CoverBarrierView>().Configure(
-                    sr, intact,
+                // 掩体布局：每人一块，放在各自身前靠怪物一侧（“前”= 靠近怪物），按原图比例、不压扁：
+                //   铁证（左）→ L 形断柱；泣环（右）→ 带钢筋断墙；烬（中，最靠玩家）→ 沙袋墙。
+                //   人物压在自己的掩体前面，掩体从人物身后、两侧露出。
+                var blocks = new[]
+                {
+                    new { name = "CoverBlock_Ironjaw",     art = "center", x = -FlankOffsetX - 0.52f, z = FlankOffsetZ + 0.6f, h = 2.54f, w = 1f },
+                    new { name = "CoverBlock_Ash",         art = "right",  x = 0.05f,                z = 0.75f,               h = 1.97f, w = 0.49f },  // 宽度两次各收窄 30%（1 → 0.7 → 0.49）
+                    new { name = "CoverBlock_WeepingHalo", art = "left",   x = FlankOffsetX + 0.24f, z = FlankOffsetZ + 0.6f, h = 1.97f, w = 1f },
+                };
+                var renderers = new SpriteRenderer[blocks.Length];
+                for (int b = 0; b < blocks.Length; b++)
+                {
+                    var bgo = new GameObject(blocks[b].name);
+                    bgo.transform.SetParent(barrierGo.transform, false);
+                    var bsr = bgo.AddComponent<SpriteRenderer>();
+                    bsr.sprite = intact;
+                    bsr.sortingOrder = blocks[b].z < FlankOffsetZ ? 3 : 1;   // 靠镜头的矮掩体排在前（深度测试为主，排序只作兜底）
+                    bsr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    bsr.receiveShadows = false;
+                    bgo.transform.position = new Vector3(blocks[b].x, 0f, blocks[b].z);   // 底部中心 pivot 立于地面；缩放由 CoverBarrierView 按块高度设定
+                    renderers[b] = bsr;
+                }
+                var barrierView = barrierGo.AddComponent<CoverBarrierView>();
+                barrierView.Configure(
+                    renderers, intact,
                     LoadBarrierSprite("cover_barrier_damaged"),
                     LoadBarrierSprite("cover_barrier_critical"),
                     LoadBarrierSprite("cover_barrier_shattered"));
+                string[] tierArt = { "intact", "damaged", "critical", "shattered" };
+                var tierSprites = new Sprite[blocks.Length * 4];
+                var heights = new float[blocks.Length];
+                var widths = new float[blocks.Length];
+                for (int b = 0; b < blocks.Length; b++)
+                {
+                    for (int t = 0; t < 4; t++)
+                        tierSprites[b * 4 + t] = LoadBarrierSprite($"cover_{blocks[b].art}_{tierArt[t]}");
+                    heights[b] = blocks[b].h;
+                    widths[b] = blocks[b].w;
+                }
+                barrierView.SetBlockArt(tierSprites, heights, widths);
                 // 有掩体立绘时隐藏灰墙占位块与铁锈顶沿（只留节点作尺寸基准）：
                 // 顶沿是铁锈橙色、比立绘宽一截，会从立绘上沿和两端露出成“橙色残留色块”。
                 // 掩体在小队身后，不再需要灰墙做深度遮挡。
@@ -296,7 +344,8 @@ namespace SOA.EditorTools
             string spriteId, Billboard25D.Archetype arch, Color body, Color accent, Color eye, Vector2 size)
         {
             var go = new GameObject(name);
-            go.transform.position = new Vector3((int)side * FlankOffsetX, 0f, FlankOffsetZ);
+            float flankX = FlankOffsetX + (side == CompanionAgent.FormationSide.Right ? RightFlankExtraX : 0f);
+            go.transform.position = new Vector3((int)side * flankX, 0f, FlankOffsetZ);
             AttachBillboard(go.transform, spriteId, ActorFaction.Companion, arch, body, accent, eye, size);
 
             var agent = go.AddComponent<CompanionAgent>();
@@ -305,7 +354,7 @@ namespace SOA.EditorTools
             var so = new SerializedObject(agent);
             so.FindProperty("activeSlotIndex").intValue = slot;
             so.FindProperty("side").enumValueIndex = side == CompanionAgent.FormationSide.Left ? 0 : 1;
-            so.FindProperty("formationOffset").vector2Value = new Vector2(FlankOffsetX, FlankOffsetZ); // 侧翼与主角基本齐平
+            so.FindProperty("formationOffset").vector2Value = new Vector2(flankX, FlankOffsetZ); // 两翼在主角后方，前后错落
             so.ApplyModifiedPropertiesWithoutUndo();
             return agent;
         }
@@ -376,7 +425,9 @@ namespace SOA.EditorTools
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = 0f;   // 竖屏按宽匹配：19.5:9 等细长屏横向仍是 1080 单位，左下状态带不会和右下拇指键重叠（SafeAreaRoot 运行时按屏幕比例再校正）
+            canvasGo.AddComponent<SafeAreaRoot>();
+            canvasGo.AddComponent<BurstCutInPresenter>();   // FULL BURST 三人半身特写斜切演出   // 刘海 / 打孔前摄 / 手势条安全区
 
             var hud = canvasGo.AddComponent<CombatHudController>();
             var safehouse = canvasGo.AddComponent<SafehousePanelController>();
@@ -398,7 +449,7 @@ namespace SOA.EditorTools
             // 1. UI-01 左上角：主角【烬 / Ash】头像框 + HP + Sanity + 侵蚀段
             var vitalsPanel = GothicUiTheme.CreatePanel("UI01_VitalsSanity", canvasGo.transform,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(28f, -44f), new Vector2(540f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder);
+                new Vector2(28f, -182f), new Vector2(540f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder); // 波次条（到 y −164）之下，留 18px 间距；精简模式运行时收成 372×108
             GothicUiTheme.ApplyEtchedFrame(vitalsPanel);
 
             var portraitFrame = GothicUiTheme.CreatePanel("AshPortraitFrame", vitalsPanel.transform,
@@ -484,12 +535,13 @@ namespace SOA.EditorTools
 
             // 3.5 顶部遭遇与波次进度条（含撤退按钮）
             var encBar = GothicUiTheme.CreatePanel("Top_EncounterWaveBar", canvasGo.transform,
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-28f, -44f), new Vector2(420f, 64f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 右上：只留波次 / 剩余敌人
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -22f), new Vector2(400f, 40f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder); // 顶部居中紧凑条带：无首领时贴顶，首领血条出现时由 HUD 平滑让到血条下方（-116）
+            GothicUiTheme.ApplyEtchedFrame(encBar);
             var encNameTxt = GothicUiTheme.CreateText("EncounterName", encBar.transform, "一区·锈蚀高架", 22, TextAnchor.MiddleLeft, GothicUiTheme.GoldTrim, true);
             encNameTxt.rectTransform.offsetMin = new Vector2(20f, 6f);
             encNameTxt.rectTransform.offsetMax = new Vector2(-600f, -6f);
-            var waveProgTxt = GothicUiTheme.CreateText("WaveProgress", encBar.transform, "Wave 1/3 · 剩余敌人 4", 21, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            var waveProgTxt = GothicUiTheme.CreateText("WaveProgress", encBar.transform, "WAVE 1/3  ·  剩余 4", 20, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
             waveProgTxt.rectTransform.offsetMin = new Vector2(12f, 6f);
             waveProgTxt.rectTransform.offsetMax = new Vector2(-12f, -6f);
             var retreatBtn = GothicUiTheme.CreateButton("Btn_Retreat", encBar.transform, "撤退", 20,
@@ -532,13 +584,9 @@ namespace SOA.EditorTools
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                 new Vector2(44f, 340f), new Vector2(170f, 84f), GothicUiTheme.CardBg, GothicUiTheme.IronBorder, out var whistleLbl);
 
-            var coverBtn = GothicUiTheme.CreateButton("UI05_CoverBtn", canvasGo.transform, "蹲伏\nCOVER", 22,
-                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(30f, 250f), new Vector2(156f, 88f), GothicUiTheme.CardBg, GothicUiTheme.SanityCyan, out _); // 左下操作区
-            var coverOverlay = GothicUiTheme.CreatePanel("CoverStateOverlay", coverBtn.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0f));
-            coverOverlay.raycastTarget = false;
-            coverOverlay.transform.SetSiblingIndex(0); // 状态高亮覆盖放在文字下面，蹲伏时亮起不遮挡“COVER”
+            // 蹲伏键已与射击键合并成一个切换键（射击 FIRE ↔ 蹲伏 COVER，默认自动攻击），不再单独生成 UI05_CoverBtn。
+            Button coverBtn = null;
+            Image coverOverlay = null;
 
             var stickOuter = GothicUiTheme.CreatePanel("UI05_VirtualJoystick", canvasGo.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
@@ -562,15 +610,26 @@ namespace SOA.EditorTools
             // 6. UI-06 / UI-07 右下角：普攻按钮 + Burst 连携大招键（I/II/III → Full Burst）+ 2 个随行伙伴自动招式监视槽（不可点击）
             var fireBtn = GothicUiTheme.CreateButton("Btn_BasicAttack", canvasGo.transform, "射击\nFIRE", 24,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-30f, 250f), new Vector2(156f, 88f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim, out _); // 右下操作区
+                new Vector2(-53f, 54f), new Vector2(200f, 200f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim, out var fireLbl); // 最右下角：大拇指自然落点
+            MakeRoundButton(fireBtn, GothicUiTheme.GoldTrim);
+            // 射击 / 蹲伏合一键：默认自动攻击（射击 FIRE），点一下全队蹲回掩体（蹲伏 COVER），再点起身继续射击
+            var fireOverlay = GothicUiTheme.CreatePanel("AimStateOverlay", fireBtn.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(176f, 176f), new Color(0f, 0f, 0f, 0f));
+            ProceduralSpriteBinding.Bind(fireOverlay, ProceduralSpriteKind.Circle, 256);
+            fireOverlay.raycastTarget = false;
+            fireOverlay.transform.SetSiblingIndex(1);
+            fireLbl.fontSize = 34;
+            fireBtn.gameObject.AddComponent<HoldToAimButton>().Configure(player, fireLbl, fireOverlay);
 
             var burstBase = GothicUiTheme.CreatePanel("UI07_BurstButton", canvasGo.transform,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-42f, 64f), new Vector2(226f, 226f), GothicUiTheme.ObsidianBg, GothicUiTheme.FusionAmber);
+                new Vector2(-65f, 294f), new Vector2(176f, 176f), GothicUiTheme.ObsidianBg, GothicUiTheme.FusionAmber); // 右下圆键上方：FULL BURST 单键（全队三段齐发）
             var burstFill = GothicUiTheme.CreatePanel("BurstGaugeFill", burstBase.transform,
-                Vector2.zero, Vector2.one, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(-16f, -16f), GothicUiTheme.FusionAmber);
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-10f, -10f), GothicUiTheme.FusionAmber);
             ProceduralSpriteBinding.Bind(burstBase, ProceduralSpriteKind.Circle, 512);
-            ProceduralSpriteBinding.Bind(burstFill, ProceduralSpriteKind.Circle, 512);
+            burstBase.color = new Color(0.07f, 0.05f, 0.05f, 0.9f);
+            // 充能显示为一圈发光环（参考图），不再是整块实心橙色扇形
+            ProceduralSpriteBinding.Bind(burstFill, ProceduralSpriteKind.Ring, 512, thickness: 0.13f);
             burstFill.type = Image.Type.Filled;
             burstFill.fillMethod = Image.FillMethod.Radial360;
             burstFill.raycastTarget = false;
@@ -635,41 +694,109 @@ namespace SOA.EditorTools
 
             // 7. 事件提示条（Toast，紧凑切角战术提示条，宽度收窄，弱点暴露等短促收起）
             var toastImg = GothicUiTheme.CreatePanel("EventToastBanner", canvasGo.transform,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -452f), new Vector2(720f, 52f), GothicUiTheme.ObsidianBg, GothicUiTheme.GoldTrim);
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(-110f, 400f), new Vector2(600f, 48f), GothicUiTheme.ObsidianBg, GothicUiTheme.GoldTrim); // 下方状态带之上、角色脚下空地：不再压住首领头胸 / 弱点
             GothicUiTheme.ApplyEtchedFrame(toastImg); // 锐角切边 + 金属描边的战术提示条质感
             var toastTxt = GothicUiTheme.CreateText("ToastText", toastImg.transform, "", 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
             // 7.3 首领 / 精英敌人血条（上半屏纵深威胁，默认隐藏）
             var bossBar = GothicUiTheme.CreatePanel("Top_BossHpBar", canvasGo.transform,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -236f), new Vector2(760f, 58f), GothicUiTheme.ObsidianBg, GothicUiTheme.ErrorCrimson); // 状态面板下方，不重叠
-            GothicUiTheme.ApplyEtchedFrame(bossBar);
-            var bossName = GothicUiTheme.CreateText("BossName", bossBar.transform, "◆ 首领", 20, TextAnchor.UpperLeft, GothicUiTheme.ErrorCrimson, true);
-            bossName.rectTransform.offsetMin = new Vector2(16f, 28f);
-            bossName.rectTransform.offsetMax = new Vector2(-16f, -6f);
+                new Vector2(0f, -14f), new Vector2(860f, 100f), new Color(0f, 0f, 0f, 0f)); // 顶部居中（参考图）：根节点全透明、无描边——
+            // 半透明底 + Outline 会把整块底板再描一层红色副本，看起来就是一大块红框
+            var bossName = GothicUiTheme.CreateText("BossName", bossBar.transform, "BOSS:", 34, TextAnchor.UpperCenter, new Color(1f, 0.38f, 0.32f, 1f), true);
+            bossName.rectTransform.offsetMin = new Vector2(16f, 50f);
+            bossName.rectTransform.offsetMax = new Vector2(-16f, 0f);
+            bossName.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.85f);
+            // 名字两侧的细红装饰线
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var line = GothicUiTheme.CreatePanel(side < 0 ? "BossDecoL" : "BossDecoR", bossBar.transform,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                    new Vector2(side * 330f, -26f), new Vector2(150f, 3f), new Color(0.85f, 0.2f, 0.18f, 0.85f));
+                line.raycastTarget = false;
+                var chev = GothicUiTheme.CreateText(side < 0 ? "BossChevL" : "BossChevR", bossBar.transform, side < 0 ? "‹" : "›", 44,
+                    TextAnchor.MiddleCenter, new Color(0.9f, 0.22f, 0.2f, 0.95f), true);
+                chev.rectTransform.anchorMin = chev.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+                chev.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                chev.rectTransform.anchoredPosition = new Vector2(side * 405f, 26f);
+                chev.rectTransform.sizeDelta = new Vector2(40f, 50f);
+            }
             var bossHpBg = GothicUiTheme.CreatePanel("BossHpBg", bossBar.transform,
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 8f), new Vector2(-24f, 20f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder);
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 10f), new Vector2(740f, 32f), new Color(0.06f, 0.03f, 0.03f, 0.95f));
+            GothicUiTheme.ApplyEtchedFrame(bossHpBg);
             var bossFill = GothicUiTheme.CreatePanel("BossHpFill", bossHpBg.transform,
-                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.ErrorCrimson);
+                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(-8f, -8f), GothicUiTheme.ErrorCrimson);
             bossFill.type = Image.Type.Filled;
             bossFill.fillMethod = Image.FillMethod.Horizontal;
             GothicUiTheme.ApplyBarFill(bossFill);
             bossBar.gameObject.SetActive(false);
 
-            // 7.4 全队共享掩体血条（CoverState）：头像卡上方横贯下半屏，常驻显示
-            var coverBar = GothicUiTheme.CreatePanel("Mid_CoverDurabilityBar", canvasGo.transform,
-                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 274f), new Vector2(660f, 40f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 角色卡正上方，横贯两侧按钮之间：
-                // 左右操作键占 x 30～186 / 894～1050（y 250～338），条宽 660 → x 210～870，与两键各留 24px 间隙，不重叠
-            GothicUiTheme.ApplyEtchedFrame(coverBar);
+            // 7.4 底部宽幅战术状态带（参考图）：深色金属面板 + 橙 / 深灰装甲线，左下至中下横向铺开（x 39～769，y 22～244），
+            //     上层“队伍总血量 HP: 1104 / 1200”+ 橙红血条，下层“掩体耐久 COVER [完好]: 247 / 300”+ 20 格青色分段条。
+            //     右侧留给 FULL BURST（x 839 起）与射击 / 蹲伏键（x 827 起），不重叠。
+            var band = GothicUiTheme.CreatePanel("Bottom_StatusBand", canvasGo.transform,
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(39f, 163f), new Vector2(730f, 222f), new Color(0.06f, 0.055f, 0.06f, 0.94f));   // 垂直居中对齐右侧两颗圆键的中间（射击键顶 254 / FULL BURST 键底 294 → 中线 274）
+            GothicUiTheme.ApplyEtchedFrame(band);
+            band.color = new Color(0.62f, 0.6f, 0.6f, 0.96f);
+            var bandTopLine = GothicUiTheme.CreatePanel("ArmorLineTop", band.transform,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(-60f, 4f), new Color(0.95f, 0.45f, 0.12f, 0.95f));
+            bandTopLine.raycastTarget = false;
+            var hpSection = GothicUiTheme.CreatePanel("HpSection", band.transform,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(-24f, 94f), new Color(0.22f, 0.07f, 0.05f, 0.85f));
+            hpSection.raycastTarget = false;
+            var coverSection = GothicUiTheme.CreatePanel("CoverSection", band.transform,
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(-24f, 98f), new Color(0.04f, 0.12f, 0.16f, 0.85f));
+            coverSection.raycastTarget = false;
+
+            // 上层：队伍总血量
+            var teamHpBg = GothicUiTheme.CreatePanel("Mid_TeamHpBar", hpSection.transform,
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 10f), new Vector2(-28f, 34f), new Color(0.05f, 0.03f, 0.03f, 0.98f));
+            var teamHpBuffer = GothicUiTheme.CreatePanel("HpBufferFill", teamHpBg.transform,
+                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(-6f, -6f), GothicUiTheme.HpBuffer);
+            teamHpBuffer.type = Image.Type.Filled;
+            teamHpBuffer.fillMethod = Image.FillMethod.Horizontal;
+            teamHpBuffer.raycastTarget = false;
+            GothicUiTheme.ApplyBarFill(teamHpBuffer);
+            var teamHpFill = GothicUiTheme.CreatePanel("HpFill", teamHpBg.transform,
+                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(-6f, -6f), new Color(0.96f, 0.32f, 0.16f, 1f));
+            teamHpFill.type = Image.Type.Filled;
+            teamHpFill.fillMethod = Image.FillMethod.Horizontal;
+            GothicUiTheme.ApplyBarFill(teamHpFill);
+            var teamHpText = GothicUiTheme.CreateText("HpText", hpSection.transform, "队伍总血量 HP: 1200 / 1200", 30, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            teamHpText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            teamHpText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            teamHpText.rectTransform.pivot = new Vector2(0.5f, 1f);
+            teamHpText.rectTransform.anchoredPosition = new Vector2(0f, -4f);
+            teamHpText.rectTransform.sizeDelta = new Vector2(0f, 42f);
+            teamHpText.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.9f);
+
+            // 下层：掩体耐久（20 格青色分段条）
+            var coverBar = GothicUiTheme.CreatePanel("Mid_CoverDurabilityBar", coverSection.transform,
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 10f), new Vector2(-28f, 34f), new Color(0.02f, 0.04f, 0.05f, 0.98f));
             var coverFill = GothicUiTheme.CreatePanel("CoverFill", coverBar.transform,
-                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
+                Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(-6f, -6f), GothicUiTheme.SanityCyan);
             coverFill.type = Image.Type.Filled;
             coverFill.fillMethod = Image.FillMethod.Horizontal;
             GothicUiTheme.ApplyBarFill(coverFill);
-            var coverLbl = GothicUiTheme.CreateText("CoverLabel", coverBar.transform, "掩体耐久 COVER: 300 / 300", 20, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            for (int seg = 1; seg < 20; seg++)
+            {
+                var tick = GothicUiTheme.CreatePanel($"CoverTick_{seg}", coverBar.transform,
+                    new Vector2(seg / 20f, 0f), new Vector2(seg / 20f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(5f, 0f),
+                    new Color(0.02f, 0.04f, 0.05f, 1f));
+                tick.raycastTarget = false;
+            }
+            var coverLbl = GothicUiTheme.CreateText("CoverLabel", coverSection.transform, "掩体耐久 COVER [完好]: 300 / 300", 28, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            coverLbl.rectTransform.anchorMin = new Vector2(0f, 1f);
+            coverLbl.rectTransform.anchorMax = new Vector2(1f, 1f);
+            coverLbl.rectTransform.pivot = new Vector2(0.5f, 1f);
+            coverLbl.rectTransform.anchoredPosition = new Vector2(0f, -4f);
+            coverLbl.rectTransform.sizeDelta = new Vector2(0f, 42f);
+            coverLbl.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.9f);
 
             // 7.6 Burst 分阶指示灯 I/II/III（Burst 按钮上方）+ Full Burst 增伤横幅（默认隐藏）
             var burstPips = new Image[3];
@@ -679,13 +806,22 @@ namespace SOA.EditorTools
                     new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
                     new Vector2(-190f + i * 46f, 300f), new Vector2(36f, 36f), GothicUiTheme.IronBorder, GothicUiTheme.GoldTrim);
                 var pipRt = pip.rectTransform; // 移到掩体条上方居中
-                pipRt.anchorMin = pipRt.anchorMax = pipRt.pivot = new Vector2(0.5f, 0f);
-                pipRt.anchoredPosition = new Vector2((i - 1) * 64f, 312f);
-                pipRt.sizeDelta = new Vector2(50f, 50f);   // 放大：1080×1920 下原 36px 太小看不清
+                pipRt.anchorMin = pipRt.anchorMax = new Vector2(0f, 0f);
+                pipRt.pivot = new Vector2(0.5f, 0.5f);
+                // 右下圆形簇（对标参考图）：I 在射击键左下，II / III 沿左侧竖排，FULL BURST 大圆在右下
+                Vector2[] pipCenters = { new Vector2(826f, 352f), new Vector2(726f, 236f), new Vector2(726f, 104f) };
+                pipRt.anchoredPosition = pipCenters[i];
+                pipRt.sizeDelta = new Vector2(112f, 112f);
                 ProceduralSpriteBinding.Bind(pip, ProceduralSpriteKind.Circle, 128);
                 pip.raycastTarget = false;
-                GothicUiTheme.CreateText($"PipLbl_{i}", pip.transform, (i == 0 ? "I" : i == 1 ? "II" : "III"), 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+                string[] pipOwner = { "铁证", "泣环", "烬" };
+                GothicUiTheme.CreateText($"PipLbl_{i}", pip.transform, $"BURST {(i == 0 ? "I" : i == 1 ? "II" : "III")}\n{pipOwner[i]}", 18, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+                var pipRing = GothicUiTheme.CreatePanel($"PipRing_{i}", pip.transform,
+                    Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.FusionAmber);
+                ProceduralSpriteBinding.Bind(pipRing, ProceduralSpriteKind.Ring, 256, thickness: 0.08f);
+                pipRing.raycastTarget = false;
                 burstPips[i] = pip;
+                pip.gameObject.SetActive(false);   // 单键 FULL BURST：不再显示 BURST I/II/III 分阶按钮
             }
             // 7.7 底部三角色头像状态槽 = 分阶 Burst 按钮（NIKKE 式）：按场上站位排列 —— 左 铁证(I) · 中 烬(III) · 右 泣环(II)
             //     每张卡：圆形头像（从正式立绘截头部）+ Burst 充能环 + 名字 / 阶位 + HP 条 + 底部就绪条；点卡片 = 该角色接力触发 Burst。
@@ -696,58 +832,65 @@ namespace SOA.EditorTools
             var burstOwnerRings = new Image[3];
             var burstOwnerHp = new Image[3];
             string[] defaultOwnerNames = { "铁证", "泣环", "烬" };
-            float[] cardX = { -248f, 248f, 0f };   // 下标 = 阶位 I / II / III
+            float[] cardX = { 39f, 236f, 433f };   // 下标 = 阶位 I / II / III：左下一排（铁证 · 泣环 · 烬，对标参考图）
             for (int i = 0; i < 3; i++)
             {
                 string roman = i == 0 ? "I" : i == 1 ? "II" : "III";
                 var ob = GothicUiTheme.CreateButton($"UI08_SquadCard_{roman}", canvasGo.transform,
                     $"{defaultOwnerNames[i]} · BURST {roman}", 18,
-                    new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(cardX[i], 26f), new Vector2(232f, 214f), GothicUiTheme.CardBg, GothicUiTheme.GoldTrim, out var obLbl);
-                var lrt = obLbl.rectTransform;                 // 名字 / 阶位放在头像下方
-                lrt.anchorMin = new Vector2(0f, 0f); lrt.anchorMax = new Vector2(1f, 0f); lrt.pivot = new Vector2(0.5f, 0f);
-                lrt.anchoredPosition = new Vector2(0f, 30f); lrt.sizeDelta = new Vector2(-12f, 30f);
-
-                // 充能环（底层）+ 圆形遮罩头像（上层）
-                var ring = GothicUiTheme.CreatePanel("BurstRing", ob.transform,
-                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                    new Vector2(0f, -8f), new Vector2(140f, 140f), GothicUiTheme.FusionAmber);
-                ProceduralSpriteBinding.Bind(ring, ProceduralSpriteKind.Ring, 256, thickness: 0.12f);
-                ring.type = Image.Type.Filled;
-                ring.fillMethod = Image.FillMethod.Radial360;
-                ring.fillOrigin = (int)Image.Origin360.Top;
-                ring.fillAmount = 0f;
-                ring.raycastTarget = false;
-                var maskImg = GothicUiTheme.CreatePanel("PortraitMask", ring.transform,
-                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    Vector2.zero, new Vector2(116f, 116f), GothicUiTheme.ObsidianBg);
-                ProceduralSpriteBinding.Bind(maskImg, ProceduralSpriteKind.Circle, 256);
-                maskImg.raycastTarget = false;
-                maskImg.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-                var portrait = GothicUiTheme.CreatePanel("Portrait", maskImg.transform,
-                    Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.PanelBg);
+                    new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                    new Vector2(cardX[i], 56f), new Vector2(178f, 236f), GothicUiTheme.CardBg, GothicUiTheme.GoldTrim, out var obLbl);
+                // 参考图卡片：上方方形立绘头像铺满，底部【名字】压在头像上，下方青色 HP 条 + 橙色 Burst 充能条，顶部一条状态色带
+                var portraitBox = GothicUiTheme.CreateRect("PortraitBox", ob.transform,
+                    Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                portraitBox.offsetMin = new Vector2(6f, 40f);
+                portraitBox.offsetMax = new Vector2(-6f, -8f);
+                portraitBox.gameObject.AddComponent<RectMask2D>();
+                var portrait = GothicUiTheme.CreatePanel("Portrait", portraitBox,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(190f, 190f), GothicUiTheme.PanelBg);
                 portrait.preserveAspect = true;
                 portrait.raycastTarget = false;
+                var nameShade = GothicUiTheme.CreatePanel("NameShade", portraitBox,
+                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(0f, 34f), new Color(0f, 0f, 0f, 0.55f));
+                nameShade.raycastTarget = false;
+                var lrt = obLbl.rectTransform;
+                lrt.SetParent(portraitBox, false);
+                lrt.anchorMin = new Vector2(0f, 0f); lrt.anchorMax = new Vector2(1f, 0f); lrt.pivot = new Vector2(0.5f, 0f);
+                lrt.anchoredPosition = new Vector2(0f, 2f); lrt.sizeDelta = new Vector2(0f, 32f);
+                obLbl.fontSize = 22;
+                obLbl.text = $"【{defaultOwnerNames[i]}】";
 
-                // HP 条
+                // Burst 充能条（橙，原充能环改为横向填充条，HUD 控制器照常写 fillAmount / 颜色）
+                var ringBg = GothicUiTheme.CreatePanel("BurstBarBg", ob.transform,
+                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(-20f, 9f), new Color(0.05f, 0.04f, 0.03f, 0.95f));
+                ringBg.raycastTarget = false;
+                var ring = GothicUiTheme.CreatePanel("BurstRing", ringBg.transform,
+                    Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.FusionAmber);
+                ring.type = Image.Type.Filled;
+                ring.fillMethod = Image.FillMethod.Horizontal;
+                ring.fillAmount = 0f;
+                ring.raycastTarget = false;
+
+                // HP 条（青）
                 var cardHpBg = GothicUiTheme.CreatePanel("HpBg", ob.transform,
                     new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(0f, 18f), new Vector2(-28f, 10f), GothicUiTheme.PanelBg);
+                    new Vector2(0f, 24f), new Vector2(-20f, 10f), new Color(0.05f, 0.04f, 0.03f, 0.95f));
                 cardHpBg.raycastTarget = false;
                 var cardHpFill = GothicUiTheme.CreatePanel("HpFill", cardHpBg.transform,
-                    Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.HpCrimson);
+                    Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
                 cardHpFill.type = Image.Type.Filled;
                 cardHpFill.fillMethod = Image.FillMethod.Horizontal;
                 GothicUiTheme.ApplyBarFill(cardHpFill);
                 cardHpFill.raycastTarget = false;
 
-                // 底部就绪条：轮到该段时金色脉动、已触发点亮、未轮到灰
+                // 顶部状态色带：轮到该段时金色脉动、已触发点亮、未轮到灰
                 var bar = GothicUiTheme.CreatePanel("ReadyBar", ob.transform,
-                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(0f, 4f), new Vector2(-20f, 7f), GothicUiTheme.IronBorder);
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
+                    new Vector2(0f, 0f), new Vector2(0f, 6f), GothicUiTheme.IronBorder);
                 bar.raycastTarget = false;
                 ob.gameObject.AddComponent<UiButtonPress>();
                 burstOwnerBtns[i] = ob;
+                ob.gameObject.SetActive(false);    // 底部头像卡已移除（改为宽幅状态带）
                 burstOwnerLbls[i] = obLbl;
                 burstOwnerBars[i] = bar;
                 burstOwnerPortraits[i] = portrait;
@@ -779,9 +922,11 @@ namespace SOA.EditorTools
             hso.FindProperty("worldCamera").objectReferenceValue = cam;
 
             hso.FindProperty("ashPortraitImage").objectReferenceValue = portraitFrame;
-            hso.FindProperty("hpFill").objectReferenceValue = hpFill;
-            hso.FindProperty("hpBufferFill").objectReferenceValue = hpBuffer;
-            hso.FindProperty("hpText").objectReferenceValue = hpText;
+            // 血量改由底部“队伍总血量”条显示；左上 ASH 状态框整体隐藏，释放左上角视野
+            hso.FindProperty("hpFill").objectReferenceValue = teamHpFill;
+            hso.FindProperty("hpBufferFill").objectReferenceValue = teamHpBuffer;
+            hso.FindProperty("hpText").objectReferenceValue = teamHpText;
+            vitalsPanel.gameObject.SetActive(false);
             hso.FindProperty("sanityFill").objectReferenceValue = sanFill;
             hso.FindProperty("sanityPenaltyOverlay").objectReferenceValue = sanPenalty.rectTransform;
             hso.FindProperty("sanityText").objectReferenceValue = sanText;
@@ -815,7 +960,7 @@ namespace SOA.EditorTools
             hso.FindProperty("coverBtn").objectReferenceValue = coverBtn;
             hso.FindProperty("coverStateOverlay").objectReferenceValue = coverOverlay;
 
-            hso.FindProperty("basicAttackBtn").objectReferenceValue = fireBtn;
+            hso.FindProperty("basicAttackBtn").objectReferenceValue = null;   // 射击键改为射击 / 蹲伏切换（HoldToAimButton），不再走点击单发
             hso.FindProperty("burstBtn").objectReferenceValue = burstBtn;
             hso.FindProperty("burstGaugeFill").objectReferenceValue = burstFill;
             hso.FindProperty("burstRingBorder").objectReferenceValue = burstRing;
@@ -867,7 +1012,7 @@ namespace SOA.EditorTools
             StripHud(hso, whistleBtn.gameObject, "whistleBtn", "whistleBtnLabel");                                      // 哨音
             StripHud(hso, autoMonitorRoot.gameObject);                                                                  // 自动招式监视槽（改由三角色头像槽）
             hso.FindProperty("companionAutoSkillSlots").arraySize = 0;
-            StripHud(hso, burstBase.gameObject, "burstBtn", "burstGaugeFill", "burstRingBorder", "burstStageLabel");   // 旧单个 Burst 大圆键（改由三张卡上的充能环）
+            // FULL BURST 大圆键保留：右下角显示共享充能 %，点击 = 交给下一段担当者（与三张头像卡等价）
             StripHud(hso, stickOuter.gameObject);                                                                       // 摇杆盘：Aim Only 直接在下方准星区拖拽
 
             hso.ApplyModifiedPropertiesWithoutUndo();

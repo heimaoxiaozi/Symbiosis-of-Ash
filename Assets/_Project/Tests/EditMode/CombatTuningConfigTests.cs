@@ -21,9 +21,10 @@ namespace SOA.Tests
             Assert.That(c.recoil.burstFire.kickAmplitude, Is.EqualTo(0.04f).Within(1e-4));
             Assert.That(c.recoil.heavy.kickAmplitude, Is.EqualTo(0.14f).Within(1e-4));
             Assert.That(c.fire.shotDamage, Is.EqualTo(18f).Within(1e-4));
-            Assert.That(c.fire.autoAimRadius, Is.EqualTo(18f).Within(1e-4));
-            Assert.That(c.fire.burstGainOnDealt, Is.EqualTo(0.6f).Within(1e-4));
-            Assert.That(c.fire.burstGainOnHit, Is.EqualTo(0.5f).Within(1e-4));
+            Assert.That(c.fire.autoAimRadius, Is.EqualTo(55f).Within(1e-4));
+            Assert.That(c.fire.autoAimRadius, Is.GreaterThanOrEqualTo(c.fire.falloffEnd), "索敌半径要覆盖到衰减终点（远景出生点）");
+            Assert.That(c.fire.burstGainOnDealt, Is.EqualTo(0.12f).Within(1e-4));
+            Assert.That(c.fire.burstGainOnHit, Is.EqualTo(0.25f).Within(1e-4));
         }
 
         [Test]
@@ -156,5 +157,16 @@ namespace SOA.Tests
             Assert.That(s.Cover.Shattered, Is.True);
             Assert.That(s.Player.hp, Is.EqualTo(150f).Within(1e-4));
         }
-    }
+    
+        [Test]
+        public void HeroRifle_IsRapidFire_ButBurstKeepsFullBase()
+        {
+            var db = TestConfig.Load();
+            var w = db.Combat.hero.weapon;
+            Assert.That(w.attackInterval, Is.LessThanOrEqualTo(0.15f), "突击步枪应为连射（≥ 约 7 发/秒）");
+            float dps = SOA.Core.Combat.WeaponRules.BaseShotDamage(db.Combat.fire, w) / w.attackInterval;
+            Assert.That(dps, Is.InRange(30f, 45f), "提高射速时单发伤害同比下调，DPS 不应暴涨");
+            Assert.That(SOA.Core.Combat.WeaponRules.BurstBaseDamage(db.Combat.fire, w), Is.EqualTo(db.Combat.fire.shotDamage).Within(1e-3), "Burst 基准不受连射单发降低影响");
+        }
+}
 }

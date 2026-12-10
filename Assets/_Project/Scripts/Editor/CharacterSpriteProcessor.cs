@@ -44,7 +44,12 @@ namespace SOA.EditorTools
             ti.alphaIsTransparency = true;
             ti.alphaSource = TextureImporterAlphaSource.FromInput;
             ti.filterMode = FilterMode.Bilinear;
-            ti.mipmapEnabled = false;
+            // 大图（1400~2300px）缩到屏幕约 300px 显示：无 mip 会严重欠采样，轮廓出现锯齿 / 闪烁的黑白残边。
+            // 开 mip + 保持 Alpha 覆盖率（与 Cutout 阈值一致），远小时轮廓不被 mip 侵蚀变瘦。
+            ti.mipmapEnabled = true;
+            ti.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
+            ti.mipMapsPreserveCoverage = true;
+            ti.alphaTestReferenceValue = 0.45f;
             ti.isReadable = false;
             ti.maxTextureSize = 2048;
             ti.textureCompression = TextureImporterCompression.Compressed;

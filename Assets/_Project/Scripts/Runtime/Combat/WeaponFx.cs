@@ -109,7 +109,16 @@ namespace SOA.Runtime
         /// </summary>
         public static void GroundShockwave(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive)
         {
-            Runner.StartCoroutine(ShockwaveRoutine(from, to, speed, width, fullBurst, onArrive));
+            Runner.StartCoroutine(ShockwaveRoutine(from, to, speed, width, fullBurst, onArrive, true, 0f));
+        }
+
+        /// <summary>
+        /// 小队近战（铁证重锤）专用：砸点在掩体后的小队脚下，不再在那里展开圆环（会在左侧掩体 / 地面留下一圈橙色色块）；
+        /// 裂痕从掩体外侧 trailStartK 处才开始点亮，冲击环只在落点（敌人脚下）原地扩散。
+        /// </summary>
+        public static void ImpactShockwave(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive, float trailStartK = 0.4f)
+        {
+            Runner.StartCoroutine(ShockwaveRoutine(from, to, speed, width, fullBurst, onArrive, false, trailStartK));
         }
 
         /// <summary>
@@ -117,13 +126,13 @@ namespace SOA.Runtime
         ///   ① 砸点处地面圆环原地展开扩散（弹坑）；② 一道熔岩裂痕沿地面向落点“烧”过去（只在路径上留下原地淡出的火星，没有移动的圆环）；
         ///   ③ 落点处再展开一圈冲击环 + 爆闪，然后回调结算。所有临时物体在各自寿命结束时销毁。
         /// </summary>
-        static IEnumerator ShockwaveRoutine(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive)
+        static IEnumerator ShockwaveRoutine(Vector3 from, Vector3 to, float speed, float width, bool fullBurst, Action onArrive, bool originRing, float trailStartK)
         {
             from.y = 0.03f; to.y = 0.03f;
             float dist = Vector3.Distance(from, to);
             float dur = Mathf.Clamp(dist / Mathf.Max(1f, speed), 0.12f, 1.2f);
             var lava = fullBurst ? new Color(0.95f, 0.45f, 1f, 0.95f) : new Color(1f, 0.42f, 0.10f, 0.95f);
-            ImpactRing(from, lava, width * 1.1f, 0.3f);                       // ① 砸点弹坑
+            if (originRing) ImpactRing(from, lava, width * 1.1f, 0.3f);       // ① 砸点弹坑（怪物重砸用；小队近战关闭）
             float t = 0f, sparkTimer = 0f;
             while (t < dur)
             {
@@ -131,7 +140,7 @@ namespace SOA.Runtime
                 float k = Mathf.Clamp01(t / dur);
                 var p = Vector3.Lerp(from, to, k);
                 sparkTimer -= Time.deltaTime;
-                if (sparkTimer <= 0f)                                          // ② 裂痕：原地火星，逐段点亮
+                if (sparkTimer <= 0f && k >= trailStartK)                      // ② 裂痕：原地火星，逐段点亮
                 {
                     sparkTimer = 0.03f;
                     var side = new Vector3(UnityEngine.Random.Range(-0.18f, 0.18f) * width, 0.06f, 0f);
@@ -139,7 +148,7 @@ namespace SOA.Runtime
                 }
                 yield return null;
             }
-            ImpactRing(to, lava, width * 1.4f, 0.32f);                         // ③ 落点冲击环
+            ImpactRing(to, lava, Mathf.Min(width * 1.4f, 1.8f), 0.32f);        // ③ 落点冲击环（落点在掩体线、离镜头近：限制半径，免得一圈红弧横穿 HUD）
             HitBurst(to + Vector3.up * 0.4f, lava, width * 1.2f, 0.22f);
             onArrive?.Invoke();
         }
@@ -147,8 +156,23 @@ namespace SOA.Runtime
         /// <summary>地面冲击环：贴地平铺的圆环在原地由小到大展开并淡出，寿命结束即销毁（不移动）。</summary>
         public static void ImpactRing(Vector3 pos, Color c, float radius, float life = 0.3f)
         {
+            // 镜头贴地超低机位：离镜头近的地面圆环会被透视拉成横跨画面的大椭圆 / 红弧（穿过小队和 HUD）。
+            // 圆环最靠近镜头的那一边若进入近景区（小队 ~ 掩体前一段），不画圆环，改成一小团贴地爆闪。
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                float depth = Vector3.Dot(pos - cam.transform.position, cam.transform.forward);
+                if (depth - radius < NearGroundFxDepth)
+                {
+                    HitBurst(new Vector3(pos.x, 0.35f, pos.z), c, Mathf.Min(radius * 0.5f, 0.7f), Mathf.Min(life, 0.22f));
+                    return;
+                }
+            }
             Runner.StartCoroutine(ImpactRingRoutine(pos, c, radius, life));
         }
+
+        /// <summary>近景区深度（米，沿镜头前向）：镜头在小队后约 6 米，掩体约 6.6 米，再往前留 2 米缓冲。</summary>
+        public const float NearGroundFxDepth = 8.6f;
 
         static IEnumerator ImpactRingRoutine(Vector3 pos, Color c, float radius, float life)
         {
@@ -191,6 +215,52 @@ namespace SOA.Runtime
                 yield return null;
             }
             UnityEngine.Object.Destroy(sr.gameObject);
+        }
+
+        static Material s_arcMat;
+
+        /// <summary>紫电电弧：从命中点向四周甩出几道折线电弧，0.18s 内闪烁淡出后销毁（泣环命中）。</summary>
+        public static void ElectricArcs(Vector3 pos, Color c, float radius, int count = 5)
+        {
+            if (s_arcMat == null) s_arcMat = new Material(ShaderLibrary.Sprite) { name = "ElectricArc" };   // 共享，不走 Shader.Find
+            for (int i = 0; i < count; i++) Runner.StartCoroutine(ArcRoutine(pos, c, radius));
+        }
+
+        static IEnumerator ArcRoutine(Vector3 pos, Color c, float radius)
+        {
+            var go = new GameObject("ElectricArc");
+            var lr = go.AddComponent<LineRenderer>();
+            lr.sharedMaterial = s_arcMat;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            lr.sortingOrder = 33;
+            const int segs = 7;
+            lr.positionCount = segs;
+            var dir = UnityEngine.Random.onUnitSphere; dir.z *= 0.3f; dir.Normalize();
+            float len = radius * UnityEngine.Random.Range(0.6f, 1.15f);
+            float life = 0.18f, t = 0f, rejag = 0f;
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                rejag -= Time.deltaTime;
+                if (rejag <= 0f)                                             // 每 30ms 重新折一次，像电弧在跳
+                {
+                    rejag = 0.03f;
+                    var side = Vector3.Cross(dir, Vector3.forward).normalized;
+                    for (int i = 0; i < segs; i++)
+                    {
+                        float k = i / (float)(segs - 1);
+                        float jag = (i == 0 || i == segs - 1) ? 0f : UnityEngine.Random.Range(-0.18f, 0.18f) * len;
+                        lr.SetPosition(i, pos + dir * (len * k) + side * jag);
+                    }
+                }
+                float a = 1f - Mathf.Clamp01(t / life);
+                lr.startWidth = radius * 0.07f * a; lr.endWidth = radius * 0.015f * a;
+                lr.startColor = new Color(0.95f, 0.85f, 1f, a);
+                lr.endColor = new Color(c.r, c.g, c.b, a * 0.6f);
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(go);
         }
 
         /// <summary>命中爆闪 / 火星：一团面向镜头的柔光，放大后淡出。</summary>
@@ -262,7 +332,7 @@ namespace SOA.Runtime
 
         static IEnumerator ProjectileRoutine(Vector3 from, Vector3 to, float speed, Color c, float size, float arc, Action onArrive)
         {
-            var core = NewSprite("MonsterShot", RuntimeSpriteFactory.GetSoftGlowSprite(96), new Color(1f, 0.85f, 0.55f, 1f), 30);
+            var core = NewSprite("MonsterShot", RuntimeSpriteFactory.GetSoftGlowSprite(96), Color.Lerp(new Color(c.r, c.g, c.b, 1f), Color.white, 0.55f), 30);   // 弹芯 = 弹色提亮（酸液保持黄绿）
             var halo = NewSprite("MonsterShotHalo", RuntimeSpriteFactory.GetSoftGlowSprite(96), c, 29);
             float dur = Mathf.Clamp(Vector3.Distance(from, to) / Mathf.Max(1f, speed), 0.15f, 1.2f), t = 0f, trail = 0f;
             while (t < dur)
@@ -350,6 +420,126 @@ namespace SOA.Runtime
                 yield return null;
             }
             UnityEngine.Object.Destroy(sr.gameObject);
+        }
+
+        // ---------------- 怪物攻击：预警 / 命中碎屑 / 酸液 ----------------
+
+        /// <summary>
+        /// 落点预警：地面上一圈外环从大往里收缩，内圈同步填满，收到中心那一刻正好出手（seconds = 前摇时长）。
+        /// 红 = 普通、橙 = 精英、深红大圈 = 首领。玩家看到它就知道“该蹲了”。
+        /// </summary>
+        public static void DangerMarker(Vector3 pos, Color c, float radius, float seconds)
+        {
+            // 预警圈同理：起始放大 1.3 倍时最靠近镜头的一边也不得进入近景区，否则拉成横穿小队的红弧
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                float depth = Vector3.Dot(pos - cam.transform.position, cam.transform.forward);
+                radius = Mathf.Max(0.35f, Mathf.Min(radius, (depth - NearGroundFxDepth) / 1.3f));
+            }
+            Runner.StartCoroutine(DangerRoutine(pos, c, radius, Mathf.Max(0.15f, seconds)));
+        }
+
+        static IEnumerator DangerRoutine(Vector3 pos, Color c, float radius, float seconds)
+        {
+            pos.y = 0.05f;
+            var ring = NewSprite("DangerRing", RuntimeSpriteFactory.GetCircleSprite(256, 0.08f), c, 27);
+            var fill = NewSprite("DangerFill", RuntimeSpriteFactory.GetCircleSprite(256), new Color(c.r, c.g, c.b, 0f), 26);
+            foreach (var sr in new[] { ring, fill })
+            {
+                sr.transform.position = pos;
+                sr.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+            float t = 0f;
+            while (t < seconds)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / seconds);
+                float rs = radius * 2f * Mathf.Lerp(1.3f, 1f, k * k);
+                ring.transform.localScale = new Vector3(rs, rs, 1f);
+                float blink = 0.65f + 0.35f * Mathf.Sin(t * Mathf.Lerp(10f, 34f, k));     // 越接近出手闪得越快
+                ring.color = new Color(c.r, c.g, c.b, c.a * blink);
+                float fs = radius * 2f * k;
+                fill.transform.localScale = new Vector3(fs, fs, 1f);
+                fill.color = new Color(c.r, c.g, c.b, 0.22f * c.a);
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(ring.gameObject);
+            UnityEngine.Object.Destroy(fill.gameObject);
+        }
+
+        /// <summary>命中碎屑：水泥块 / 火星从命中点抛射，受重力落下、旋转、淡出（掩体被打的实感）。</summary>
+        public static void Debris(Vector3 pos, Color c, int count, float size, float power = 1f)
+        {
+            Runner.StartCoroutine(DebrisRoutine(pos, c, count, size, power));
+        }
+
+        static IEnumerator DebrisRoutine(Vector3 pos, Color c, int count, float size, float power)
+        {
+            var bits = new SpriteRenderer[count];
+            var vel = new Vector3[count];
+            var spin = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                bits[i] = NewSprite("Debris", RuntimeSpriteFactory.GetSolidSprite(), Color.Lerp(c, Color.black, UnityEngine.Random.Range(0f, 0.35f)), 31);
+                bits[i].transform.position = pos + UnityEngine.Random.insideUnitSphere * size * 0.3f;
+                float s = size * UnityEngine.Random.Range(0.08f, 0.2f);
+                bits[i].transform.localScale = new Vector3(s, s * UnityEngine.Random.Range(0.5f, 1f), 1f);
+                vel[i] = new Vector3(UnityEngine.Random.Range(-2.5f, 2.5f), UnityEngine.Random.Range(2f, 5f), UnityEngine.Random.Range(-2.5f, -0.5f)) * power;
+                spin[i] = UnityEngine.Random.Range(-720f, 720f);
+            }
+            float life = 0.75f, t = 0f;
+            while (t < life)
+            {
+                float dt = Time.deltaTime;
+                t += dt;
+                float k = Mathf.Clamp01(t / life);
+                for (int i = 0; i < count; i++)
+                {
+                    vel[i] += Vector3.down * 14f * dt;
+                    var tr = bits[i].transform;
+                    var p = tr.position + vel[i] * dt;
+                    if (p.y < 0.03f) { p.y = 0.03f; vel[i] = new Vector3(vel[i].x * 0.5f, -vel[i].y * 0.25f, vel[i].z * 0.5f); }
+                    tr.position = p;
+                    FaceCamera(tr);
+                    tr.rotation *= Quaternion.Euler(0f, 0f, spin[i] * t);
+                    var col = bits[i].color; col.a = 1f - k * k; bits[i].color = col;
+                }
+                yield return null;
+            }
+            for (int i = 0; i < count; i++) UnityEngine.Object.Destroy(bits[i].gameObject);
+        }
+
+        /// <summary>酸液残留：命中后在地面留下一滩发光酸液，冒泡、慢慢变淡（骨翼吐酸）。</summary>
+        public static void AcidPuddle(Vector3 pos, Color c, float radius, float seconds)
+        {
+            Runner.StartCoroutine(AcidRoutine(pos, c, radius, seconds));
+        }
+
+        static IEnumerator AcidRoutine(Vector3 pos, Color c, float radius, float seconds)
+        {
+            var ground = pos; ground.y = 0.045f;
+            var pool = NewSprite("AcidPool", RuntimeSpriteFactory.GetSoftGlowSprite(96), c, 26);
+            pool.transform.position = ground;
+            pool.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            float t = 0f, bubble = 0f;
+            while (t < seconds)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / seconds);
+                float s = radius * 2f * Mathf.Lerp(0.6f, 1.1f, Mathf.Min(1f, k * 5f));
+                pool.transform.localScale = new Vector3(s * 1.4f, s, 1f);
+                pool.color = new Color(c.r, c.g, c.b, 0.8f * (1f - k));
+                bubble -= Time.deltaTime;
+                if (bubble <= 0f && k < 0.8f)
+                {
+                    bubble = 0.09f;
+                    var b = pos + new Vector3(UnityEngine.Random.Range(-radius, radius), 0.1f, UnityEngine.Random.Range(-radius * 0.5f, radius * 0.5f));
+                    HitBurst(b, new Color(c.r, c.g, c.b, 0.7f), radius * 0.35f, 0.3f);
+                }
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(pool.gameObject);
         }
     }
 }

@@ -18,7 +18,7 @@ namespace SOA.EditorTools
         static string ArtJsonPath => Path.Combine(Application.streamingAssetsPath, "Config", "art.json");
 
         [Serializable] class ArtFile { public ArtJson[] art; }
-        [Serializable] class ArtJson { public string key; public string sprite; public string weaponSprite; public string projectileSprite; public string coverSprite; public string attackSprite; public bool attackPoseFreeform; public string burstSprite; public string hitVfxSprite; public RigJson rig; }
+        [Serializable] class ArtJson { public string key; public string sprite; public string weaponSprite; public string projectileSprite; public string coverSprite; public string attackSprite; public bool attackPoseFreeform; public string burstSprite; public string moveSideSprite; public string moveSideMirrorSprite; public string telegraphSprite; public string staggerSprite; public string hitVfxSprite; public RigJson rig; }
         [Serializable] class RigJson
         {
             public string locomotion;
@@ -26,7 +26,7 @@ namespace SOA.EditorTools
             public float worldHeight = 2f;
             public float hoverHeight;
             public float[] bodyPivot;
-            public PartJson head, hand, footL, footR;
+            public PartJson head, hand, footL, footR, hip;
             public float[] muzzle;
             public float[] holdPoint;
         }
@@ -79,6 +79,8 @@ namespace SOA.EditorTools
                     e.hand = Part(rig.hand, e.hand);
                     e.footL = Part(rig.footL, e.footL);
                     e.footR = Part(rig.footR, e.footR);
+                    e.hasHip = rig.hip != null && rig.hip.rect != null && rig.hip.rect.Length == 4;
+                    if (e.hasHip) e.hip = Part(rig.hip, e.hip);
                     if (rig.muzzle != null && rig.muzzle.Length == 2) e.muzzle = new Vector2(rig.muzzle[0], rig.muzzle[1]);
                     if (rig.holdPoint != null && rig.holdPoint.Length == 2) e.holdPoint = new Vector2(rig.holdPoint[0], rig.holdPoint[1]);
                 }
@@ -88,6 +90,10 @@ namespace SOA.EditorTools
                 e.coverTexture = LoadOptional(a.key, "coverSprite", a.coverSprite);
                 e.attackTexture = LoadOptional(a.key, "attackSprite", a.attackSprite);
                 e.burstTexture = LoadOptional(a.key, "burstSprite", a.burstSprite);
+                e.moveSideTexture = LoadOptional(a.key, "moveSideSprite", a.moveSideSprite);
+                e.moveSideMirrorTexture = LoadOptional(a.key, "moveSideMirrorSprite", a.moveSideMirrorSprite);
+                e.telegraphTexture = LoadOptional(a.key, "telegraphSprite", a.telegraphSprite);
+                e.staggerTexture = LoadOptional(a.key, "staggerSprite", a.staggerSprite);
                 e.attackPoseFreeform = a.attackPoseFreeform;
                 e.hitVfxTexture = LoadOptional(a.key, "hitVfxSprite", a.hitVfxSprite);
                 reg.Entries.Add(e);

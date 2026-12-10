@@ -69,6 +69,8 @@ namespace SOA.Runtime
         void PulsePose(ActorPose pose, float seconds);
         /// <summary>待机图里持握武器的位置（投掷物回旋落点，回到这里后切回持械待机图，位置与大小无缝衔接）。</summary>
         Transform HoldPoint { get; }
+        /// <summary>每次出手（一发子弹 / 一次砸击 / 一次投掷）臀部晃一下，节奏与武器攻击频率一致。strength：连射≈0.6，重击≈1.4。</summary>
+        void AttackBeat(float strength);
     }
 
     /// <summary>前景掩体遮挡：CoverLineFitter 每帧告诉角色“墙顶挡到你身高的多少”，角色据此决定 Cover 下沉深度。</summary>

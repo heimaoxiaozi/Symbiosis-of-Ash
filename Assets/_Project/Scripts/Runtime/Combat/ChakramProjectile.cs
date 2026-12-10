@@ -120,9 +120,7 @@ namespace SOA.Runtime
         /// <summary>目标高度导向：瞄准目标立绘的躯干中心（含悬空高度），飞行怪 / 首领不会打到脚下。</summary>
         Vector3 AimPoint(EnemyActor t)
         {
-            float h = _targetView != null && _targetView.WorldHeight > 0.1f ? _targetView.WorldHeight : 2f;
-            float hover = _targetView != null ? _targetView.HoverHeight : 0f;
-            return t.transform.position + Vector3.up * (hover + h * 0.5f);
+            return t.AimPoint;   // 与步枪 / 跳字同一落点：可见躯干中心，半遮挡时抬到墙顶之上
         }
 
         void BuildArc(Vector3 a, Vector3 b, float side)
@@ -159,6 +157,7 @@ namespace SOA.Runtime
                     WeaponFx.SpriteBurst(transform.position, _hitVfx, new Color(0.78f, 0.45f, 1f, 1f), size * 2.4f * Mathf.Sqrt(_speedScale));
                     WeaponFx.HitBurst(transform.position, new Color(0.9f, 0.7f, 1f, 1f), size * 0.9f, 0.14f);
                     CombatFeedbackBus.RaiseHitStop(0.025f);                     // 命中顿帧，衔接紫电爆裂与跳字
+                    WeaponFx.ElectricArcs(transform.position, new Color(0.7f, 0.4f, 1f, 1f), size * 1.6f, 5);
                     _onHit?.Invoke(hit);
                     _onHit = null;
                     // 回旋：从命中点按反向侧弧飞回手部

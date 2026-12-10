@@ -95,7 +95,7 @@ namespace SOA.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        static RenderingShaders CreateOrUpdateShaderSet(bool urp)
+        internal static RenderingShaders CreateOrUpdateShaderSet(bool urp)
         {
             var path = GameBootstrap.RenderingShadersPath;
             var set = AssetDatabase.LoadAssetAtPath<RenderingShaders>(path);
@@ -108,9 +108,42 @@ namespace SOA.EditorTools
             set.lit = urp ? Find("Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit") : Find("Standard");
             set.unlit = urp ? Find("Universal Render Pipeline/Unlit") : Find("Unlit/Color", "Standard");
             set.sprite = urp ? Find("Universal Render Pipeline/Unlit", "Sprites/Default") : Find("Sprites/Default");
+            set.keepVariants = new[] { CreateVariantKeeper(set) };
             EditorUtility.SetDirty(set);
             AssetDatabase.SaveAssets();
             return set;
+        }
+
+        const string VariantKeeperPath = "Assets/_Project/Data/ActorCutout_VariantKeeper.mat";
+
+        /// <summary>
+        /// 立绘材质是运行时 new 出来的（ActorMaterialFactory.CreateCutout），打包时没有任何材质资源用到
+        /// “Cutout + _EMISSION + 关高光 / 反射”这组关键字，对应 Shader 变体会被剔除，真机上立绘会黑块 / 不剔除透明 / 没有原画亮度。
+        /// 这里按同一工厂生成一份材质资源并由 RenderingShaders 引用，保证这组变体进包。
+        /// </summary>
+        static Material CreateVariantKeeper(RenderingShaders set)
+        {
+            var prev = RenderingShaders.Current;
+            RenderingShaders.Current = set;   // 让工厂用与真机相同的 Shader
+            var tmp = ActorMaterialFactory.CreateCutout(null, "ActorCutout_VariantKeeper");
+            RenderingShaders.Current = prev;
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(VariantKeeperPath);
+            if (mat == null)
+            {
+                AssetDatabase.CreateAsset(tmp, VariantKeeperPath);
+                mat = tmp;
+            }
+            else
+            {
+                mat.shader = tmp.shader;
+                mat.CopyPropertiesFromMaterial(tmp);
+                mat.shaderKeywords = tmp.shaderKeywords;
+                mat.renderQueue = tmp.renderQueue;
+                mat.globalIlluminationFlags = tmp.globalIlluminationFlags;
+                UnityEngine.Object.DestroyImmediate(tmp);
+                EditorUtility.SetDirty(mat);
+            }
+            return mat;
         }
 
         static int WireIntoOpenScenes(RenderingShaders set)

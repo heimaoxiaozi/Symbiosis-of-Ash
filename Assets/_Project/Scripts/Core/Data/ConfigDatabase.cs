@@ -187,6 +187,8 @@ namespace SOA.Core.Data
             var fire = combat.fire ?? new FireTuningDef();
             if (fire.shotDamage <= 0f) errors.Add("combat.fire.shotDamage 必须为正");
             if (fire.autoAimRadius <= 0f) errors.Add("combat.fire.autoAimRadius 必须为正");
+            if (fire.falloffStart < 0f || fire.falloffEnd <= fire.falloffStart) errors.Add("combat.fire.falloffStart / falloffEnd 必须满足 0 ≤ start < end");
+            if (fire.falloffMinMul <= 0f || fire.falloffMinMul > 1f) errors.Add("combat.fire.falloffMinMul 必须在 (0, 1]");
             if (fire.burstGainOnDealt < 0f) errors.Add("combat.fire.burstGainOnDealt 不能为负");
             if (fire.burstGainOnHit < 0f) errors.Add("combat.fire.burstGainOnHit 不能为负");
             if (fire.burstGainOnCompanionSkill < 0f) errors.Add("combat.fire.burstGainOnCompanionSkill 不能为负");

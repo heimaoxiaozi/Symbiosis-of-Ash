@@ -61,5 +61,14 @@ namespace SOA.Core.Combat
             float mul = weapon != null ? weapon.damageMul : 1f;
             return baseDmg * mul;
         }
+
+        /// <summary>Burst 段伤害基准 = shotDamage × (burstDamageMul，未配置时用 damageMul)。
+        /// 让高射速、低单发的武器（如烬的突击步枪）调攻速时不会连带削弱大招。</summary>
+        public static float BurstBaseDamage(Data.FireTuningDef fire, Data.WeaponDef weapon)
+        {
+            float baseDmg = fire != null ? fire.shotDamage : new Data.FireTuningDef().shotDamage;
+            float mul = weapon == null ? 1f : weapon.burstDamageMul > 0f ? weapon.burstDamageMul : weapon.damageMul;
+            return baseDmg * mul;
+        }
     }
 }

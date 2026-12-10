@@ -139,14 +139,17 @@ namespace SOA.Tests
             {
                 var rig = db.Art(key).rig;
                 Assert.That(rig.locomotion, Is.EqualTo(Locomotion.Biped), key);
-                Assert.That(rig.baseFacing, Is.EqualTo(1), key);
+                // 泣环在右翼，立绘预先镜像成朝左（面向中路敌群，持刃手不出画）；其余两人朝右
+                Assert.That(rig.baseFacing, Is.EqualTo(key == "weeping_halo" ? -1 : 1), key);
                 Assert.That(rig.hoverHeight, Is.EqualTo(0f), key);
             }
             // 烬：瞄准待机 / 开火 / 爆发过载 / 掩体（面向玩家）四张姿态整图 + 命中火花
             var ash = db.Art("ash");
             Assert.That(ash.sprite, Is.EqualTo("Characters/ash_aim_idle.png"));
             Assert.That(ash.attackSprite, Is.EqualTo("Characters/ash_fire.png"));
-            Assert.That(ash.burstSprite, Is.EqualTo("Characters/ash_burst_overload.png"));
+            // 大招不换专用立绘：沿用原本的开火 / 挥击 / 投掷姿态，只加特效（用户决定）
+            foreach (var k in new[] { "ash", "ironjaw", "weeping_halo" })
+                Assert.That(string.IsNullOrEmpty(db.Art(k).burstSprite), Is.True, k);
             Assert.That(ash.coverSprite, Is.EqualTo("Characters/ash_cover_hide.png"));
             Assert.That(ash.hitVfxSprite, Is.EqualTo("VFX/vfx_rifle_hit_spark.png"));
             Assert.That(db.Art("ironjaw").sprite, Is.EqualTo("Characters/comp_ironjaw_ots.png"));
@@ -203,7 +206,9 @@ namespace SOA.Tests
                 if (!string.IsNullOrEmpty(a.weaponSprite))
                     Assert.That(File.Exists(Path.Combine(root, a.weaponSprite)), Is.True, $"{a.key} weaponSprite 不存在：{a.weaponSprite}");
                 foreach (var (field, rel) in new[] { ("projectileSprite", a.projectileSprite), ("coverSprite", a.coverSprite),
-                                                      ("attackSprite", a.attackSprite), ("burstSprite", a.burstSprite), ("hitVfxSprite", a.hitVfxSprite) })
+                                                      ("attackSprite", a.attackSprite), ("burstSprite", a.burstSprite), ("hitVfxSprite", a.hitVfxSprite),
+                                                      ("moveSideSprite", a.moveSideSprite), ("moveSideMirrorSprite", a.moveSideMirrorSprite),
+                                                      ("telegraphSprite", a.telegraphSprite), ("staggerSprite", a.staggerSprite) })
                     if (!string.IsNullOrEmpty(rel))
                         Assert.That(File.Exists(Path.Combine(root, rel)), Is.True, $"{a.key} {field} 不存在：{rel}");
             }
@@ -243,7 +248,7 @@ namespace SOA.Tests
             var db = TestConfig.Load();
             var root = FindSpritesRoot();
             foreach (var a in db.Raw.art)
-                foreach (var rel in new[] { a.coverSprite, a.attackSprite, a.burstSprite })
+                foreach (var rel in new[] { a.coverSprite, a.attackSprite, a.burstSprite, a.moveSideSprite, a.moveSideMirrorSprite, a.telegraphSprite, a.staggerSprite })
                 {
                     if (string.IsNullOrEmpty(rel)) continue;
                     Assert.That(PngSize(Path.Combine(root, rel)), Is.EqualTo(PngSize(Path.Combine(root, a.sprite))), $"{a.key}: {rel} 与本体 {a.sprite} 尺寸不一致");
@@ -290,6 +295,34 @@ namespace SOA.Tests
                 if (!string.IsNullOrEmpty(a.concept) && a.concept.Contains("_Parts") && string.IsNullOrEmpty(a.sprite))
                     bad.Add(a.key + " → " + a.concept);
             Assert.That(bad, Is.Empty, "这些条目会在实机里显示设定板拼贴：" + string.Join("；", bad));
+        }
+
+        [Test]
+        public void Crawler_HasExtendedPoses_BottomCenter()
+        {
+            // 爬行者扩展姿态：3/4 侧身移动（左 + 预镜像右）、跳扑前摇预警、受击硬直；同尺寸、BottomCenter
+            var db = TestConfig.Load();
+            var root = FindSpritesRoot();
+            var a = db.Art("enemy_crawler");
+            Assert.That(a.moveSideSprite, Is.EqualTo("Characters/enemy_crawler_run_side.png"));
+            Assert.That(a.moveSideMirrorSprite, Is.EqualTo("Characters/enemy_crawler_run_side_mirror.png"));
+            Assert.That(a.telegraphSprite, Is.EqualTo("Characters/enemy_crawler_windup.png"));
+            Assert.That(a.staggerSprite, Is.EqualTo("Characters/enemy_crawler_stagger.png"));
+            foreach (var rel in new[] { a.moveSideSprite, a.moveSideMirrorSprite, a.telegraphSprite, a.staggerSprite })
+                Assert.That(File.ReadAllText(Path.Combine(root, rel) + ".meta"), Does.Contain("alignment: 7"), rel + " 必须 BottomCenter");
+        }
+
+        [Test]
+        public void Boneflyer_Redesign_HasPoses_AndAcidTint()
+        {
+            // 骨翼重设计：吐酸前摇（酸囊鼓胀）+ 受击硬直；吐酸弹道用交火配置 fxTint 的黄绿色
+            var db = TestConfig.Load();
+            var a = db.Art("enemy_boneflyer");
+            Assert.That(a.telegraphSprite, Is.EqualTo("Characters/enemy_boneflyer_windup.png"));
+            Assert.That(a.staggerSprite, Is.EqualTo("Characters/enemy_boneflyer_stagger.png"));
+            var tint = db.Monster("enemy_boneflyer").combat.fxTint;
+            Assert.That(tint, Is.Not.Null.And.Length.EqualTo(3));
+            Assert.That(tint[1], Is.GreaterThan(tint[0]).And.GreaterThan(tint[2]), "酸液黄绿：绿通道最高");
         }
     }
 }

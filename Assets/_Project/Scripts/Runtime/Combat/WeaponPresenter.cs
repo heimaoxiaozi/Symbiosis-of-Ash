@@ -64,6 +64,66 @@ namespace SOA.Runtime
 
         float Height => _mount != null && _mount.WorldHeight > 0f ? _mount.WorldHeight : 1.8f;
 
+        // ---------------- 大招特效（只加特效，不换立绘） ----------------
+
+        /// <summary>角色主题色：步枪琥珀 / 战锤熔火 / 环刃紫电。</summary>
+        Color BurstColor
+        {
+            get
+            {
+                switch (WeaponArchetypes.DeliveryOf(_weapon))
+                {
+                    case WeaponDelivery.GroundShockwave: return new Color(1f, 0.42f, 0.1f, 1f);
+                    case WeaponDelivery.ReturningProjectile: return new Color(0.72f, 0.4f, 1f, 1f);
+                    default: return new Color(1f, 0.72f, 0.25f, 1f);
+                }
+            }
+        }
+
+        /// <summary>大招点火：脚下能量环 + 武器爆闪 + 一道向上升起的能量柱 + 火星迸射。Full Burst 开场 power≈1.3，Burst 段出手 power=1。</summary>
+        public void PlayBurstIgnite(float power)
+        {
+            if (!isActiveAndEnabled) return;
+            StartCoroutine(BurstIgniteRoutine(power));
+        }
+
+        IEnumerator BurstIgniteRoutine(float power)
+        {
+            // 收敛版：不再全屏白光 / 能量柱。脚下一圈主题色地面环 + 武器处一团主题色爆裂（小）+ 火星向上飘散
+            var c = BurstColor;
+            var feet = transform.position + Vector3.up * 0.05f;
+            var m = MuzzlePos();
+            float h = Height;
+            var who = WeaponArchetypes.DeliveryOf(_weapon);
+            var key = who == WeaponDelivery.GroundShockwave ? VfxKey.BurstIronjaw : who == WeaponDelivery.ReturningProjectile ? VfxKey.BurstHalo : VfxKey.BurstAsh;
+            if (!VfxLibrary.Play(key, m, power)) WeaponFx.HitBurst(m, c, h * 0.25f * power, 0.3f);
+            Sfx.Play(SfxId.Zap, 0.45f, null, 0.8f);
+            for (int i = 0; i < 4; i++)                                            // 火星：从武器往上飘几颗
+            {
+                WeaponFx.Debris(m + Vector3.up * 0.2f, new Color(c.r, c.g, c.b, 0.9f), 3, 0.18f, 0.7f);
+                yield return new WaitForSecondsRealtime(0.06f);
+            }
+        }
+
+        float _burstGlowTimer;
+
+        /// <summary>场上启用中的武器表现（Full Burst 开场一起点火用）。</summary>
+        public static readonly System.Collections.Generic.List<WeaponPresenter> Active = new System.Collections.Generic.List<WeaponPresenter>();
+        void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+        void OnDisable() { Active.Remove(this); }
+
+        /// <summary>Full Burst 期间：武器上持续冒主题色能量光点（武器在动，光跟着武器走）。</summary>
+        void Update()
+        {
+            var s = GameBootstrap.Session;
+            if (s == null || !s.Burst.IsFullBurst || InCover || _weapon == null) return;
+            _burstGlowTimer -= Time.deltaTime;
+            if (_burstGlowTimer > 0f) return;
+            _burstGlowTimer = 0.22f;
+            var c = BurstColor; c.a = 0.55f;
+            WeaponFx.HitBurst(MuzzlePos() + UnityEngine.Random.insideUnitSphere * 0.15f, c, Height * 0.06f, 0.18f);
+        }
+
         /// <summary>
         /// 发起一次攻击。onHit 在“真正命中”时回调（步枪立即；战锤冲击波抵达；环刃飞到目标），参数为仍存活的目标或 null。
         /// 返回 false 表示武器占用中，本次未出手（调用方别消耗攻击间隔）。
@@ -89,18 +149,28 @@ namespace SOA.Runtime
         {
             var muzzle = MuzzlePos();
             CombatFeedbackBus.RaiseRecoil(transform, heavy);
-            WeaponFx.MuzzleFlash(muzzle, Height * 0.22f, fullBurst);
+            Sfx.Play(SfxId.RifleShot, fullBurst ? 1f : 0.8f, null, fullBurst ? 0.95f : 1f);
+            // 连射下枪口只留小火光：原来的大火光 + 硬亮核心 + 黄色弹道线每秒 8 次，看起来像从墙头射出一条线
+            // 开火姿态图 ash_fire 已自带枪口火光：普通连射不再叠程序火光，只在 Full Burst 加一小团
+            if (fullBurst) WeaponFx.MuzzleFlash(muzzle, Height * 0.16f, true);
             var cam = Camera.main;
             var side = cam != null ? cam.transform.right : Vector3.right;
             WeaponFx.ShellEject(muzzle - side * 0.15f, side);
-            var impact = target.transform.position + Vector3.up * 1.0f;
-            CombatFeedbackBus.RaiseShotTracer(muzzle, impact, crit);
+            // 不画弹道线：子弹“直接打在怪物身上”——命中点随机散布在躯干上，火花 + 小爆闪
+            var impact = target.AimPoint + new Vector3(UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-0.4f, 0.4f), 0f) * Mathf.Max(1f, target.ViewHeight * 0.25f);
             // 开火姿态脉冲（ash_fire；Full Burst 时用爆发过载图 ash_burst_overload），缺图自动降级
-            _mount?.PulsePose(fullBurst ? ActorPose.Burst : ActorPose.Attack, 0.14f);
-            // 命中火花（hitVfxSprite，如 vfx_rifle_hit_spark；缺图回退程序化爆闪）
-            if (target.IsAlive)
+            // Full Burst 期间也用普通开火姿态（越肩同角度、枪在动）；大招整图只在开场和 Burst 段技能时短暂出现
+            // 枪火闪烁：开火图只亮 0.05 秒（攻击间隔 0.12 秒）→ 开火图 / 待机图交替，枪口火光一闪一闪，不再像一张贴图
+            _mount?.PulsePose(ActorPose.Attack, 0.05f);
+            _mount?.AttackBeat(0.6f);                                   // 每发子弹臀部颠一下，与射速同频
+            // 命中：优先成品粒子特效（VfxLibrary），没导入素材时回退 hitVfxSprite / 程序化爆闪
+            var hitPos = impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.35f;
+            bool usedVfx = target.IsAlive && VfxLibrary.Play(crit ? VfxKey.RifleCrit : VfxKey.RifleHit, hitPos, fullBurst ? 1.3f : 1f);
+            if (target.IsAlive && !usedVfx)
                 WeaponFx.SpriteBurst(impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.3f,
-                    _mount != null ? _mount.HitVfxTexture : null, new Color(1f, 0.7f, 0.3f, 1f), (crit ? 0.95f : 0.6f) * (fullBurst ? 1.3f : 1f), 0.16f);
+                    _mount != null ? _mount.HitVfxTexture : null, new Color(1f, 0.7f, 0.3f, 1f), (crit ? 1.1f : 0.75f) * (fullBurst ? 1.3f : 1f), 0.14f);
+            if (target.IsAlive && !usedVfx)
+                WeaponFx.HitBurst(impact - (cam != null ? cam.transform.forward : Vector3.forward) * 0.35f, crit ? new Color(1f, 0.35f, 0.2f, 1f) : new Color(1f, 0.8f, 0.45f, 0.95f), crit ? 0.7f : 0.4f, 0.08f);
             onHit?.Invoke(target.IsAlive ? target : null);
             return true;
         }
@@ -121,15 +191,23 @@ namespace SOA.Runtime
             float delay = _mount != null ? _mount.AttackImpactDelay : 0.25f;
             yield return new WaitForSeconds(delay);
             CombatFeedbackBus.RaiseRecoil(transform, heavy);
+            _mount?.AttackBeat(1.4f);                                   // 砸下去那一下：臀部重重一沉
+            // 战锤砸地：锤头处熔火爆裂 + 脚前地面冲击环（原来只有远处落点有特效，近处看不出在攻击）
+            var head = MuzzlePos();
+            if (!VfxLibrary.Play(VfxKey.HammerSwing, head, fullBurst ? 1.3f : 1f))
+                WeaponFx.HitBurst(head, new Color(1f, 0.5f, 0.15f, 1f), Height * 0.35f, 0.25f);
+            WeaponFx.Debris(head, new Color(1f, 0.55f, 0.2f, 1f), 10, 0.3f, 1.2f);
+            Sfx.Play(SfxId.HammerImpact, fullBurst ? 1f : 0.85f, null, fullBurst ? 0.9f : 1f);
             CombatFeedbackBus.RaiseCameraShake(fullBurst ? 0.22f : 0.14f, 0.16f);
             var from = MuzzlePos();
             var to = target != null ? target.transform.position : from + Vector3.forward * 6f;
             float speed = shockwaveSpeed * (fullBurst ? 1.4f : 1f);
             float width = shockwaveWidth * (fullBurst ? 1.35f : 1f);
             _swingPending = false;   // 挥砸已落地，冲击波自行推进
-            WeaponFx.GroundShockwave(from, to, speed, width, fullBurst, () =>
+            WeaponFx.ImpactShockwave(from, to, speed, width, fullBurst, () =>
             {
                 CombatFeedbackBus.RaiseCameraShake(0.08f, 0.1f);
+                VfxLibrary.Play(VfxKey.HammerImpact, to + Vector3.up * 0.2f, (target != null ? Mathf.Clamp(target.ViewHeight / 3f, 1f, 2.5f) : 1f) * (fullBurst ? 1.3f : 1f));   // 远处落点：按目标体型放大，远景也看得见
                 onHit?.Invoke(target != null && target.IsAlive ? target : null);
             });
         }
@@ -164,9 +242,17 @@ namespace SOA.Runtime
 
         bool ReleaseNow(EnemyActor target, float speedScale, bool heavy, Action<EnemyActor> onHit)
         {
-            if (!_chakram.Throw(MuzzlePos, target, onHit, speedScale, () => _mount?.SetHandEmpty(false), HoldPos)) return false;
+            Action<EnemyActor> zapHit = e =>
+            {
+                Sfx.Play(SfxId.Zap, 0.6f, e != null ? e.transform.position : (Vector3?)null);
+                if (e != null) VfxLibrary.Play(VfxKey.ChakramHit, e.AimPoint, Mathf.Clamp(e.ViewHeight / 4f, 0.8f, 2f));
+                onHit?.Invoke(e);
+            };
+            if (!_chakram.Throw(MuzzlePos, target, zapHit, speedScale, () => _mount?.SetHandEmpty(false), HoldPos)) return false;
             {
                 _mount?.SetHandEmpty(true);                     // 出手瞬间：本体切空手挥掷姿态，手心只留紫电残光
+                Sfx.Play(SfxId.ChakramThrow, 0.8f);
+                _mount?.AttackBeat(0.9f);
                 CombatFeedbackBus.RaiseRecoil(transform, heavy); // 挥掷节奏回弹
                 WeaponFx.HitBurst(MuzzlePos(), new Color(0.75f, 0.45f, 1f, 0.9f), chakramSize * 0.55f, 0.16f);
             }
@@ -183,6 +269,7 @@ namespace SOA.Runtime
         public void BurstStrike(BurstStrikePlan plan, EnemyActor target, Action<EnemyActor> onHit)
         {
             if (!plan.IsValid || target == null || InCover) return;
+            PlayBurstIgnite(1f);                                   // Burst 段出手：该角色身上点火
             var delivery = WeaponArchetypes.DeliveryOf(_weapon);
             switch (delivery)
             {

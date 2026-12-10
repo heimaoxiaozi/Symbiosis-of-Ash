@@ -37,6 +37,9 @@ namespace SOA.Runtime
             public Part hand = new Part();
             public Part footL = new Part();
             public Part footR = new Part();
+            [Tooltip("可选：臀部椭圆区域（只晃这一块）；hasHip=false 时沿用整条横带")]
+            public bool hasHip;
+            public Part hip = new Part();
             [Tooltip("可选：独立武器拆件（挂 WeaponPivot）。为空 = 武器画在本体里")]
             public Texture2D weaponTexture;
             [Tooltip("可选：飞行物拆件（如泣环的荆棘环刃）")]
@@ -49,6 +52,13 @@ namespace SOA.Runtime
             public bool attackPoseFreeform;
             [Tooltip("可选：爆发过载姿态整图（Burst / Full Burst 期间，如 ash_burst_overload）")]
             public Texture2D burstTexture;
+            [Tooltip("可选：怪物 3/4 侧身移动图（朝左）与其镜像（朝右）")]
+            public Texture2D moveSideTexture;
+            public Texture2D moveSideMirrorTexture;
+            [Tooltip("可选：怪物出招前摇（预警）图")]
+            public Texture2D telegraphTexture;
+            [Tooltip("可选：怪物受击硬直图")]
+            public Texture2D staggerTexture;
             [Tooltip("可选：命中爆裂特效贴图（如 vfx_purple_lightning_burst）")]
             public Texture2D hitVfxTexture;
             [Tooltip("HoldPoint（UV）：待机图里持握武器的中心，投掷物回旋落点；x < 0 = 用 MuzzlePoint")]

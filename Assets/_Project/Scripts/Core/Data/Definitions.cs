@@ -230,7 +230,10 @@ namespace SOA.Core.Data
     public class FireTuningDef
     {
         public float shotDamage = 18f;         // 单发基础伤害；实际 = shotDamage × 武器 damageMul（弱点/暴击再乘）
-        public float autoAimRadius = 18f;      // 自动索敌半径（世界单位）
+        public float autoAimRadius = 55f;      // 自动索敌半径（世界单位）：覆盖整条街，怪物一出现就交火
+        public float falloffStart = 18f;       // 伤害距离衰减起点（米，距小队）：此距离内全额
+        public float falloffEnd = 50f;         // 衰减终点：此距离及更远按 falloffMinMul
+        public float falloffMinMul = 0.6f;     // 最远处伤害倍率（远处能打，但不至于在远景就被秒）
         public float burstGainOnDealt = 0.6f;  // 造成伤害 → Burst 能量的系数
         public float burstGainOnHit = 0.5f;    // 承受伤害 → Burst 能量的系数
         public float burstGainOnCompanionSkill = 4f; // 伙伴自动招式施放 → Burst 能量（原 CompanionAgent 写死）
@@ -275,6 +278,7 @@ namespace SOA.Core.Data
         public string nameZh;
         public float attackInterval = 0.5f;   // 自动攻击间隔（秒）
         public float damageMul = 1f;          // 相对 combat.fire.shotDamage 的单发倍率
+        public float burstDamageMul = 0f;     // Burst 段伤害基准倍率；0 = 沿用 damageMul（高射速武器单发伤害低，Burst 需单独基准）
         public RecoilTier recoilTier = RecoilTier.BurstFire;
         public WeaponDelivery delivery = WeaponDelivery.Auto; // 投送模式覆写；Auto = 按 type 推断（见 WeaponArchetypes）
         public int pellets = 1;               // 单次攻击的命中发数（霰弹>1；其余 1）

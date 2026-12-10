@@ -19,6 +19,13 @@ namespace SOA.Runtime
         [SerializeField] OneThumbInput input;
         [SerializeField] Camera cam;
         [SerializeField] bool enableAutoFire = true;
+        [Tooltip("NIKKE 式按住射击：默认蹲在掩体后（Cover），按住射击键起身探出并开火，松手蹲回。\n关闭则回到旧的“蹲伏键切换”模式")]
+        [SerializeField] bool holdToAim = false;   // 默认：自动攻击 + 射击 / 蹲伏一键切换（不需要按住）
+        [Tooltip("发动 Burst 时即便没按住也起身多久（秒），让连携技能能打出去")]
+        [SerializeField] float burstStandSeconds = 2.5f;
+        bool _holding, _latched, _stanceInit;
+        float _standUntil = -1f;
+        public bool HoldToAim => holdToAim;
         [SerializeField] LayerMask tapMask = ~0;
 
         IActorView _view;
@@ -33,6 +40,7 @@ namespace SOA.Runtime
             GameBootstrap.Session?.CombatTuning?.hero?.weapon ?? s_defaultWeapon;
         static readonly WeaponDef s_defaultWeapon = new WeaponDef();
         float _autoFireTimer;
+        float _lastCritFeedback = -1f;
         float _aimYaw;   // 当前水平偏转角（度），安全扇形内
         float _aimPitch; // 当前垂直偏转角（度）
 
@@ -75,6 +83,15 @@ namespace SOA.Runtime
             var s = GameBootstrap.Session;
             if (s == null) return;
             _burstSkill.Bind(s, OnBurstStage);
+
+            // 按住射击模式：开局蹲在掩体后；没按住、也不在 Burst 起身窗口内时自动蹲回
+            if (holdToAim)
+            {
+                if (!_stanceInit) { _stanceInit = true; if (!_holding && !_latched) s.Stance.EnterCover(); }
+                bool wantUp = _holding || _latched || Time.time < _standUntil;
+                if (wantUp && s.Stance.InCover) s.Stance.EnterAiming();
+                else if (!wantUp && !s.Stance.InCover) s.Stance.EnterCover();
+            }
 
             // 准星拖拽 → 安全扇形内偏转朝向（不做横向翻转）。
             UpdateAim(s, Time.deltaTime);
@@ -131,21 +148,56 @@ namespace SOA.Runtime
             FireAt(target, true);
         }
 
-        /// <summary>一键全队蹲伏 / 起身：Aiming ↔ Cover。</summary>
+        /// <summary>按住射击键：全队起身探出掩体，立即补一发，之后由自动开火接管。</summary>
+        public void BeginHoldAim()
+        {
+            _holding = true;
+            var s = GameBootstrap.Session;
+            if (s == null) return;
+            if (s.Stance.InCover) s.Stance.EnterAiming();
+            TriggerBasicShot();
+        }
+
+        /// <summary>松开射击键：蹲回掩体（Burst 起身窗口内延后到窗口结束）。</summary>
+        public void EndHoldAim() => _holding = false;
+
+        /// <summary>一键全队蹲伏 / 起身：Aiming ↔ Cover。按住射击模式下 = 锁定起身 / 解除（键盘 C、下划手势）。</summary>
         public void ToggleCover()
         {
             var s = GameBootstrap.Session;
             if (s == null) return;
+            if (holdToAim) { _latched = !_latched; return; }
             var next = s.Stance.Toggle();
             Debug.Log($"[SOA] 架势: {next}");
         }
 
         /// <summary>快捷键 / 上划：交给“下一段”的担当者触发（铁证 I → 泣环 II → 烬 III → Full Burst）。</summary>
-        public void PressBurst()
+        public void PressBurst() => PressFullBurst();
+
+        /// <summary>
+        /// 单键 FULL BURST：能量满时一次按下，铁证 I → 泣环 II → 烬 III 同帧接连触发（全队齐发各自爆发技），进入 Full Burst，能量清零。
+        /// 规则仍走 Core 的 BurstController（逐段 TryAdvance，窗口与条件不变），这里只是把三段在同一次点击里连续提交。
+        /// 蹲伏中按下会先起身（爆发技在掩体后打不出去）。
+        /// </summary>
+        public bool PressFullBurst()
+        {
+            var s = GameBootstrap.Session;
+            if (s == null || !s.Burst.Idle || !s.Burst.GaugeFull) return false;
+            if (s.Stance.InCover) { _latched = holdToAim ? _latched : false; s.Stance.EnterAiming(); }
+            StandForBurst(s);
+            int fired = 0;
+            for (int i = 0; i < 3 && s.TryBurstNext(); i++) fired++;
+            Debug.Log($"[SOA] FULL BURST：连续触发 {fired} 段，当前阶位 {s.Burst.Stage}");
+            return fired > 0;
+        }
+
+        /// <summary>旧的逐段触发（保留给调试 / 分阶按钮）。</summary>
+        public void PressBurstStep()
         {
             var s = GameBootstrap.Session;
             if (s == null) return;
             var want = s.Burst.NextStage;
+            StandForBurst(s);
             bool ok = s.TryBurstNext();
             Debug.Log($"[SOA] Burst {want}（{s.BurstOwnerOf(want) ?? "无人担当"}）: {(ok ? "成功" : "失败")}，当前阶位 {s.Burst.Stage}");
         }
@@ -155,9 +207,18 @@ namespace SOA.Runtime
         {
             var s = GameBootstrap.Session;
             if (s == null) return false;
+            StandForBurst(s);
             bool ok = s.TryBurstBy(ownerId);
             Debug.Log($"[SOA] {ownerId} 触发 Burst {s.BurstStageOf(ownerId)}: {(ok ? "成功" : "失败")}，当前阶位 {s.Burst.Stage}");
             return ok;
+        }
+
+        /// <summary>Burst 需要起身才能打出（WeaponPresenter 在 Cover 中不出手）：按住射击模式下临时起身一个窗口。</summary>
+        void StandForBurst(SOA.Core.GameSession s)
+        {
+            if (!holdToAim) return;
+            _standUntil = Time.time + burstStandSeconds;
+            if (s.Stance.InCover) s.Stance.EnterAiming();
         }
 
         public void ToggleWhistle()
@@ -197,8 +258,10 @@ namespace SOA.Runtime
             // RecoilShaker 让 WeaponPivot 沿枪管挫动（连射档，Full Burst 走 heavy），本体只微幅传导。
             if (_weapon.Weapon == null) _weapon.Bind(HeroWeapon);
             _weapon.Attack(target, s.Burst.IsFullBurst, crit, hit => { if (hit != null) DealDamage(hit, dmg, crit); });
-            if (crit)
+            // 高射速下暴击很密：镜头震动 / 顿帧限频，否则画面一直卡顿抖动
+            if (crit && Time.unscaledTime - _lastCritFeedback > 0.35f)
             {
+                _lastCritFeedback = Time.unscaledTime;
                 CombatFeedbackBus.RaiseCameraShake(0.32f, 0.22f);
                 CombatFeedbackBus.RaiseHitStop(0.045f);
                 Debug.Log($"[SOA] 弱点暴击 {dmg:0}");
@@ -215,7 +278,7 @@ namespace SOA.Runtime
             var target = NearestEnemy(Fire.autoAimRadius);
             if (target == null) return;
             if (_weapon.Weapon == null) _weapon.Bind(HeroWeapon);
-            var plan = BurstSkillRules.Plan(evt.to, s.CombatTuning.burst, WeaponRules.BaseShotDamage(Fire, HeroWeapon));
+            var plan = BurstSkillRules.Plan(evt.to, s.CombatTuning.burst, WeaponRules.BurstBaseDamage(Fire, HeroWeapon));
             _weapon.BurstStrike(plan, target, e => ApplyBurstHit(e, plan));
         }
 
@@ -242,8 +305,8 @@ namespace SOA.Runtime
             if (s == null) return;
             LastHitTime = Time.time;
             _view?.TriggerHit();
-            // 受击镜头微震：幅度收敛，不晃动 9:16 竖屏视觉锁定（Cover 下尤其克制）。
-            CombatFeedbackBus.RaiseCameraShake(s.Stance.InCover ? 0.10f : 0.18f, 0.16f);
+            // 受击震动只作用于受击者自身（BillboardSpriteView 的整体微抖 + 微后坐），不再震镜头：
+            // 镜头一震，近处掩体相对远景的视差位移最大，看起来像“人挨打、掩体跟着抖”。掩体只在自身耐久下降时抖。
             CombatFeedbackBus.RaiseHitStop(0.03f);
             s.Burst.AddGauge(damage * Fire.burstGainOnHit);
             CombatFeedbackBus.RaiseDamagePopup(transform.position + Vector3.up * 1.8f, damage, false, true);
@@ -272,7 +335,7 @@ namespace SOA.Runtime
             float bestD = radius * radius;
             foreach (var e in EnemyActor.All)
             {
-                if (!e.IsAlive) continue;
+                if (!e.IsTargetable) continue;
                 float d = (e.transform.position - transform.position).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = e; }
             }
@@ -287,7 +350,7 @@ namespace SOA.Runtime
             float bestD = radius * radius;
             foreach (var e in EnemyActor.All)
             {
-                if (!e.IsAlive || !s.WeakPoints.IsExposed(e.Id)) continue;
+                if (!e.IsTargetable || !s.WeakPoints.IsExposed(e.Id)) continue;
                 float d = (e.transform.position - transform.position).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = e; }
             }
