@@ -376,12 +376,15 @@ namespace SOA.Runtime
             if (encounterBarRoot.activeSelf != visible) encounterBarRoot.SetActive(visible);
             if (!visible) return;
 
-            if (encounterNameText != null)
-                encounterNameText.text = $"{def.nameZh}";
+            if (encounterNameText != null && encounterNameText.text != def.nameZh)
+                encounterNameText.text = def.nameZh;
 
-            if (waveProgressText != null)
+            int waveNumKey = Mathf.Clamp(wc.CurrentWaveIndex + 1, 1, Mathf.Max(1, wc.TotalWaves));
+            long waveKey = ((long)wc.State << 48) ^ ((long)waveNumKey << 36) ^ ((long)wc.TotalWaves << 28) ^ ((long)wc.AliveInCurrentWave << 16)
+                ^ (def.clearCondition == EncounterClearCondition.SurviveDuration ? Mathf.RoundToInt(encounterRunner.RemainingSurviveSeconds() * 10f) : 0);
+            if (waveProgressText != null && TextDirty(waveProgressText, waveKey))
             {
-                int waveNum = Mathf.Clamp(wc.CurrentWaveIndex + 1, 1, Mathf.Max(1, wc.TotalWaves));
+                int waveNum = waveNumKey;
                 if (def.clearCondition == EncounterClearCondition.SurviveDuration)
                 {
                     float remain = encounterRunner.RemainingSurviveSeconds();
@@ -422,7 +425,8 @@ namespace SOA.Runtime
                 hpBufferFill.fillAmount = _hpBuffer;
             }
             // 队伍共享血条：直接显示剩余数值（不显示百分比）
-            if (hpText != null) hpText.text = $"队伍总血量 HP: {Mathf.CeilToInt(Mathf.Max(0f, p.hp))} / {Mathf.RoundToInt(p.maxHp)}";
+            int hpShown = Mathf.CeilToInt(Mathf.Max(0f, p.hp)), hpMaxShown = Mathf.RoundToInt(p.maxHp);
+            if (TextDirty(hpText, (long)hpShown * 100000L + hpMaxShown)) hpText.text = $"队伍总血量 HP: {hpShown} / {hpMaxShown}";
 
             float baseMax = Mathf.Max(1f, p.baseSanityMax);
             float sanityRatio = Mathf.Clamp01(p.sanity / baseMax);
@@ -490,17 +494,19 @@ namespace SOA.Runtime
                     ratio = Mathf.Clamp01(b.GaugeRatio);
                     bool ready = b.GaugeFull;
                     ringColor = ready ? GothicUiTheme.FusionAmber : GothicUiTheme.IronBorder;
-                    label = ready ? "FULL BURST\nREADY" : $"FULL BURST\n{Mathf.RoundToInt(ratio * 100f)}%";
+                    int pct = Mathf.RoundToInt(ratio * 100f);
+                    label = !TextDirty(burstStageLabel, ready ? 1000L : pct) ? null : ready ? "FULL BURST\nREADY" : $"FULL BURST\n{pct}%";
                     break;
                 case BurstStage.Full:
                     ratio = 1f;
                     ringColor = GothicUiTheme.OverloadViolet;
-                    label = $"FULL BURST\n{b.FullBurstRemaining:0.0}s";
+                    int tenths = Mathf.RoundToInt(b.FullBurstRemaining * 10f);
+                    label = TextDirty(burstStageLabel, 2000000L + tenths) ? $"FULL BURST\n{tenths / 10}.{tenths % 10}s" : null;
                     break;
                 default: // I / II / III（单键齐发时只停留一瞬）
                     ratio = 1f;
                     ringColor = GothicUiTheme.FusionAmber;
-                    label = "FULL BURST\nGO!";
+                    label = TextDirty(burstStageLabel, 3000000L) ? "FULL BURST\nGO!" : null;
                     break;
             }
 
@@ -519,7 +525,7 @@ namespace SOA.Runtime
                 }
                 else burstRingBorder.color = ringColor;
             }
-            if (burstStageLabel != null) burstStageLabel.text = label;
+            if (burstStageLabel != null && label != null) burstStageLabel.text = label;   // 只在显示内容变化时重建字符串
             // 就绪：整颗按钮轻微呼吸放大，提示“可以按了”
             if (burstRingBorder != null)   // 只动外环（按钮本体的按压缩放交给 UiButtonPress）
             {
@@ -687,9 +693,11 @@ namespace SOA.Runtime
                     case CoverTier.Damaged: tierTag = "受损"; break;
                     default: tierTag = "完好"; break;
                 }
-                coverBarLabel.text = cover.Shattered
-                    ? "掩体碎裂 · 保护失效"
-                    : $"掩体耐久 COVER [{tierTag}]: {cover.Durability:0} / {cover.Max:0}";
+                int durShown = Mathf.RoundToInt(cover.Durability), maxShown = Mathf.RoundToInt(cover.Max);
+                if (TextDirty(coverBarLabel, cover.Shattered ? -1L : ((long)cover.Tier << 40) + (long)durShown * 100000L + maxShown))
+                    coverBarLabel.text = cover.Shattered
+                        ? "掩体碎裂 · 保护失效"
+                        : $"掩体耐久 COVER [{tierTag}]: {durShown} / {maxShown}";
             }
         }
 
@@ -1062,6 +1070,16 @@ namespace SOA.Runtime
                 ? _session.Db.Monster(monsterId).nameZh : "首领";
             ShowToast($"⚠ 首领降临 · {name}", GothicUiTheme.ErrorCrimson, 2.4f);
             _weakPointPulseTimer = Mathf.Max(_weakPointPulseTimer, 0.6f);   // 屏幕边缘红色脉冲预警
+        }
+
+        // HUD 文本只在“显示的数值”变化时才重新拼字符串（原来每帧 5~6 个 $"..." 字符串分配 → 手机上周期性 GC 卡顿）
+        readonly System.Collections.Generic.Dictionary<Text, long> _textKeys = new System.Collections.Generic.Dictionary<Text, long>();
+        bool TextDirty(Text t, long key)
+        {
+            if (t == null) return false;
+            if (_textKeys.TryGetValue(t, out var k) && k == key) return false;
+            _textKeys[t] = key;
+            return true;
         }
 
         public void ShowToast(string message, Color accentColor) => ShowToast(message, accentColor, 3.2f);

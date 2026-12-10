@@ -29,16 +29,40 @@ namespace SOA.Runtime
 
         static Camera Cam => Camera.main;
 
+        // ---- 对象池：连射时每秒几十个火花 / 碎屑 / 冲击环，原来每个都 new GameObject + Destroy（GC + 场景树抖动） ----
+        static readonly Stack<SpriteRenderer> s_pool = new Stack<SpriteRenderer>(64);
+        const int PoolCap = 160;
+
         static SpriteRenderer NewSprite(string name, Sprite sprite, Color c, int order)
         {
-            var go = new GameObject(name);
-            var sr = go.AddComponent<SpriteRenderer>();
+            SpriteRenderer sr = null;
+            while (s_pool.Count > 0 && sr == null) sr = s_pool.Pop();   // 跳过换场景时被一起销毁的
+            if (sr == null)
+            {
+                var go = new GameObject(name);
+                sr = go.AddComponent<SpriteRenderer>();
+            }
+            else
+            {
+                var t = sr.transform;
+                t.localPosition = Vector3.zero; t.localRotation = Quaternion.identity; t.localScale = Vector3.one;
+                sr.gameObject.SetActive(true);
+            }
             sr.sprite = sprite;
             sr.color = c;
             sr.sortingOrder = order;
             sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             sr.receiveShadows = false;
             return sr;
+        }
+
+        /// <summary>用完归还对象池（代替 Destroy）；池满才真正销毁。</summary>
+        static void Release(SpriteRenderer sr)
+        {
+            if (sr == null) return;
+            if (s_pool.Count >= PoolCap) { UnityEngine.Object.Destroy(sr.gameObject); return; }
+            sr.gameObject.SetActive(false);
+            s_pool.Push(sr);
         }
 
         static void FaceCamera(Transform t)
@@ -72,8 +96,8 @@ namespace SOA.Runtime
                 halo.color = new Color(halo.color.r, halo.color.g, halo.color.b, a * 0.75f);
                 yield return null;
             }
-            UnityEngine.Object.Destroy(core.gameObject);
-            UnityEngine.Object.Destroy(halo.gameObject);
+            Release(core);
+            Release(halo);
         }
 
         /// <summary>抛壳：小铜色弹壳向枪身侧上方抛出，受重力下落并淡出。</summary>
@@ -101,7 +125,7 @@ namespace SOA.Runtime
                 sr.color = new Color(sr.color.r, sr.color.g, sr.color.b, 1f - Mathf.Clamp01((t - life * 0.6f) / (life * 0.4f)));
                 yield return null;
             }
-            UnityEngine.Object.Destroy(sr.gameObject);
+            Release(sr);
         }
 
         /// <summary>
@@ -190,7 +214,7 @@ namespace SOA.Runtime
                 ring.color = new Color(c.r, c.g, c.b, c.a * (1f - k));
                 yield return null;
             }
-            UnityEngine.Object.Destroy(ring.gameObject);
+            Release(ring);
         }
 
         /// <summary>残影：在给定位置留下一张同贴图的淡紫残像，寿命内淡出后销毁（环刃飞行拖影）。</summary>
@@ -214,7 +238,7 @@ namespace SOA.Runtime
                 sr.transform.localScale = scale * Mathf.Lerp(1f, 0.85f, k);
                 yield return null;
             }
-            UnityEngine.Object.Destroy(sr.gameObject);
+            Release(sr);
         }
 
         static Material s_arcMat;
@@ -285,7 +309,7 @@ namespace SOA.Runtime
                 sr.color = new Color(c.r, c.g, c.b, c.a * (1f - k));
                 yield return null;
             }
-            UnityEngine.Object.Destroy(sr.gameObject);
+            Release(sr);
         }
 
         // ---------------- 怪物攻击特效（MonsterAttackFx 调用） ----------------
@@ -321,7 +345,7 @@ namespace SOA.Runtime
                 }
                 yield return null;
             }
-            for (int i = 0; i < n; i++) UnityEngine.Object.Destroy(marks[i].gameObject);
+            for (int i = 0; i < n; i++) Release(marks[i]);
         }
 
         /// <summary>弹幕 / 吐射：发光火团沿微弧线飞向目标，沿途留残焰，抵达后爆开并回调（骨翼飞行怪 / 首领弹幕）。</summary>
@@ -348,8 +372,8 @@ namespace SOA.Runtime
                 if (trail <= 0f) { trail = 0.03f; HitBurst(p, new Color(c.r, c.g, c.b, 0.6f), size * 0.6f, 0.2f); }
                 yield return null;
             }
-            UnityEngine.Object.Destroy(core.gameObject);
-            UnityEngine.Object.Destroy(halo.gameObject);
+            Release(core);
+            Release(halo);
             HitBurst(to, c, size * 2.2f, 0.25f);
             onArrive?.Invoke();
         }
@@ -375,7 +399,7 @@ namespace SOA.Runtime
                 glow.color = new Color(c.r, c.g, c.b, c.a * Mathf.Lerp(0.5f, 1f, k));
                 yield return null;
             }
-            UnityEngine.Object.Destroy(glow.gameObject);
+            Release(glow);
         }
 
         static readonly Dictionary<Texture2D, Sprite> s_texSprites = new Dictionary<Texture2D, Sprite>();
@@ -419,7 +443,7 @@ namespace SOA.Runtime
                 sr.color = new Color(1f, 1f, 1f, k < 0.45f ? 1f : 1f - (k - 0.45f) / 0.55f);
                 yield return null;
             }
-            UnityEngine.Object.Destroy(sr.gameObject);
+            Release(sr);
         }
 
         // ---------------- 怪物攻击：预警 / 命中碎屑 / 酸液 ----------------
@@ -464,8 +488,8 @@ namespace SOA.Runtime
                 fill.color = new Color(c.r, c.g, c.b, 0.22f * c.a);
                 yield return null;
             }
-            UnityEngine.Object.Destroy(ring.gameObject);
-            UnityEngine.Object.Destroy(fill.gameObject);
+            Release(ring);
+            Release(fill);
         }
 
         /// <summary>命中碎屑：水泥块 / 火星从命中点抛射，受重力落下、旋转、淡出（掩体被打的实感）。</summary>
@@ -507,7 +531,7 @@ namespace SOA.Runtime
                 }
                 yield return null;
             }
-            for (int i = 0; i < count; i++) UnityEngine.Object.Destroy(bits[i].gameObject);
+            for (int i = 0; i < count; i++) Release(bits[i]);
         }
 
         /// <summary>酸液残留：命中后在地面留下一滩发光酸液，冒泡、慢慢变淡（骨翼吐酸）。</summary>
@@ -539,7 +563,7 @@ namespace SOA.Runtime
                 }
                 yield return null;
             }
-            UnityEngine.Object.Destroy(pool.gameObject);
+            Release(pool);
         }
     }
 }
