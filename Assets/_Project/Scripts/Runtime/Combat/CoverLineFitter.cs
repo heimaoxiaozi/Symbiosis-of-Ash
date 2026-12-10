@@ -31,6 +31,28 @@ namespace SOA.Runtime
 
         public void Configure(float top, float z) { designTop = top; wallZ = z; }
 
+        const string ContactShadowName = "CoverContactShadow";
+
+        void Start()
+        {
+            // 掩体脚下接触阴影：沿墙根铺一条柔和暗带，压实掩体与地面（世界坐标静止，不随角色 / 镜头抖动）
+            float span = 6f;
+            var barrier = GetComponentInChildren<CoverBarrierView>(true);
+            var bsr = barrier != null ? barrier.GetComponent<SpriteRenderer>() : null;
+            if (bsr != null && bsr.sprite != null) span = bsr.bounds.size.x;
+            var go = new GameObject(ContactShadowName);
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3(transform.position.x, 0.012f, wallZ - 0.15f);
+            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            go.transform.localScale = new Vector3(span * 1.08f, 1.1f, 1f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = ActorMaterialFactory.BlobShadow;
+            sr.color = new Color(1f, 1f, 1f, 0.9f);
+            sr.sortingOrder = -20;
+            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            sr.receiveShadows = false;
+        }
+
         /// <summary>掩体墙所在世界 Z（怪物攻击落点用）。</summary>
         public float WallZ => wallZ;
         /// <summary>当前墙顶世界高度（米）。</summary>
@@ -127,6 +149,7 @@ namespace SOA.Runtime
             int wallBad = 0, actorBad = 0;
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
+                if (r.gameObject.name == ContactShadowName) continue;   // 墙根接触阴影是贴地透明片，排序自管，不参与遮挡校验
                 r.sortingOrder = WallBehindSquad() ? -10 : 10;          // 身后掩体排在角色之前绘制；前景掩体排在之后
                 var m = r.sharedMaterial;
                 if (m != null && m.renderQueue > 2450) { wallBad++; Debug.LogWarning($"[SOA] 掩体 {r.name} 材质队列 {m.renderQueue} 为半透明，可能不写深度、挡不住角色下半身"); }

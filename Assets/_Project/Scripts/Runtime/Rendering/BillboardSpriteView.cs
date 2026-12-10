@@ -135,6 +135,11 @@ namespace SOA.Runtime
         [SerializeField] float hitFlashDuration = 0.07f;
         [Tooltip("受击提亮强度（自发光 = 立绘 × 颜色 × 强度）。超过 1 细节开始洗白")]
         [Range(0f, 1f)] [SerializeField] float hitFlashIntensity = 0.45f;
+        [Tooltip("原画还原度：立绘颜色有多少直接按原画输出（走自发光通道，不受冷月光 / 环境光染色），其余才受场景光照明暗。\n" +
+                 "0 = 纯受光（会被冷色月光与环境光洗灰），1 = 完全不受光。默认 0.85：色彩浓郁通透，又保留一点受光层次。")]
+        [Range(0f, 1f)] [SerializeField] float artFidelity = 0.85f;
+        [Tooltip("显示器官 / 变异部位的程序化占位球（调试用，默认关）")]
+        [SerializeField] bool showMutationPlaceholders = false;
 
         [Header("网格")]
         [Range(4, 32)] [SerializeField] int gridColumns = 12;
@@ -241,13 +246,33 @@ namespace SOA.Runtime
         }
 
         /// <summary>整体明暗（Cover 压暗）：改材质主色，只在变化时写，避免每帧 SetColor。</summary>
-        void ApplyBrightness(float b)
+        float _shadeBrightness = 1f, _appliedFlashK = -1f;
+
+        /// <summary>记录当前明暗（Cover 压暗等），实际写材质在 ApplyShading。</summary>
+        void ApplyBrightness(float b) => _shadeBrightness = b;
+
+        /// <summary>
+        /// 立绘着色 = 原画底色（自发光通道 × artFidelity × 明暗）+ 少量受光（主色 × (1 − artFidelity) × 明暗）+ 受击泛白脉冲。
+        /// 非受击帧泛白分量严格为 0；只有数值变化时才写材质。
+        /// </summary>
+        void ApplyShading(float flashK)
         {
-            if (_mat == null || Mathf.Abs(b - _appliedBrightness) < 0.004f) return;
+            if (_mat == null) return;
+            float b = _shadeBrightness;
+            if (Mathf.Abs(b - _appliedBrightness) < 0.004f && Mathf.Abs(flashK - _appliedFlashK) < 0.004f) return;
             _appliedBrightness = b;
-            var c = new Color(b, b, b, 1f);
-            if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", c);
-            if (_mat.HasProperty("_Color")) _mat.SetColor("_Color", c);
+            _appliedFlashK = flashK;
+            float lit = (1f - artFidelity) * b;
+            var baseCol = new Color(lit, lit, lit, 1f);
+            if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", baseCol);
+            if (_mat.HasProperty("_Color")) _mat.SetColor("_Color", baseCol);
+            if (_mat.HasProperty(ActorMaterialFactory.EmissionColor))
+            {
+                var emis = Color.white * (artFidelity * b);
+                if (flashK > 0f) emis += _flashColor * (Mathf.Min(hitFlashIntensity, 1f) * flashK);
+                emis.a = 1f;
+                _mat.SetColor(ActorMaterialFactory.EmissionColor, emis);
+            }
         }
 
         public void SetMoveVelocity(Vector3 velocity)
@@ -318,6 +343,9 @@ namespace SOA.Runtime
         {
             if (_mutationRoot == null) return;
             foreach (var kv in _mutationOverlays) if (kv.Value != null) kv.Value.SetActive(false);
+            // 器官 / 变异部位的程序化占位球（默认橙色、挂在 BodyRoot 下贴近脚底）是早期调试占位：
+            // 会随呼吸 / 蹲伏 / 受击抖动一起“跳”，看起来像角色脚下一圈跳动的橙色圆环。正式部位贴图到位前默认关闭。
+            if (!showMutationPlaceholders) return;
             if (visualParts == null) return;
             foreach (var partId in visualParts)
                 if (!string.IsNullOrEmpty(partId)) GetOrCreateMutationOverlay(partId).SetActive(true);
@@ -374,7 +402,12 @@ namespace SOA.Runtime
             float ringMul = hover ? 0.64f : 1.15f;
             float ringLift = hover ? _hover * 0.72f : 0f;
             float shadowMul = hover ? 0.78f : 1.05f;
-            if (blobShadow) MakeGroundSprite("BlobShadow", ActorMaterialFactory.BlobShadow, new Color(1f, 1f, 1f, hover ? 0.7f : 1f), footprint * shadowMul, footprint * shadowMul * 0.5f, -2, 0f);
+            if (blobShadow)
+            {
+                MakeGroundSprite("BlobShadow", ActorMaterialFactory.BlobShadow, new Color(1f, 1f, 1f, hover ? 0.7f : 1f), footprint * shadowMul, footprint * shadowMul * 0.5f, -2, 0f);
+                // 接触阴影：脚底再压一层更小更实的暗部，让立绘“踩”在画里的路面上，而不是贴在背景图上（悬浮类不需要）
+                if (!hover) MakeGroundSprite("ContactShadow", ActorMaterialFactory.BlobShadow, new Color(1f, 1f, 1f, 0.85f), footprint * 0.62f, footprint * 0.62f * 0.32f, -1, 0.001f);
+            }
             if (factionRing) MakeGroundSprite("FactionRing", ActorMaterialFactory.FactionRing, FactionColor(faction), footprint * ringMul, footprint * ringMul * 0.52f, -1, ringLift);
 
             // 3. 挂点层级
@@ -416,7 +449,7 @@ namespace SOA.Runtime
             _smr.sortingOrder = 0; // 角色层：Alpha Clip（AlphaTest 队列，写深度），前景掩体为不透明几何、离镜头更近 → 深度测试保证掩体盖住下半身
             _mat = ActorMaterialFactory.CreateCutout(tex, "MatSprite_" + artKey);
             _texIdle = _shownTex = tex;
-            _appliedBrightness = 1f; // 新材质主色为白，压暗状态需重新应用
+            _appliedBrightness = -1f; _appliedFlashK = -1f; // 新材质：强制重新写入着色
             _smr.sharedMaterial = _mat;
 
             BuildWeaponSprite();
@@ -796,16 +829,14 @@ namespace SOA.Runtime
             }
 
             // ---- 受击：泛白 + 错位回弹 ----
+            // 受击泛白：只作瞬时脉冲，随计时平滑衰减，计时归零即严格回到原画（flashK = 0）
+            float flashK = 0f;
             if (_flashT > 0f)
             {
                 _flashT -= dt;
-                if (_mat != null && _mat.HasProperty(ActorMaterialFactory.EmissionColor))
-                {
-                    // 受击泛白随计时平滑衰减回弹，而非生硬开关
-                    float k = _flashT > 0f && _flashDur > 0.001f ? Mathf.Clamp01(_flashT / _flashDur) : 0f;
-                    _mat.SetColor(ActorMaterialFactory.EmissionColor, k > 0f ? _flashColor * (Mathf.Min(hitFlashIntensity, 1f) * k) : Color.black);
-                }
+                flashK = _flashT > 0f && _flashDur > 0.001f ? Mathf.Clamp01(_flashT / _flashDur) : 0f;
             }
+            ApplyShading(flashK);
             _jitter = Mathf.MoveTowards(_jitter * Mathf.Exp(-anim.hitRecover * dt), 0f, dt * 0.5f);
             float jA = anim.hitJitterAngle * _jitter;
             float jO = anim.hitJitterOffset * H * _jitter;

@@ -19,6 +19,8 @@ namespace SOA.Runtime
         [Range(0.2f, 0.8f)] [SerializeField] float vanishingPointV = 0.45f;
         [Tooltip("铺满视锥后的额外放大（防镜头震动露边）")]
         [SerializeField] float overscan = 1.06f;
+        [Tooltip("底图整体色调：略压冷灰、偏暖一点，与火光 / 角色原画的暖色统一")]
+        [SerializeField] Color tint = new Color(1f, 0.92f, 0.84f, 1f);
 
         SpriteRenderer _sr;
 
@@ -29,6 +31,7 @@ namespace SOA.Runtime
             _sr.sortingOrder = -1000;
             _sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _sr.receiveShadows = false;
+            _sr.color = tint;
         }
 
         void LateUpdate()

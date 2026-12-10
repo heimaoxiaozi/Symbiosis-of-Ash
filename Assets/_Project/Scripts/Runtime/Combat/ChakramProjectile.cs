@@ -159,6 +159,7 @@ namespace SOA.Runtime
                     WeaponFx.SpriteBurst(transform.position, _hitVfx, new Color(0.78f, 0.45f, 1f, 1f), size * 2.4f * Mathf.Sqrt(_speedScale));
                     WeaponFx.HitBurst(transform.position, new Color(0.9f, 0.7f, 1f, 1f), size * 0.9f, 0.14f);
                     CombatFeedbackBus.RaiseHitStop(0.025f);                     // 命中顿帧，衔接紫电爆裂与跳字
+                    WeaponFx.ElectricArcs(transform.position, new Color(0.7f, 0.4f, 1f, 1f), size * 1.6f, 5);
                     _onHit?.Invoke(hit);
                     _onHit = null;
                     // 回旋：从命中点按反向侧弧飞回手部

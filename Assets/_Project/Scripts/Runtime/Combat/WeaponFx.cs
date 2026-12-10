@@ -193,6 +193,52 @@ namespace SOA.Runtime
             UnityEngine.Object.Destroy(sr.gameObject);
         }
 
+        static Material s_arcMat;
+
+        /// <summary>紫电电弧：从命中点向四周甩出几道折线电弧，0.18s 内闪烁淡出后销毁（泣环命中）。</summary>
+        public static void ElectricArcs(Vector3 pos, Color c, float radius, int count = 5)
+        {
+            if (s_arcMat == null) s_arcMat = new Material(ShaderLibrary.Sprite) { name = "ElectricArc" };   // 共享，不走 Shader.Find
+            for (int i = 0; i < count; i++) Runner.StartCoroutine(ArcRoutine(pos, c, radius));
+        }
+
+        static IEnumerator ArcRoutine(Vector3 pos, Color c, float radius)
+        {
+            var go = new GameObject("ElectricArc");
+            var lr = go.AddComponent<LineRenderer>();
+            lr.sharedMaterial = s_arcMat;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            lr.sortingOrder = 33;
+            const int segs = 7;
+            lr.positionCount = segs;
+            var dir = UnityEngine.Random.onUnitSphere; dir.z *= 0.3f; dir.Normalize();
+            float len = radius * UnityEngine.Random.Range(0.6f, 1.15f);
+            float life = 0.18f, t = 0f, rejag = 0f;
+            while (t < life)
+            {
+                t += Time.deltaTime;
+                rejag -= Time.deltaTime;
+                if (rejag <= 0f)                                             // 每 30ms 重新折一次，像电弧在跳
+                {
+                    rejag = 0.03f;
+                    var side = Vector3.Cross(dir, Vector3.forward).normalized;
+                    for (int i = 0; i < segs; i++)
+                    {
+                        float k = i / (float)(segs - 1);
+                        float jag = (i == 0 || i == segs - 1) ? 0f : UnityEngine.Random.Range(-0.18f, 0.18f) * len;
+                        lr.SetPosition(i, pos + dir * (len * k) + side * jag);
+                    }
+                }
+                float a = 1f - Mathf.Clamp01(t / life);
+                lr.startWidth = radius * 0.07f * a; lr.endWidth = radius * 0.015f * a;
+                lr.startColor = new Color(0.95f, 0.85f, 1f, a);
+                lr.endColor = new Color(c.r, c.g, c.b, a * 0.6f);
+                yield return null;
+            }
+            UnityEngine.Object.Destroy(go);
+        }
+
         /// <summary>命中爆闪 / 火星：一团面向镜头的柔光，放大后淡出。</summary>
         public static void HitBurst(Vector3 pos, Color c, float size, float life = 0.18f)
         {

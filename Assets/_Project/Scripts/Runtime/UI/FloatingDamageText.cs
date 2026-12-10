@@ -48,7 +48,7 @@ namespace SOA.Runtime
                 {
                     // 弱点暴露命中 / 暴击：暖金大字 + 强弹跳 + 漂得更高更久
                     label.text = $"弱点 -{rounded}";
-                    label.fontSize = 48;
+                    label.fontSize = 52;
                     label.fontStyle = FontStyle.BoldAndItalic;
                     _baseColor = GothicUiTheme.DamageWeak;
                     _lifetime = lifetime * 1.2f;
@@ -79,11 +79,14 @@ namespace SOA.Runtime
                 {
                     // 普通：骨白小字
                     label.text = $"{rounded}";
-                    label.fontSize = 32;
-                    label.fontStyle = FontStyle.Normal;
+                    label.fontSize = 34;
+                    label.fontStyle = FontStyle.Bold;
                     _baseColor = GothicUiTheme.DamageNormal;
                 }
                 label.color = _baseColor;
+                // 对比度：加粗描边（3px 近黑），在亮面废墟底图 / 火光上也读得清
+                var ol = label.GetComponent<Outline>();
+                if (ol != null) { ol.effectColor = new Color(0.03f, 0.01f, 0.02f, 0.95f); ol.effectDistance = new Vector2(3f, -3f); }
             }
             UpdatePosition();
         }

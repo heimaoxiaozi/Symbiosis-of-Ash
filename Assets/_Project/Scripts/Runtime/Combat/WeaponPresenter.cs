@@ -89,7 +89,8 @@ namespace SOA.Runtime
         {
             var muzzle = MuzzlePos();
             CombatFeedbackBus.RaiseRecoil(transform, heavy);
-            WeaponFx.MuzzleFlash(muzzle, Height * 0.22f, fullBurst);
+            WeaponFx.MuzzleFlash(muzzle, Height * 0.32f, fullBurst);                                   // 枪口火光加大
+            WeaponFx.HitBurst(muzzle, new Color(1f, 0.85f, 0.5f, 0.9f), Height * 0.18f, 0.07f);       // 枪口硬亮核心
             var cam = Camera.main;
             var side = cam != null ? cam.transform.right : Vector3.right;
             WeaponFx.ShellEject(muzzle - side * 0.15f, side);

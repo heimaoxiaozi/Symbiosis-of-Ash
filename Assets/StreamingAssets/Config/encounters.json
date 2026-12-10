@@ -28,7 +28,7 @@
     { "id": "enemy_boneflyer", "nameZh": "骨翼变异飞行怪", "nameEn": "Bone-Wing Stalker", "rank": "Normal", "homeZone": "zone1_rust_overpass", "baseHp": 70, "baseAttack": 14, "dropTableId": "dt_rust_trash",
       "combat": { "style": "Spit", "attackDepth": 0.35, "telegraphSeconds": 0.6, "attackSeconds": 0.15, "recoverSeconds": 0.4, "attackCooldown": 2.2, "coverDamage": 14, "repeat": true, "poiseMax": 6, "superArmorInTelegraph": false } },
     { "id": "boss_devourer", "nameZh": "暴吞者", "nameEn": "The Devourer", "rank": "Boss", "homeZone": "zone1_rust_overpass", "baseHp": 2600, "baseAttack": 55, "dropTableId": "dt_boss_rust",
-      "combat": { "style": "BossNova", "attackDepth": 0.4, "telegraphSeconds": 1.2, "attackSeconds": 0.4, "recoverSeconds": 1.0, "attackCooldown": 4.5, "coverDamage": 40, "repeat": true, "poiseMax": 200, "superArmorInTelegraph": true } }
+      "combat": { "style": "BossNova", "attackDepth": 0.55, "telegraphSeconds": 1.2, "attackSeconds": 0.4, "recoverSeconds": 1.0, "attackCooldown": 4.5, "coverDamage": 40, "repeat": true, "poiseMax": 200, "superArmorInTelegraph": true } }
   ],
   "dropTables": [
     {

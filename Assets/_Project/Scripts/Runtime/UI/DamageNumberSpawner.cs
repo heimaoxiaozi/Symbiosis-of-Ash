@@ -36,9 +36,25 @@ namespace SOA.Runtime
         public void SetContainer(RectTransform rt) => container = rt;
         public void SetPrefab(FloatingDamageText p) => prefab = p;
 
+        // 跳字防重叠：0.45s 内落在同一处（1.2m 内）的跳字依次往上错开一行、左右交错，不再糊成一团
+        readonly System.Collections.Generic.List<(Vector3 pos, float time)> _recent = new System.Collections.Generic.List<(Vector3, float)>();
+
+        Vector3 Destack(Vector3 p)
+        {
+            float now = Time.unscaledTime;
+            _recent.RemoveAll(r => now - r.time > 0.45f);
+            int n = 0;
+            foreach (var r in _recent) if ((r.pos - p).sqrMagnitude < 1.44f) n++;
+            _recent.Add((p, now));
+            if (n == 0) return p;
+            float side = (n % 2 == 1 ? 1f : -1f) * 0.22f;
+            return p + Vector3.up * (0.42f * n) + Vector3.right * side;
+        }
+
         void OnDamagePopup(CombatFeedbackBus.DamagePopupEvent evt)
         {
             if (container == null) return;
+            evt.worldPosition = Destack(evt.worldPosition);
             FloatingDamageText inst;
             Text textComp;
 
@@ -99,9 +115,9 @@ namespace SOA.Runtime
             var sr = spark.GetComponent<Renderer>();
             if (sr != null) sr.sharedMaterial = mat;
 
-            float dur = crit ? 0.18f : 0.095f;
+            float dur = crit ? 0.2f : 0.12f;
             float elapsed = 0f;
-            float baseW = crit ? 0.16f : 0.075f;
+            float baseW = crit ? 0.24f : 0.13f;   // 弹道光束加粗，竖屏下读得清
             while (elapsed < dur)
             {
                 elapsed += Time.unscaledDeltaTime;

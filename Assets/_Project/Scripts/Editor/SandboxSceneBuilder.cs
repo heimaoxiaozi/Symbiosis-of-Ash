@@ -161,6 +161,8 @@ namespace SOA.EditorTools
             {
                 Debug.LogWarning("[SOA Sandbox] 缺少 Art/Sprites/Environment/env_ruins_battleground.png，远景保持镜头底色。");
             }
+            // 战场氛围：漂浮火星 + 低浓度尘埃 + 远景火光呼吸（运行时生成，世界坐标静止）
+            envRoot.AddComponent<BattlefieldAtmosphere>();
 
             // 暗黑雾效（降低密度并抬高雾色，让远处不再塌成纯黑，地面层次可读）
             // 远景交给底图自带的烟霾：关闭场景雾（雾会把 90m 外的底图整张刷灰），怪物走在画里的街道上不会发黑
@@ -398,7 +400,7 @@ namespace SOA.EditorTools
             // 1. UI-01 左上角：主角【烬 / Ash】头像框 + HP + Sanity + 侵蚀段
             var vitalsPanel = GothicUiTheme.CreatePanel("UI01_VitalsSanity", canvasGo.transform,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(28f, -44f), new Vector2(540f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder);
+                new Vector2(28f, -156f), new Vector2(540f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder); // 顶部居中留给首领血条 + 波次
             GothicUiTheme.ApplyEtchedFrame(vitalsPanel);
 
             var portraitFrame = GothicUiTheme.CreatePanel("AshPortraitFrame", vitalsPanel.transform,
@@ -484,8 +486,8 @@ namespace SOA.EditorTools
 
             // 3.5 顶部遭遇与波次进度条（含撤退按钮）
             var encBar = GothicUiTheme.CreatePanel("Top_EncounterWaveBar", canvasGo.transform,
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-28f, -44f), new Vector2(420f, 64f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 右上：只留波次 / 剩余敌人
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -94f), new Vector2(460f, 50f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 顶部居中：首领血条正下方的波次 / 剩余敌人
             var encNameTxt = GothicUiTheme.CreateText("EncounterName", encBar.transform, "一区·锈蚀高架", 22, TextAnchor.MiddleLeft, GothicUiTheme.GoldTrim, true);
             encNameTxt.rectTransform.offsetMin = new Vector2(20f, 6f);
             encNameTxt.rectTransform.offsetMax = new Vector2(-600f, -6f);
@@ -534,7 +536,7 @@ namespace SOA.EditorTools
 
             var coverBtn = GothicUiTheme.CreateButton("UI05_CoverBtn", canvasGo.transform, "蹲伏\nCOVER", 22,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(30f, 250f), new Vector2(156f, 88f), GothicUiTheme.CardBg, GothicUiTheme.SanityCyan, out _); // 左下操作区
+                new Vector2(30f, 232f), new Vector2(156f, 88f), GothicUiTheme.CardBg, GothicUiTheme.SanityCyan, out _); // 左下操作区
             var coverOverlay = GothicUiTheme.CreatePanel("CoverStateOverlay", coverBtn.transform,
                 Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0f));
             coverOverlay.raycastTarget = false;
@@ -562,7 +564,7 @@ namespace SOA.EditorTools
             // 6. UI-06 / UI-07 右下角：普攻按钮 + Burst 连携大招键（I/II/III → Full Burst）+ 2 个随行伙伴自动招式监视槽（不可点击）
             var fireBtn = GothicUiTheme.CreateButton("Btn_BasicAttack", canvasGo.transform, "射击\nFIRE", 24,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-30f, 250f), new Vector2(156f, 88f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim, out _); // 右下操作区
+                new Vector2(-30f, 232f), new Vector2(156f, 88f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim, out _); // 右下操作区
 
             var burstBase = GothicUiTheme.CreatePanel("UI07_BurstButton", canvasGo.transform,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
@@ -643,7 +645,7 @@ namespace SOA.EditorTools
             // 7.3 首领 / 精英敌人血条（上半屏纵深威胁，默认隐藏）
             var bossBar = GothicUiTheme.CreatePanel("Top_BossHpBar", canvasGo.transform,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -236f), new Vector2(760f, 58f), GothicUiTheme.ObsidianBg, GothicUiTheme.ErrorCrimson); // 状态面板下方，不重叠
+                new Vector2(0f, -28f), new Vector2(760f, 58f), GothicUiTheme.ObsidianBg, GothicUiTheme.ErrorCrimson); // 顶部居中，波次条在其正下方
             GothicUiTheme.ApplyEtchedFrame(bossBar);
             var bossName = GothicUiTheme.CreateText("BossName", bossBar.transform, "◆ 首领", 20, TextAnchor.UpperLeft, GothicUiTheme.ErrorCrimson, true);
             bossName.rectTransform.offsetMin = new Vector2(16f, 28f);
@@ -661,8 +663,8 @@ namespace SOA.EditorTools
             // 7.4 全队共享掩体血条（CoverState）：头像卡上方横贯下半屏，常驻显示
             var coverBar = GothicUiTheme.CreatePanel("Mid_CoverDurabilityBar", canvasGo.transform,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 274f), new Vector2(660f, 40f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 角色卡正上方，横贯两侧按钮之间：
-                // 左右操作键占 x 30～186 / 894～1050（y 250～338），条宽 660 → x 210～870，与两键各留 24px 间隙，不重叠
+                new Vector2(0f, 236f), new Vector2(600f, 34f), GothicUiTheme.PanelBg, GothicUiTheme.IronBorder); // 紧贴角色卡上沿，横贯两侧按钮之间：
+                // 左右操作键占 x 30～186 / 894～1050（y 232～320），条宽 600 → x 240～840，与两键各留 54px 间隙，不重叠
             GothicUiTheme.ApplyEtchedFrame(coverBar);
             var coverFill = GothicUiTheme.CreatePanel("CoverFill", coverBar.transform,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, GothicUiTheme.SanityCyan);
@@ -680,8 +682,8 @@ namespace SOA.EditorTools
                     new Vector2(-190f + i * 46f, 300f), new Vector2(36f, 36f), GothicUiTheme.IronBorder, GothicUiTheme.GoldTrim);
                 var pipRt = pip.rectTransform; // 移到掩体条上方居中
                 pipRt.anchorMin = pipRt.anchorMax = pipRt.pivot = new Vector2(0.5f, 0f);
-                pipRt.anchoredPosition = new Vector2((i - 1) * 64f, 312f);
-                pipRt.sizeDelta = new Vector2(50f, 50f);   // 放大：1080×1920 下原 36px 太小看不清
+                pipRt.anchoredPosition = new Vector2((i - 1) * 56f, 278f);
+                pipRt.sizeDelta = new Vector2(44f, 44f);   // 掩体条正上方，紧凑排布
                 ProceduralSpriteBinding.Bind(pip, ProceduralSpriteKind.Circle, 128);
                 pip.raycastTarget = false;
                 GothicUiTheme.CreateText($"PipLbl_{i}", pip.transform, (i == 0 ? "I" : i == 1 ? "II" : "III"), 22, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
@@ -696,14 +698,14 @@ namespace SOA.EditorTools
             var burstOwnerRings = new Image[3];
             var burstOwnerHp = new Image[3];
             string[] defaultOwnerNames = { "铁证", "泣环", "烬" };
-            float[] cardX = { -248f, 248f, 0f };   // 下标 = 阶位 I / II / III
+            float[] cardX = { -222f, 222f, 0f };   // 下标 = 阶位 I / II / III（收拢）
             for (int i = 0; i < 3; i++)
             {
                 string roman = i == 0 ? "I" : i == 1 ? "II" : "III";
                 var ob = GothicUiTheme.CreateButton($"UI08_SquadCard_{roman}", canvasGo.transform,
                     $"{defaultOwnerNames[i]} · BURST {roman}", 18,
                     new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(cardX[i], 26f), new Vector2(232f, 214f), GothicUiTheme.CardBg, GothicUiTheme.GoldTrim, out var obLbl);
+                    new Vector2(cardX[i], 20f), new Vector2(210f, 200f), GothicUiTheme.CardBg, GothicUiTheme.GoldTrim, out var obLbl);
                 var lrt = obLbl.rectTransform;                 // 名字 / 阶位放在头像下方
                 lrt.anchorMin = new Vector2(0f, 0f); lrt.anchorMax = new Vector2(1f, 0f); lrt.pivot = new Vector2(0.5f, 0f);
                 lrt.anchoredPosition = new Vector2(0f, 30f); lrt.sizeDelta = new Vector2(-12f, 30f);
