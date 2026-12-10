@@ -5,7 +5,8 @@ using UnityEngine.UI;
 namespace SOA.Runtime
 {
     /// <summary>
-    /// NIKKE 式“射击 / 蹲伏”合一键：按住 = 全队起身探出掩体（Aiming）并持续开火；松手 = 全队蹲回掩体（Cover）。
+    /// “射击 / 蹲伏”合一键。默认（PlayerActor.holdToAim = false）：点一下在 射击（Aiming，自动攻击）↔ 蹲伏（Cover）之间切换，
+    /// 按钮文字与颜色显示当前状态；holdToAim = true 时为按住起身、松手蹲回。
     /// 只读输入并转交 PlayerActor（规则状态在 Core 的 CombatStanceMachine），自身不写任何规则。
     /// </summary>
     [DisallowMultipleComponent]
@@ -29,7 +30,9 @@ namespace SOA.Runtime
             if (_down) return;
             _down = true;
             if (player == null) player = FindAnyObjectByType<PlayerActor>();
-            player?.BeginHoldAim();
+            if (player == null) return;
+            if (player.HoldToAim) player.BeginHoldAim();
+            else player.ToggleCover();
         }
 
         public void OnPointerUp(PointerEventData e) => Release();
@@ -40,14 +43,15 @@ namespace SOA.Runtime
         {
             if (!_down) return;
             _down = false;
-            player?.EndHoldAim();
+            if (player != null && player.HoldToAim) player.EndHoldAim();
         }
 
         void Update()
         {
             var s = GameBootstrap.Session;
             bool aiming = s != null && !s.Stance.InCover;
-            if (label != null) label.text = aiming ? "射击中\nFIRING" : "按住射击\nHOLD FIRE";
+            bool hold = player != null && player.HoldToAim;
+            if (label != null) label.text = aiming ? "射击\nFIRE" : (hold ? "按住射击\nHOLD FIRE" : "蹲伏\nCOVER");
             if (stateOverlay != null)
             {
                 var c = aiming ? GothicUiTheme.FusionAmber : GothicUiTheme.SanityCyan;

@@ -414,7 +414,7 @@ namespace SOA.EditorTools
             // 1. UI-01 左上角：主角【烬 / Ash】头像框 + HP + Sanity + 侵蚀段
             var vitalsPanel = GothicUiTheme.CreatePanel("UI01_VitalsSanity", canvasGo.transform,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(28f, -156f), new Vector2(540f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder); // 顶部居中留给首领血条 + 波次
+                new Vector2(28f, -182f), new Vector2(540f, 168f), GothicUiTheme.ObsidianBg, GothicUiTheme.IronBorder); // 波次条（到 y −164）之下，留 18px 间距；精简模式运行时收成 372×108
             GothicUiTheme.ApplyEtchedFrame(vitalsPanel);
 
             var portraitFrame = GothicUiTheme.CreatePanel("AshPortraitFrame", vitalsPanel.transform,
@@ -549,7 +549,7 @@ namespace SOA.EditorTools
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                 new Vector2(44f, 340f), new Vector2(170f, 84f), GothicUiTheme.CardBg, GothicUiTheme.IronBorder, out var whistleLbl);
 
-            // 蹲伏键已与射击键合并（NIKKE 式按住射击：按住起身开火，松手蹲回掩体），不再单独生成 UI05_CoverBtn。
+            // 蹲伏键已与射击键合并成一个切换键（射击 FIRE ↔ 蹲伏 COVER，默认自动攻击），不再单独生成 UI05_CoverBtn。
             Button coverBtn = null;
             Image coverOverlay = null;
 
@@ -573,11 +573,11 @@ namespace SOA.EditorTools
             SetRef(joyWidget, "knob", stickKnob.rectTransform);
 
             // 6. UI-06 / UI-07 右下角：普攻按钮 + Burst 连携大招键（I/II/III → Full Burst）+ 2 个随行伙伴自动招式监视槽（不可点击）
-            var fireBtn = GothicUiTheme.CreateButton("Btn_BasicAttack", canvasGo.transform, "按住射击\nHOLD FIRE", 24,
+            var fireBtn = GothicUiTheme.CreateButton("Btn_BasicAttack", canvasGo.transform, "射击\nFIRE", 24,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(-30f, 300f), new Vector2(150f, 150f), GothicUiTheme.ParchmentCard, GothicUiTheme.GoldTrim, out var fireLbl); // 右下圆形簇顶端（对标参考图）
             MakeRoundButton(fireBtn, GothicUiTheme.GoldTrim);
-            // 射击 / 蹲伏合一：按住 = 全队起身探出掩体并持续开火，松手 = 蹲回掩体（看人物姿态切换）
+            // 射击 / 蹲伏合一键：默认自动攻击（射击 FIRE），点一下全队蹲回掩体（蹲伏 COVER），再点起身继续射击
             var fireOverlay = GothicUiTheme.CreatePanel("AimStateOverlay", fireBtn.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(132f, 132f), new Color(0f, 0f, 0f, 0f));
             ProceduralSpriteBinding.Bind(fireOverlay, ProceduralSpriteKind.Circle, 256);
@@ -866,7 +866,7 @@ namespace SOA.EditorTools
             hso.FindProperty("coverBtn").objectReferenceValue = coverBtn;
             hso.FindProperty("coverStateOverlay").objectReferenceValue = coverOverlay;
 
-            hso.FindProperty("basicAttackBtn").objectReferenceValue = null;   // 射击键改为按住起身（HoldToAimButton），不再走点击单发
+            hso.FindProperty("basicAttackBtn").objectReferenceValue = null;   // 射击键改为射击 / 蹲伏切换（HoldToAimButton），不再走点击单发
             hso.FindProperty("burstBtn").objectReferenceValue = burstBtn;
             hso.FindProperty("burstGaugeFill").objectReferenceValue = burstFill;
             hso.FindProperty("burstRingBorder").objectReferenceValue = burstRing;

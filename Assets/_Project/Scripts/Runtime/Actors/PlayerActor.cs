@@ -20,7 +20,7 @@ namespace SOA.Runtime
         [SerializeField] Camera cam;
         [SerializeField] bool enableAutoFire = true;
         [Tooltip("NIKKE 式按住射击：默认蹲在掩体后（Cover），按住射击键起身探出并开火，松手蹲回。\n关闭则回到旧的“蹲伏键切换”模式")]
-        [SerializeField] bool holdToAim = true;
+        [SerializeField] bool holdToAim = false;   // 默认：自动攻击 + 射击 / 蹲伏一键切换（不需要按住）
         [Tooltip("发动 Burst 时即便没按住也起身多久（秒），让连携技能能打出去")]
         [SerializeField] float burstStandSeconds = 2.5f;
         bool _holding, _latched, _stanceInit;

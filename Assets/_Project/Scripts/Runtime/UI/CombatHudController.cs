@@ -142,10 +142,20 @@ namespace SOA.Runtime
             var hpBg = hpFill.transform.parent as RectTransform;
             var panel = hpBg != null ? hpBg.parent as RectTransform : null;
             if (panel == null) return;
-            const float compactHeight = 150f;                 // 头像框 132 + 上下各 9
-            panel.sizeDelta = new Vector2(panel.sizeDelta.x, compactHeight);
-            hpBg.sizeDelta = new Vector2(hpBg.sizeDelta.x, 52f);
-            hpBg.anchoredPosition = new Vector2(hpBg.anchoredPosition.x, -(compactHeight - 52f) * 0.5f);
+            // 参考图的紧凑状态框：小头像 + 一条短血条（不再横跨半屏），与顶部波次条留出间距
+            const float compactHeight = 108f, compactWidth = 372f, portraitSize = 92f, barH = 40f;
+            panel.sizeDelta = new Vector2(compactWidth, compactHeight);
+            if (ashPortraitImage != null)
+            {
+                var prt = ashPortraitImage.rectTransform;
+                prt.sizeDelta = new Vector2(portraitSize, portraitSize);
+                prt.anchoredPosition = new Vector2(8f, 0f);
+                foreach (var t in prt.GetComponentsInChildren<Text>(true)) t.fontSize = Mathf.Min(t.fontSize, 22);
+            }
+            float barX = 8f + portraitSize + 10f;
+            hpBg.anchoredPosition = new Vector2(barX, -(compactHeight - barH) * 0.5f);
+            hpBg.sizeDelta = new Vector2(-(barX + 12f), barH);
+            if (hpText != null) hpText.fontSize = Mathf.Min(hpText.fontSize, 22);
         }
 
         void Awake()
