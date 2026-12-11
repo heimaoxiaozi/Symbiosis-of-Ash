@@ -195,6 +195,16 @@ namespace SOA.Runtime
         [Tooltip("爆发光环颜色（缺省按角色：烬金橙 / 铁证熔岩橙 / 泣环紫电）")]
         [SerializeField] Color burstAuraColor = new Color(0f, 0f, 0f, 0f);
 
+        [Header("待机生命感（小队）")]
+        [Tooltip("呼吸时胸腔起伏：躯干纵向缩放幅度（0 = 关闭）")]
+        [Range(0f, 0.04f)] [SerializeField] float chestBreathScale = 0.014f;
+        [Tooltip("重心慢换：臀部左右摆角（度），像站久了在两条腿之间换重心")]
+        [Range(0f, 5f)] [SerializeField] float weightShiftDegrees = 1.6f;
+        [Tooltip("重心慢换的周期（秒）")]
+        [Range(1f, 12f)] [SerializeField] float weightShiftPeriod = 4.6f;
+        [Tooltip("躯干对重心摆动的反向补偿比例（腰扭、肩稳）")]
+        [Range(0f, 1f)] [SerializeField] float weightShiftCounter = 0.45f;
+
         [Header("网格")]
         [Range(4, 32)] [SerializeField] int gridColumns = 12;
         [Range(4, 40)] [SerializeField] int gridRows = 16;
@@ -1131,6 +1141,13 @@ namespace SOA.Runtime
                 _hip.localScale = new Vector3(1f + sq, 1f - sq, 1f);
             }
 
+            // ---- 待机生命感：重心慢换（只给小队；移动时淡出；整图姿态部位框对不上时收敛）----
+            float shiftK = faction == ActorFaction.Enemy ? 0f : idle * Mathf.Lerp(0.35f, 1f, _poseRig) * (1f - _burstBlend);
+            float weightShift = shiftK > 0f
+                ? Mathf.Sin(t * Mathf.PI * 2f / Mathf.Max(0.5f, weightShiftPeriod) + _breathOffset * 0.7f) * weightShiftDegrees * shiftK
+                : 0f;
+            if (_hip != null) _hip.localRotation = Quaternion.Euler(0f, 0f, weightShift);
+
             // ---- 躯干 ----
             float breath = Mathf.Sin(t * anim.breathFrequency * _tempo * Mathf.PI * 2f + _breathOffset);
             float bob, bodyAngle;
@@ -1156,7 +1173,10 @@ namespace SOA.Runtime
             float lungeT = anim.attackReach > 0.0001f ? atkReach / anim.attackReach : 0f;
             float bodyLunge = lungeT * anim.strikeLunge * H * fwd;
             _body.localPosition = _bodyRest + new Vector3(bodyLunge + jO * _jitterSigns.x, bob + jO * _jitterSigns.y, 0f);
-            _body.localRotation = Quaternion.Euler(0f, 0f, bodyAngle + atkBody * fwd + jA * _jitterSigns.z);
+            _body.localRotation = Quaternion.Euler(0f, 0f, bodyAngle + atkBody * fwd + jA * _jitterSigns.z - weightShift * weightShiftCounter);
+            // 胸腔呼吸：吸气时躯干略微拉长、收窄（只给小队；移动时淡出）
+            float chest = faction == ActorFaction.Enemy ? 0f : breath * chestBreathScale * idle;
+            _body.localScale = new Vector3(1f - chest * 0.35f, 1f + chest, 1f);
 
             // ---- 头部：呼吸点头 + 警觉微转 + 移动时朝前注视 + 攻击后仰 / 压低 ----
             float alert = (Mathf.PerlinNoise(t * anim.alertTurnSpeed, _noiseSeed) * 2f - 1f) * anim.alertTurnAngle;
