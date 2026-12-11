@@ -118,6 +118,19 @@ namespace SOA.Runtime
             return true;
         }
 
+        /// <summary>
+        /// 两个键换皮后尺寸不同（菱形 212、盾牌 192），而它们都以右下角为锚点：右边对齐会让中心线错开。
+        /// 这里把 BURST 键挪到与蹲伏键同一条竖直中心线上（只改 x，不动上下间距）。
+        /// </summary>
+        static void AlignCenterX(RectTransform target, RectTransform reference)
+        {
+            if (target.parent != reference.parent) return;
+            float refCenter = reference.anchoredPosition.x + (0.5f - reference.pivot.x) * reference.sizeDelta.x;
+            var p = target.anchoredPosition;
+            p.x = refCenter - (0.5f - target.pivot.x) * target.sizeDelta.x;
+            target.anchoredPosition = p;
+        }
+
         /// <summary>按给定顺序排到最后（null 跳过）：先给的在下层。</summary>
         static void Order(params Component[] items)
         {
@@ -203,7 +216,9 @@ namespace SOA.Runtime
             }
 
             var burst = Find(transform, "UI07_BurstButton");
-            if (burst != null && !SkinBurst(burst) && circle != null)
+            bool gothicBurst = burst != null && SkinBurst(burst);
+            if (gothicBurst && fire != null) AlignCenterX((RectTransform)burst, (RectTransform)fire);
+            if (burst != null && !gothicBurst && circle != null)
             {
                 var size = ((RectTransform)burst).sizeDelta;
                 var hl = KenneySprites.Get("btn_highlight");
