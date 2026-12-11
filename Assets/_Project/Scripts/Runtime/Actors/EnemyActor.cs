@@ -82,6 +82,8 @@ namespace SOA.Runtime
             Id = _nextId++;
             Hp = maxHp;
             All.Add(this);
+            _dying = false;
+            _spriteView?.ResetDeath();
         }
 
         void OnDisable()
@@ -280,6 +282,7 @@ namespace SOA.Runtime
                 if (_flashTimer <= 0f) RestoreTint();
             }
 
+            if (_dying) { UpdateDying(Time.deltaTime); return; }
             if (!IsAlive || _player == null || GameBootstrap.Session == null) return;
             float dt = Time.deltaTime;
             if (TickBossEntrance(dt)) return;
@@ -687,14 +690,39 @@ namespace SOA.Runtime
             return cam != null ? cam.transform.forward : Vector3.forward;
         }
 
+        // 死亡演出：先爆血，再让残躯焚化成灰（PlayDeath），播完才停用并通知遭遇战
+        bool _dying;
+        float _deathT, _deathDur, _emberTimer;
+
         void Die()
         {
+            if (_dying) return;
+            _dying = true;
             Sfx.Play(SfxId.MonsterDeath, IsBoss ? 1f : isElite ? 0.85f : 0.6f, transform.position, IsBoss ? 0.7f : isElite ? 0.85f : 1.1f);
             if (IsBoss) Sfx.Play(SfxId.BossRoar, 1f, null, 0.8f);
-            VfxLibrary.Play(VfxKey.MonsterDeath, AimPoint, Mathf.Clamp(ViewHeight / 4f, 0.8f, 2.5f));   // 成品死亡爆散
-            VfxLibrary.Play(VfxKey.BloodSplash, AimPoint, Mathf.Clamp(ViewHeight / 3f, 0.9f, 3f));      // 死亡爆血
-            WeaponFx.Debris(AimPoint, new Color(0.4f, 0.03f, 0.03f, 1f), IsBoss ? 20 : 8, ViewHeight * 0.35f, IsBoss ? 1.6f : 1f);
-            WeaponFx.SmokePuff(AimPoint, ViewHeight * 0.5f, IsBoss ? 1.6f : 0.9f);                    // Kenney 黑烟团缓缓升起
+
+            // 远处的怪在竖屏上只有几十像素：特效按镜头距离补偿放大，否则远处死亡几乎看不见
+            var cam = Camera.main;
+            float dist = cam != null ? Vector3.Distance(cam.transform.position, AimPoint) : 12f;
+            float far = Mathf.Clamp(dist / 12f, 1f, 2.4f);
+            float H = ViewHeight;
+            float big = IsBoss ? 1.5f : isElite ? 1.2f : 1f;
+            Vector3 toCam = cam != null ? (cam.transform.position - AimPoint).normalized : Vector3.back;
+
+            // ① 白热爆闪 + 暗红血雾团
+            WeaponFx.HitBurst(AimPoint, new Color(1f, 0.95f, 0.85f, 1f), H * 0.9f * far, 0.12f);
+            WeaponFx.HitBurst(AimPoint, new Color(0.62f, 0.02f, 0.02f, 0.95f), H * 1.1f * far * big, 0.45f);
+            // ② 成品血花 + 三道朝外 / 朝镜头的喷血
+            VfxLibrary.Play(VfxKey.BloodSplash, AimPoint, Mathf.Clamp(H / 3f, 0.9f, 3f) * 1.8f * far * big);
+            for (int i = 0; i < (IsBoss ? 5 : 3); i++)
+            {
+                var dir = (toCam * 0.6f + new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(0.2f, 1f), 0f)).normalized;
+                VfxLibrary.PlayForced(VfxKey.BloodSpray, AimPoint + UnityEngine.Random.insideUnitSphere * H * 0.15f, Quaternion.LookRotation(dir), Mathf.Clamp(H / 3f, 0.9f, 3f) * 1.3f * far * big);
+            }
+            VfxLibrary.Play(VfxKey.MonsterDeath, AimPoint, Mathf.Clamp(H / 4f, 0.8f, 2.5f) * far);
+            // ③ 碎肉块：更多、更大、更红
+            WeaponFx.Debris(AimPoint, new Color(0.55f, 0.04f, 0.03f, 1f), IsBoss ? 30 : isElite ? 18 : 12, H * 0.5f * far, (IsBoss ? 1.7f : 1.15f) * Mathf.Sqrt(far));
+
             // 击杀 / 处决镜头微震：按体型收敛，杂兵几乎只是一顿，精英/首领略强，始终不破坏竖屏阅读
             if (IsBoss) { CombatFeedbackBus.RaiseCameraShake(0.5f, 0.4f); CombatFeedbackBus.RaiseHitStop(0.06f); }
             else if (isElite) { CombatFeedbackBus.RaiseCameraShake(0.28f, 0.2f); CombatFeedbackBus.RaiseHitStop(0.035f); }
@@ -711,6 +739,43 @@ namespace SOA.Runtime
                     CombatFeedbackBus.RaiseCurrencyChanged();
                 }
             }
+
+            // ④ 残躯焚化：白热 → 灼烧 → 焦黑塌缩，期间不断冒火星；没有立绘视图时直接结束
+            _deathDur = IsBoss ? 1.3f : isElite ? 0.9f : 0.7f;
+            _deathT = 0f;
+            _emberTimer = 0f;
+            if (_spriteView != null) _spriteView.PlayDeath(_deathDur);
+            else FinishDeath();
+        }
+
+        /// <summary>焚化期间每帧调用（Update 里 !IsAlive 分支）：冒火星，结束时化灰并停用。</summary>
+        void UpdateDying(float dt)
+        {
+            _deathT += dt;
+            float H = ViewHeight;
+            var cam = Camera.main;
+            float far = cam != null ? Mathf.Clamp(Vector3.Distance(cam.transform.position, AimPoint) / 12f, 1f, 2.4f) : 1f;
+            _emberTimer -= dt;
+            if (_emberTimer <= 0f && _deathT > _deathDur * 0.1f)
+            {
+                _emberTimer = 0.05f;
+                float w = H * 0.45f, h = H * Mathf.Lerp(0.9f, 0.3f, _deathT / _deathDur);
+                WeaponFx.Embers(transform.position, w, h, new Color(1f, 0.62f, 0.18f, 1f), IsBoss ? 6 : 3, H * 0.035f * far, 1.1f);
+            }
+            if (_deathT >= _deathDur) FinishDeath();
+        }
+
+        void FinishDeath()
+        {
+            float H = ViewHeight;
+            var cam = Camera.main;
+            float far = cam != null ? Mathf.Clamp(Vector3.Distance(cam.transform.position, AimPoint) / 12f, 1f, 2.4f) : 1f;
+            // 化灰：一大团灰烬往上散 + 黑烟升起
+            WeaponFx.Embers(transform.position, H * 0.6f, H * 0.35f, new Color(0.55f, 0.5f, 0.48f, 1f), IsBoss ? 24 : 12, H * 0.04f * far, 1.4f);
+            WeaponFx.Embers(transform.position, H * 0.5f, H * 0.3f, new Color(1f, 0.55f, 0.15f, 1f), IsBoss ? 14 : 7, H * 0.03f * far, 0.9f);
+            WeaponFx.SmokePuff(transform.position + Vector3.up * H * 0.25f, H * 0.6f * far, IsBoss ? 1.6f : 1.1f);
+
+            _dying = false;
             var cb = _onKilled;
             _onKilled = null;
             gameObject.SetActive(false);

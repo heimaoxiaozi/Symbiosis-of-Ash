@@ -248,6 +248,8 @@ namespace SOA.Runtime
         SpringState _chestSpring;
         bool _standby, _frontPoseShown;
         float _frontScaleBlend;
+        // 死亡焚化：白热一闪 → 橙红灼烧 → 焦黑，同时身体往下塌缩（怪物死亡，EnemyActor.Die 驱动）
+        float _deathT = -1f, _deathDur = 0.7f;
         Transform _cape, _capeFront;
         SpringState _capeSpring;
         SpringState _hipSpring;
@@ -511,6 +513,54 @@ namespace SOA.Runtime
             Squash(0.5f);
             KickChest(0.7f);
             KickCape(0.6f);
+        }
+
+        /// <summary>死亡焚化：seconds 内白热 → 灼烧 → 焦黑并塌缩。播完由调用方停用物体。</summary>
+        public void PlayDeath(float seconds)
+        {
+            _deathDur = Mathf.Max(0.1f, seconds);
+            _deathT = 0f;
+            _jitter = 1f;
+            _jitterSigns = new Vector4(RandSign(), RandSign(), RandSign(), RandSign());
+            Squash(0.8f);
+        }
+
+        /// <summary>对象池复用：清掉上一次的死亡状态，强制下一帧重写材质。</summary>
+        public void ResetDeath()
+        {
+            _deathT = -1f;
+            _appliedBrightness = -1f;
+            _appliedFlashK = -1f;
+        }
+
+        public bool IsDying => _deathT >= 0f;
+
+        void UpdateDeath(float dt, float H)
+        {
+            if (_deathT < 0f || _mat == null) return;
+            _deathT += dt;
+            float k = Mathf.Clamp01(_deathT / _deathDur);
+            // 颜色：0~0.12 白热 → 0.12~0.55 橙红灼烧（亮度 >1，URP Bloom 会泛光）→ 0.55~1 焦黑
+            Color hot = new Color(2.2f, 2.0f, 1.7f), burn = new Color(1.9f, 0.5f, 0.12f), ash = new Color(0.06f, 0.03f, 0.03f);
+            Color emis = k < 0.12f ? Color.Lerp(hot, burn, k / 0.12f)
+                       : k < 0.55f ? Color.Lerp(burn, burn * 0.55f, (k - 0.12f) / 0.43f)
+                       : Color.Lerp(burn * 0.55f, ash, (k - 0.55f) / 0.45f);
+            // 灼烧期轻微明灭，像在烧
+            if (k > 0.12f && k < 0.7f) emis *= 0.85f + 0.15f * Mathf.Sin(_deathT * 55f);
+            emis.a = 1f;
+            var black = new Color(0f, 0f, 0f, 1f);
+            if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", black);
+            if (_mat.HasProperty("_Color")) _mat.SetColor("_Color", black);
+            if (_mat.HasProperty(ActorMaterialFactory.EmissionColor)) _mat.SetColor(ActorMaterialFactory.EmissionColor, emis);
+            if (_weaponMat != null && _weaponMat.HasProperty(ActorMaterialFactory.EmissionColor)) _weaponMat.SetColor(ActorMaterialFactory.EmissionColor, emis);
+            _appliedBrightness = -1f;   // 复用时 ApplyShading 必须重写
+
+            // 形体：先一顿后仰，再往下塌成一摊（脚底为轴），越到后面越扁越宽
+            float c = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 1f, k));
+            var ls = _rigRoot.localScale;
+            _rigRoot.localScale = new Vector3(ls.x * (1f + 0.25f * c), ls.y * (1f - 0.8f * c), ls.z);
+            float shake = (1f - k) * 0.012f * H;
+            _rigRoot.localPosition += new Vector3(Mathf.Sin(_deathT * 71f) * shake, 0f, 0f);
         }
 
         /// <summary>挤压回弹冲量（落地 / 重击 / 受击）：正值 = 压扁，负值 = 拉长。</summary>
@@ -1274,6 +1324,7 @@ namespace SOA.Runtime
             _rigRoot.localScale = new Vector3(ls.x * (1f + bodySq * 0.6f), ls.y * (1f - bodySq), ls.z);
 
             UpdateFullBurstPose(dt, t, H);
+            UpdateDeath(dt, H);
 
             // ---- 方案 A：臀部弹簧（Core SpringDamper 半隐式欧拉）----
             if (_hip != null)

@@ -73,6 +73,8 @@ namespace SOA.Runtime
             {
                 var main = ps.main;
                 main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                // 素材血花只亮 0.25 秒，竖屏远处一闪就没：放慢到约 0.45 秒，看得清爆开
+                if (e.key == VfxKey.BloodSplash) main.simulationSpeed = 0.55f;
                 if (e.tint != Color.white)
                 {
                     var sc = main.startColor;
@@ -123,7 +125,22 @@ namespace SOA.Runtime
             float now = Time.unscaledTime;
             if (lib._last.TryGetValue(key, out var t) && now - t < e.minInterval) return true;
             lib._last[key] = now;
+            return lib.Spawn(e, pos, rot, scaleMul);
+        }
 
+        /// <summary>同一帧要连播几份时用（如死亡时多道喷血）：不受最短间隔限频，仍受实例上限约束。</summary>
+        public static bool PlayForced(VfxKey key, Vector3 pos, Quaternion rot, float scaleMul = 1f)
+        {
+            var lib = Current;
+            var e = lib != null ? lib.Find(key) : null;
+            if (e == null) return false;
+            lib._last[key] = Time.unscaledTime;
+            return lib.Spawn(e, pos, rot, scaleMul);
+        }
+
+        bool Spawn(Entry e, Vector3 pos, Quaternion rot, float scaleMul)
+        {
+            var lib = this;
             var go = lib.Acquire(e);
             if (go == null) return true;                 // 该特效同时在场的实例已达上限：跳过这一个（不叠程序特效）
             go.transform.SetPositionAndRotation(pos, rot);

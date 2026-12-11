@@ -99,3 +99,4 @@ M|UnityEngine.Component|public global::UnityEngine.Component GetComponent(global
 M|UnityEngine.SceneManagement.SceneManager|public static void MoveGameObjectToScene(global::UnityEngine.GameObject p0, global::UnityEngine.SceneManagement.Scene p1) { }
 E|UnityEngine.HideFlags|HideInHierarchy = 1
 E|UnityEngine.HideFlags|HideInInspector = 2
+M|UnityEngine.ParticleSystem+MainModule|public float simulationSpeed { get => throw null; set { } }

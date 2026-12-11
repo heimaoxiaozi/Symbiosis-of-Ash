@@ -86,7 +86,7 @@ namespace SOA.Runtime
 
         // ================= 统一驱动 =================
 
-        enum Kind : byte { Muzzle, Shell, Shockwave, ImpactRing, Ghost, Arc, Burst, Claw, Projectile, CoreCharge, SpriteBurst, Smoke, Danger, DebrisBit, Acid }
+        enum Kind : byte { Muzzle, Shell, Shockwave, ImpactRing, Ghost, Arc, Burst, Claw, Projectile, CoreCharge, SpriteBurst, Smoke, Danger, DebrisBit, Acid, Ember }
 
         /// <summary>一条在播特效的全部状态（原协程里的局部变量）。回收复用，字段在 Spawn 时全部重设。</summary>
         sealed class FxItem
@@ -315,6 +315,25 @@ namespace SOA.Runtime
                     float fs = f.size * 2f * k;
                     f.b.transform.localScale = new Vector3(fs, fs, 1f);
                     f.b.color = new Color(f.c.r, f.c.g, f.c.b, 0.22f * f.c.a);
+                    return true;
+                }
+                case Kind.Ember:
+                {
+                    if (f.t >= f.life) return false;
+                    f.t += dt;
+                    float k = Mathf.Clamp01(f.t / f.life);
+                    var tr = f.a.transform;
+                    // 往上飘、左右摆、越飘越慢；颜色 亮橙 → 暗红 → 灰烬，最后淡出
+                    f.vel *= Mathf.Exp(-1.6f * dt);
+                    var p = tr.position + (f.vel + new Vector3(Mathf.Sin(f.t * f.spin + f.roll) * f.k0, 0f, 0f)) * dt;
+                    tr.position = p;
+                    FaceCamera(tr);
+                    float flick = 0.75f + 0.25f * Mathf.Sin(f.t * 40f + f.roll);
+                    Color col = k < 0.5f ? Color.Lerp(f.c, new Color(0.75f, 0.12f, 0.04f, 1f), k * 2f)
+                                         : Color.Lerp(new Color(0.75f, 0.12f, 0.04f, 1f), new Color(0.22f, 0.2f, 0.2f, 1f), (k - 0.5f) * 2f);
+                    col.a = (1f - k * k) * flick;
+                    f.a.color = col;
+                    tr.localScale = Vector3.one * f.size * Mathf.Lerp(1f, 0.55f, k);
                     return true;
                 }
                 case Kind.DebrisBit:
@@ -649,6 +668,29 @@ namespace SOA.Runtime
                 f.a.transform.localScale = new Vector3(s, s * UnityEngine.Random.Range(0.5f, 1f), 1f);
                 f.vel = new Vector3(UnityEngine.Random.Range(-2.5f, 2.5f), UnityEngine.Random.Range(2f, 5f), UnityEngine.Random.Range(-2.5f, -0.5f)) * power;
                 f.spin = UnityEngine.Random.Range(-720f, 720f);
+                Start(f);
+            }
+        }
+
+        /// <summary>
+        /// 余烬 / 灰烬：在一个竖直范围内撒出发光火星往上飘，由亮橙变暗红再变灰后淡出（怪物死亡焚化）。
+        /// </summary>
+        public static void Embers(Vector3 basePos, float width, float height, Color c, int count, float size, float life = 1.1f)
+        {
+            var sp = RuntimeSpriteFactory.GetSoftGlowSprite(32);
+            for (int i = 0; i < count; i++)
+            {
+                var f = NewItem(Kind.Ember);
+                f.c = c;
+                f.life = life * UnityEngine.Random.Range(0.6f, 1.2f);
+                f.size = size * UnityEngine.Random.Range(0.5f, 1.3f);
+                f.a = NewSprite("Ember", sp, c, 32);
+                f.a.transform.position = basePos + new Vector3(UnityEngine.Random.Range(-0.5f, 0.5f) * width, UnityEngine.Random.Range(0f, 1f) * height, UnityEngine.Random.Range(-0.2f, 0.1f));
+                f.a.transform.localScale = Vector3.one * f.size;
+                f.vel = new Vector3(UnityEngine.Random.Range(-0.6f, 0.6f), UnityEngine.Random.Range(1.2f, 3.2f), UnityEngine.Random.Range(-0.4f, 0.1f)) * Mathf.Max(0.5f, height * 0.35f);
+                f.spin = UnityEngine.Random.Range(4f, 9f);
+                f.roll = UnityEngine.Random.Range(0f, 6.28f);
+                f.k0 = UnityEngine.Random.Range(0.3f, 0.9f);
                 Start(f);
             }
         }
