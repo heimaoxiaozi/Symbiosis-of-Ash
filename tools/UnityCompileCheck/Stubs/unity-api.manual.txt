@@ -89,3 +89,13 @@ M|UnityEngine.Graphics|public static void Blit(global::UnityEngine.Texture p0, g
 M|UnityEngine.Texture2D|public void ReadPixels(global::UnityEngine.Rect p0, int p1, int p2) { }
 M|UnityEngine.Sprite|public global::UnityEngine.Vector2 pivot { get => throw null; }
 M|UnityEngine.Color32|public .ctor(byte p0, byte p1, byte p2, byte p3) { throw null; }
+# URP 后处理 Volume 搭建（RenderPipelineSetup，反射，2026-12-11）
+M|UnityEditor.AssetDatabase|public static global::UnityEngine.Object LoadAssetAtPath(string p0, global::System.Type p1) => throw null;
+M|UnityEditor.AssetDatabase|public static void AddObjectToAsset(global::UnityEngine.Object p0, global::UnityEngine.Object p1) { }
+M|UnityEngine.ScriptableObject|public static global::UnityEngine.ScriptableObject CreateInstance(global::System.Type p0) => throw null;
+M|UnityEngine.GameObject|public global::UnityEngine.Component GetComponentInChildren(global::System.Type p0, bool p1) => throw null;
+M|UnityEngine.GameObject|public global::UnityEngine.Component AddComponent(global::System.Type p0) => throw null;
+M|UnityEngine.Component|public global::UnityEngine.Component GetComponent(global::System.Type p0) => throw null;
+M|UnityEngine.SceneManagement.SceneManager|public static void MoveGameObjectToScene(global::UnityEngine.GameObject p0, global::UnityEngine.SceneManagement.Scene p1) { }
+E|UnityEngine.HideFlags|HideInHierarchy = 1
+E|UnityEngine.HideFlags|HideInInspector = 2

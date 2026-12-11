@@ -59,6 +59,8 @@ namespace SOA.EditorTools
                 else
                 {
                     AssignPipeline(urpAsset);
+                    int fx = SetupPostProcessing();
+                    Debug.Log($"[SOA] URP 后处理：已在 {fx} 个场景里放置全局 Volume（泛光 / 色调映射 / 调色 / 暗角 / 远景景深），并打开镜头后处理。");
                 }
             }
 
@@ -194,6 +196,115 @@ namespace SOA.EditorTools
                     }
                     Assign(boot, set);
                 }
+        }
+
+        // ======================= URP 后处理（全部走反射：没装 URP 时本脚本照样能编译） =======================
+
+        const string ProfilePath = "Assets/_Project/Settings/URP/SOA_CombatPostFX.asset";
+        const string CoreAsm = ", Unity.RenderPipelines.Core.Runtime";
+        const string UrpAsm = ", Unity.RenderPipelines.Universal.Runtime";
+
+        /// <summary>
+        /// NIKKE 式画面：泛光（枪口火光 / 电光晕开）、Neutral 色调映射、轻微提对比与饱和、暗角、远景高斯景深（敌群之后的街景虚化）。
+        /// 生成 VolumeProfile 资源 → 在已打开场景放一个全局 Volume → 主镜头打开 Post Processing。返回处理的场景数。
+        /// </summary>
+        static int SetupPostProcessing()
+        {
+            var profileType = Type.GetType("UnityEngine.Rendering.VolumeProfile" + CoreAsm);
+            var volumeType = Type.GetType("UnityEngine.Rendering.Volume" + CoreAsm);
+            if (profileType == null || volumeType == null) { Debug.LogWarning("[SOA] 找不到 Volume 类型，跳过后处理"); return 0; }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(ProfilePath));
+            var profile = AssetDatabase.LoadAssetAtPath(ProfilePath, profileType) as ScriptableObject;
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance(profileType);
+                AssetDatabase.CreateAsset(profile, ProfilePath);
+            }
+
+            Override(profile, "Bloom", new (string, object)[] { ("threshold", 0.92f), ("intensity", 0.85f), ("scatter", 0.62f), ("highQualityFiltering", false) });
+            Override(profile, "Tonemapping", new (string, object)[] { ("mode", "Neutral") });
+            Override(profile, "ColorAdjustments", new (string, object)[] { ("postExposure", 0.08f), ("contrast", 12f), ("saturation", 10f) });
+            Override(profile, "Vignette", new (string, object)[] { ("intensity", 0.3f), ("smoothness", 0.42f) });
+            // 敌群最远出生约 45m，底图在 90m：45m 之后开始虚化，人物 / 怪物保持清楚
+            Override(profile, "DepthOfField", new (string, object)[] { ("mode", "Gaussian"), ("gaussianStart", 48f), ("gaussianEnd", 95f), ("gaussianMaxRadius", 1.2f), ("highQualitySampling", false) });
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+
+            int n = 0;
+            var camDataType = Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData" + UrpAsm);
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var scene = SceneManager.GetSceneAt(i);
+                if (!scene.isLoaded) continue;
+                Component volume = null;
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    var v = root.GetComponentInChildren(volumeType, true);
+                    if (v != null) { volume = v; break; }
+                }
+                if (volume == null)
+                {
+                    var go = new GameObject("PostFX Volume");
+                    SceneManager.MoveGameObjectToScene(go, scene);
+                    volume = go.AddComponent(volumeType);
+                }
+                Set(volume, "isGlobal", true);
+                Set(volume, "sharedProfile", profile);
+
+                foreach (var root in scene.GetRootGameObjects())
+                    foreach (var cam in root.GetComponentsInChildren<Camera>(true))
+                    {
+                        if (camDataType == null) continue;
+                        var data = cam.GetComponent(camDataType) ?? cam.gameObject.AddComponent(camDataType);
+                        Set(data, "renderPostProcessing", true);
+                    }
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene);
+                n++;
+            }
+            return n;
+        }
+
+        /// <summary>在 Profile 里取得（没有就加）某个 URP 后处理组件，并按名字设置参数（自动打开 overrideState）。</summary>
+        static void Override(ScriptableObject profile, string effect, (string field, object value)[] values)
+        {
+            var type = Type.GetType("UnityEngine.Rendering.Universal." + effect + UrpAsm);
+            if (type == null) { Debug.LogWarning("[SOA] 找不到后处理组件 " + effect); return; }
+            var pt = profile.GetType();
+            object comp = null;
+            var components = pt.GetField("components")?.GetValue(profile) as System.Collections.IList;
+            if (components != null)
+                foreach (var c in components) if (c != null && c.GetType() == type) { comp = c; break; }
+            if (comp == null)
+            {
+                var add = pt.GetMethod("Add", new[] { typeof(Type), typeof(bool) });
+                comp = add?.Invoke(profile, new object[] { type, false });
+                if (comp is UnityEngine.Object o) { o.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy; AssetDatabase.AddObjectToAsset(o, profile); }
+            }
+            if (comp == null) return;
+            Set(comp, "active", true);
+            foreach (var (field, value) in values)
+            {
+                var f = type.GetField(field);
+                var param = f?.GetValue(comp);
+                if (param == null) { Debug.LogWarning($"[SOA] {effect}.{field} 不存在"); continue; }
+                var valueProp = param.GetType().GetProperty("value");
+                object v = value;
+                if (valueProp != null && valueProp.PropertyType.IsEnum && value is string name) v = Enum.Parse(valueProp.PropertyType, name);
+                valueProp?.SetValue(param, v);
+                param.GetType().GetProperty("overrideState")?.SetValue(param, true);
+            }
+            if (comp is UnityEngine.Object uo) EditorUtility.SetDirty(uo);
+        }
+
+        static void Set(object target, string member, object value)
+        {
+            var t = target.GetType();
+            var p = t.GetProperty(member);
+            if (p != null && p.CanWrite) { p.SetValue(target, value); return; }
+            var f = t.GetField(member);
+            f?.SetValue(target, value);
         }
 
         static Shader Find(params string[] names)

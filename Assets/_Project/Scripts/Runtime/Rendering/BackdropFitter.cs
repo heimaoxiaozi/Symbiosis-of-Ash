@@ -56,6 +56,10 @@ namespace SOA.Runtime
 
         void Start()
         {
+            // 切到 URP 后由后处理 Volume 做真正的景深 / 暗角（SOA → Setup Render Pipeline (URP)），这里的替代做法自动让位，避免叠两层
+            bool srp = UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline != null;
+            if (srp && depthBlur) { depthBlur = false; _sr.color = tint; }
+            if (srp) vignette = false;
             if (depthBlur) ApplyDepthBlur();
             if (vignette || colorGrade) BuildAtmosphere();
         }
