@@ -39,6 +39,8 @@ namespace SOA.Runtime
             public Part footR = new Part();
             [Tooltip("可选：臀部椭圆区域（只晃这一块）；hasHip=false 时沿用整条横带")]
             public bool hasHip;
+            [Tooltip("蹲伏整图（coverTexture）显示倍率：蹲伏图里人物占画面比例比待机图小时放大，来自 art.json rig.coverScale")]
+            public float coverPoseScale = 1f;
             public Part hip = new Part();
             [Tooltip("可选：独立武器拆件（挂 WeaponPivot）。为空 = 武器画在本体里")]
             public Texture2D weaponTexture;

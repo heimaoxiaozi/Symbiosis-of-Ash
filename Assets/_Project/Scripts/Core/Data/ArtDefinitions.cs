@@ -107,6 +107,11 @@ namespace SOA.Core.Data
         public float[] muzzle;
         /// <summary>可选：待机图里持握武器的中心（UV），投掷类飞行物回旋时落回这里（如泣环环刃在 idle_ready 图里的位置）。缺省 = muzzle。</summary>
         public float[] holdPoint;
+        /// <summary>
+        /// 蹲伏整图（coverSprite）的显示倍率，缺省 1。蹲伏图里人物占画面的比例比待机图小时（全身蹲姿 vs 越肩特写）调大，
+        /// 让蹲下前后人物大小接近。合理范围 0.8 ~ 1.5（ArtConfigTests 校验）。
+        /// </summary>
+        public float coverScale = 1f;
     }
 
     public class RigPartDef
