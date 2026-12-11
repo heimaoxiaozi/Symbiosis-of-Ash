@@ -690,7 +690,7 @@ namespace SOA.Runtime
             return cam != null ? cam.transform.forward : Vector3.forward;
         }
 
-        // 死亡演出：先爆血，再让残躯焚化成灰（PlayDeath），播完才停用并通知遭遇战
+        // 死亡演出：白热一闪，残躯焚化成灰（PlayDeath），播完才停用并通知遭遇战
         bool _dying;
         float _deathT, _deathDur, _emberTimer;
 
@@ -707,21 +707,13 @@ namespace SOA.Runtime
             float far = Mathf.Clamp(dist / 12f, 1f, 2.4f);
             float H = ViewHeight;
             float big = IsBoss ? 1.5f : isElite ? 1.2f : 1f;
-            Vector3 toCam = cam != null ? (cam.transform.position - AimPoint).normalized : Vector3.back;
 
-            // ① 白热爆闪 + 暗红血雾团
+            // ① 白热爆闪 + 一圈橙色火星爆开（不用血，死亡表现走“焚化成灰”）
             WeaponFx.HitBurst(AimPoint, new Color(1f, 0.95f, 0.85f, 1f), H * 0.9f * far, 0.12f);
-            WeaponFx.HitBurst(AimPoint, new Color(0.62f, 0.02f, 0.02f, 0.95f), H * 1.1f * far * big, 0.45f);
-            // ② 成品血花 + 三道朝外 / 朝镜头的喷血
-            VfxLibrary.Play(VfxKey.BloodSplash, AimPoint, Mathf.Clamp(H / 3f, 0.9f, 3f) * 1.8f * far * big);
-            for (int i = 0; i < (IsBoss ? 5 : 3); i++)
-            {
-                var dir = (toCam * 0.6f + new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(0.2f, 1f), 0f)).normalized;
-                VfxLibrary.PlayForced(VfxKey.BloodSpray, AimPoint + UnityEngine.Random.insideUnitSphere * H * 0.15f, Quaternion.LookRotation(dir), Mathf.Clamp(H / 3f, 0.9f, 3f) * 1.3f * far * big);
-            }
+            WeaponFx.Embers(transform.position + Vector3.up * H * 0.25f, H * 0.5f, H * 0.5f, new Color(1f, 0.7f, 0.25f, 1f), IsBoss ? 20 : isElite ? 12 : 8, H * 0.035f * far, 0.7f);
             VfxLibrary.Play(VfxKey.MonsterDeath, AimPoint, Mathf.Clamp(H / 4f, 0.8f, 2.5f) * far);
-            // ③ 碎肉块：更多、更大、更红
-            WeaponFx.Debris(AimPoint, new Color(0.55f, 0.04f, 0.03f, 1f), IsBoss ? 30 : isElite ? 18 : 12, H * 0.5f * far, (IsBoss ? 1.7f : 1.15f) * Mathf.Sqrt(far));
+            // ② 焦黑碎块（烧焦的残渣，不是肉块）
+            WeaponFx.Debris(AimPoint, new Color(0.12f, 0.09f, 0.08f, 1f), IsBoss ? 18 : isElite ? 10 : 6, H * 0.4f * far, (IsBoss ? 1.5f : 1f) * Mathf.Sqrt(far));
 
             // 击杀 / 处决镜头微震：按体型收敛，杂兵几乎只是一顿，精英/首领略强，始终不破坏竖屏阅读
             if (IsBoss) { CombatFeedbackBus.RaiseCameraShake(0.5f, 0.4f); CombatFeedbackBus.RaiseHitStop(0.06f); }
