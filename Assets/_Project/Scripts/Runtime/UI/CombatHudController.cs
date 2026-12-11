@@ -587,7 +587,7 @@ namespace SOA.Runtime
 
                 if (burstOwnerLabels != null && i < burstOwnerLabels.Length && burstOwnerLabels[i] != null)
                 {
-                    if (TextDirty(burstOwnerLabels[i], owner == null ? 0L : owner.GetHashCode() | (1L << 40)))   // 担当者变了才重建
+                    if (TextDirty(burstOwnerLabels[i], owner == null ? 0L : (uint)owner.GetHashCode() | (1L << 40)))   // 担当者变了才重建
                         burstOwnerLabels[i].text = $"【{BurstOwnerName(owner)}】";
                     burstOwnerLabels[i].color = owner == null ? GothicUiTheme.MutedText
                         : (canFire || done ? GothicUiTheme.BoneText : GothicUiTheme.MutedText);
