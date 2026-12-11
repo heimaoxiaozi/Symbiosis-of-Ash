@@ -70,3 +70,4 @@ T|UnityEngine|enum|UnityEngine.UI.Image+OriginVertical|
 E|UnityEngine.UI.Image+OriginVertical|Bottom
 E|UnityEngine.UI.Image+OriginVertical|Top
 M|UnityEngine.Transform|public int GetSiblingIndex() => throw null;
+M|UnityEngine.Quaternion|public static global::UnityEngine.Quaternion LookRotation(global::UnityEngine.Vector3 p0) => throw null;

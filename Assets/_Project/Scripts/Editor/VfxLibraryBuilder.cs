@@ -28,6 +28,10 @@ namespace SOA.EditorTools
             (VfxKey.BurstHalo,    new[] { "CFXR3 Hit Electric C (Air)" },                        0.7f, 0.05f, new Color(0.78f, 0.45f, 1f, 1f)),
             (VfxKey.BossSlam,     new[] { "CFXR2 Ground Hit", "CFXR Explosion 1" },              1.4f, 0.2f, Color.white),
             (VfxKey.MonsterDeath, new[] { "CFXR Magic Poof", "CFXR3 Hit Misc F Smoke" },         0.6f, 0.05f, Color.white),
+            // 血腥向（用户要求“血腥点”）：小队被打中 / 首领爪击 / 怪物死亡
+            (VfxKey.BloodSplash,  new[] { "CFXR2 Blood Shape Splash", "CFXR2 Blood (Directional)" }, 0.9f, 0.06f, Color.white),
+            (VfxKey.BloodSpray,   new[] { "CFXR2 Blood (Directional)", "CFXR2 Blood Shape Splash" }, 1.0f, 0.06f, Color.white),
+            (VfxKey.ClawRend,     new[] { "CFXR4 Sword Hit PLAIN (Cross)", "CFXR Hit A (Red)" },     1.1f, 0.1f, new Color(0.85f, 0.08f, 0.06f, 1f)),
             (VfxKey.CoverHit,     new[] { "CFXR3 Hit Misc F Smoke", "CFXR3 Hit Misc A" },        0.8f, 0.12f, Color.white),
         };
 
