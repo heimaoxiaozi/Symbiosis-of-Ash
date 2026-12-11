@@ -157,6 +157,15 @@ namespace SOA.Tests
                 Assert.That(c.rect[0] >= 0f && c.rect[1] >= 0f && c.rect[0] + c.rect[2] <= 1f && c.rect[1] + c.rect[3] <= 1f, Is.True, $"{a.key}: rig.chest.rect 超出图片");
                 Assert.That(c.rect[2] > 0f && c.rect[3] > 0f, Is.True, $"{a.key}: rig.chest.rect 宽高需 > 0");
             }
+            foreach (var a in db.Raw.art)
+                foreach (var part in new[] { a.rig?.cape, a.rig?.capeFront })
+                {
+                    if (part == null) continue;
+                    Assert.That(part.rect, Has.Length.EqualTo(4), $"{a.key}: 披风 rect 需要 4 个数");
+                    Assert.That(part.pivot, Has.Length.EqualTo(2), $"{a.key}: 披风 pivot 需要 2 个数");
+                    Assert.That(part.rect[0] >= 0f && part.rect[1] >= 0f && part.rect[0] + part.rect[2] <= 1f && part.rect[1] + part.rect[3] <= 1f, Is.True, $"{a.key}: 披风 rect 超出图片");
+                }
+            Assert.That(db.Art("ash").rig.cape, Is.Not.Null, "烬的披风要飘（用户要求）");
             // 用户要求：没有敌人时烬转正面待命（与蹲伏同一张正面图），正面图里胸部会弹
             var ash = db.Art("ash");
             Assert.That(ash.standbySprite, Is.EqualTo(ash.coverSprite));

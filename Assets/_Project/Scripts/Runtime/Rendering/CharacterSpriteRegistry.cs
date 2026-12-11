@@ -45,6 +45,10 @@ namespace SOA.Runtime
             [Tooltip("可选：正面姿态图（cover / standby）里的胸部椭圆区域与弹跳中心")]
             public bool hasChest;
             public Part chest = new Part();
+            [Tooltip("可选：披风飘动区域（背面本体图 / 正面姿态图各一）")]
+            public bool hasCape, hasCapeFront;
+            public Part cape = new Part();
+            public Part capeFront = new Part();
             [Tooltip("可选：待命整图（场上没有敌人时显示，可与 coverTexture 同一张）")]
             public Texture2D standbyTexture;
             [Tooltip("可选：独立武器拆件（挂 WeaponPivot）。为空 = 武器画在本体里")]

@@ -26,7 +26,7 @@ namespace SOA.EditorTools
             public float worldHeight = 2f;
             public float hoverHeight;
             public float[] bodyPivot;
-            public PartJson head, hand, footL, footR, hip, chest;
+            public PartJson head, hand, footL, footR, hip, chest, cape, capeFront;
             public float[] muzzle;
             public float[] holdPoint;
             public float coverScale = 1f;   // 蹲伏整图相对待机图的显示倍率（蹲伏图里人物占画面比例偏小时放大）
@@ -85,6 +85,10 @@ namespace SOA.EditorTools
                     if (e.hasHip) e.hip = Part(rig.hip, e.hip);
                     e.hasChest = rig.chest != null && rig.chest.rect != null && rig.chest.rect.Length == 4;
                     if (e.hasChest) e.chest = Part(rig.chest, e.chest);
+                    e.hasCape = rig.cape != null && rig.cape.rect != null && rig.cape.rect.Length == 4;
+                    if (e.hasCape) e.cape = Part(rig.cape, e.cape);
+                    e.hasCapeFront = rig.capeFront != null && rig.capeFront.rect != null && rig.capeFront.rect.Length == 4;
+                    if (e.hasCapeFront) e.capeFront = Part(rig.capeFront, e.capeFront);
                     if (rig.muzzle != null && rig.muzzle.Length == 2) e.muzzle = new Vector2(rig.muzzle[0], rig.muzzle[1]);
                     if (rig.holdPoint != null && rig.holdPoint.Length == 2) e.holdPoint = new Vector2(rig.holdPoint[0], rig.holdPoint[1]);
                 }

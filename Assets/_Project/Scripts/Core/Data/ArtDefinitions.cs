@@ -119,6 +119,12 @@ namespace SOA.Core.Data
         /// 配了就在显示正面图时让这一块随呼吸、蹲起、受击做弹簧抖动；背面图显示时不动。
         /// </summary>
         public RigPartDef chest;
+        /// <summary>
+        /// 可选：披风飘动区域（rect）与挂点（pivot，披风系在肩 / 颈处）。cape 以本体（背面）图为准，capeFront 以正面姿态图为准，
+        /// 只在对应姿态显示时飘；离挂点越远权重越大（披风尖端飘得最多，系结处不动）。
+        /// </summary>
+        public RigPartDef cape;
+        public RigPartDef capeFront;
     }
 
     public class RigPartDef

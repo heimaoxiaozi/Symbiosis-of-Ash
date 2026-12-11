@@ -469,10 +469,7 @@ namespace SOA.Runtime
             Action hit = () =>
             {
                 if (_player == null) return;
-                var sess = GameBootstrap.Session;
-                bool exposed = sess != null && !sess.Stance.InCover;   // 站起瞄准时挨打：小队直接见血
-                _player.ReceiveHit(dmg);   // Core：Cover 全额由掩体承受；Aiming 按 cover.aimingAbsorbRatio 分担
-                if (exposed) Bleed(IsBoss ? 1.6f : isElite ? 1.2f : 0.85f);
+                _player.ReceiveHit(dmg);   // Core：Cover 全额由掩体承受；Aiming 按 cover.aimingAbsorbRatio 分担（小队挨打不再喷血，用户要求）
                 if (IsBoss || isElite) VfxLibrary.Play(VfxKey.ClawRend, impact + Vector3.up * 0.9f - CamForward() * 0.4f, IsBoss ? 1.5f : 1f);   // 首领 / 精英：血红撕裂交叉爪痕
                 WeaponFx.HitBurst(impact, Style == MonsterAttackStyle.Spit ? FxTint(new Color(1f, 0.6f, 0.25f, 1f)) : new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 1.6f : 0.8f, 0.2f);
                 // 掩体被打的实感：水泥碎块飞溅 + 灰尘（首领 / 精英更多更猛）
@@ -688,17 +685,6 @@ namespace SOA.Runtime
         {
             var cam = Camera.main;
             return cam != null ? cam.transform.forward : Vector3.forward;
-        }
-
-        /// <summary>小队在瞄准状态被打中：胸口高度炸一团血 + 一股血雾朝镜头喷（缺素材时退回暗红爆闪）。</summary>
-        void Bleed(float power)
-        {
-            var chest = _player.transform.position + Vector3.up * 1.5f - CamForward() * 0.6f;
-            bool ok = VfxLibrary.Play(VfxKey.BloodSplash, chest, power);
-            var toCam = -CamForward() + Vector3.up * 0.35f;
-            VfxLibrary.Play(VfxKey.BloodSpray, chest, Quaternion.LookRotation(toCam.normalized), power);
-            if (!ok) WeaponFx.HitBurst(chest, new Color(0.55f, 0.02f, 0.03f, 0.95f), 1.2f * power, 0.3f);
-            WeaponFx.Debris(chest, new Color(0.45f, 0.02f, 0.02f, 1f), Mathf.RoundToInt(6 * power), 0.6f * power, 0.8f);   // 血滴
         }
 
         void Die()
