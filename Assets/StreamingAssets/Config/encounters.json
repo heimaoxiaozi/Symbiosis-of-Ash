@@ -22,13 +22,13 @@
     { "id": "boss_mother_hive_empress", "nameZh": "蚀日母巢之皇", "nameEn": "Mother-Hive Empress", "rank": "Boss", "homeZone": "zone5_black_sun_spire", "baseHp": 3200, "baseAttack": 60, "dropTableId": "dt_boss_mother_hive" },
 
     { "id": "enemy_crawler", "nameZh": "畸变爬行者", "nameEn": "Aberrant Crawler", "rank": "Normal", "homeZone": "zone1_rust_overpass", "baseHp": 165, "baseAttack": 12, "dropTableId": "dt_rust_trash",
-      "combat": { "style": "Lunge", "attackDepth": 0.95, "telegraphSeconds": 0.45, "attackSeconds": 0.15, "recoverSeconds": 0.5, "attackCooldown": 1.8, "coverDamage": 24, "repeat": true, "poiseMax": 10, "superArmorInTelegraph": false } },
+      "combat": { "style": "Lunge", "attackDepth": 0.95, "telegraphSeconds": 0.4, "attackSeconds": 0.15, "recoverSeconds": 0.35, "attackCooldown": 1.0, "coverDamage": 18, "repeat": true, "poiseMax": 18, "superArmorInTelegraph": false } },
     { "id": "enemy_bonecarapace", "nameZh": "骨甲重装变异怪", "nameEn": "Bone-Carapace Juggernaut", "rank": "Elite", "homeZone": "zone1_rust_overpass", "baseHp": 600, "baseAttack": 24, "dropTableId": "dt_rust_elite",
-      "combat": { "style": "Smash", "attackDepth": 0.92, "telegraphSeconds": 0.9, "attackSeconds": 0.25, "recoverSeconds": 0.8, "attackCooldown": 3.5, "coverDamage": 60, "repeat": true, "poiseMax": 60, "superArmorInTelegraph": true } },
+      "combat": { "style": "Smash", "attackDepth": 0.92, "telegraphSeconds": 0.9, "attackSeconds": 0.25, "recoverSeconds": 0.6, "attackCooldown": 2.2, "coverDamage": 60, "repeat": true, "poiseMax": 60, "superArmorInTelegraph": true } },
     { "id": "enemy_boneflyer", "nameZh": "骨翼变异飞行怪", "nameEn": "Bone-Wing Stalker", "rank": "Normal", "homeZone": "zone1_rust_overpass", "baseHp": 200, "baseAttack": 14, "dropTableId": "dt_rust_trash",
-      "combat": { "style": "Spit", "attackDepth": 0.85, "telegraphSeconds": 0.6, "attackSeconds": 0.15, "recoverSeconds": 0.4, "attackCooldown": 2.2, "coverDamage": 28, "repeat": true, "poiseMax": 6, "superArmorInTelegraph": false, "fxTint": [0.72, 0.95, 0.2] } },
+      "combat": { "style": "Spit", "attackDepth": 0.85, "telegraphSeconds": 0.5, "attackSeconds": 0.15, "recoverSeconds": 0.3, "attackCooldown": 1.3, "coverDamage": 22, "repeat": true, "poiseMax": 12, "superArmorInTelegraph": false, "fxTint": [0.72, 0.95, 0.2] } },
     { "id": "boss_devourer", "nameZh": "暴吞者", "nameEn": "The Devourer", "rank": "Boss", "homeZone": "zone1_rust_overpass", "baseHp": 3800, "baseAttack": 55, "dropTableId": "dt_boss_rust",
-      "combat": { "style": "BossNova", "attackDepth": 0.92, "telegraphSeconds": 1.2, "attackSeconds": 0.4, "recoverSeconds": 1.0, "attackCooldown": 3.5, "coverDamage": 90, "repeat": true, "poiseMax": 200, "superArmorInTelegraph": true } }
+      "combat": { "style": "BossNova", "attackDepth": 0.92, "telegraphSeconds": 1.2, "attackSeconds": 0.4, "recoverSeconds": 0.8, "attackCooldown": 2.5, "coverDamage": 90, "repeat": true, "poiseMax": 200, "superArmorInTelegraph": true } }
   ],
   "dropTables": [
     {

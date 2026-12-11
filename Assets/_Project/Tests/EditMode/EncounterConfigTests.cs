@@ -31,6 +31,21 @@ namespace SOA.Tests
         }
 
         [Test]
+        public void MonsterAttackCadence_IsBrisk()
+        {
+            // 用户反馈怪物出手太慢、不自然：一轮（前摇+出手+收招+冷却）杂兵 ≤2.5s、精英 ≤4.5s、首领 ≤5.5s
+            var db = TestConfig.Load();
+            foreach (var m in db.Raw.monsters)
+            {
+                if (m.combat == null) continue;
+                var c = m.combat;
+                float cycle = c.telegraphSeconds + c.attackSeconds + c.recoverSeconds + c.attackCooldown;
+                float max = m.rank == MonsterRank.Boss ? 5.5f : m.rank == MonsterRank.Elite ? 4.5f : 2.5f;
+                Assert.That(cycle, Is.LessThanOrEqualTo(max), $"{m.id}: 出手一轮 {cycle:0.00}s 太慢");
+            }
+        }
+
+        [Test]
         public void EveryWave_HasEveryNonBossMonster_AndElites_BossOnlyInBossWave()
         {
             // 用户要求：每场都有几只精英；同一遭遇里出现的每种怪（王除外）每一波都要有；王只在王波
