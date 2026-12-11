@@ -78,15 +78,23 @@ namespace SOA.Runtime
         }
 
         // ---- 跳字对象池：原来每个数字 Instantiate + 0.85s 后 Destroy，连射时每秒十几次 GameObject 创建销毁 ----
-        readonly System.Collections.Generic.Stack<(FloatingDamageText inst, Text text)> _pool = new System.Collections.Generic.Stack<(FloatingDamageText, Text)>();
+        // 池规则在 Core（SOA.Core.RecyclePool，有单元测试）；新建交给 Spawn 里原有的 prefab / 程序化两条路径
+        SOA.Core.RecyclePool<FloatingDamageText> _pool;
         readonly System.Collections.Generic.Dictionary<FloatingDamageText, Text> _texts = new System.Collections.Generic.Dictionary<FloatingDamageText, Text>();
         System.Action<FloatingDamageText> _releaseCb;
+        const int PoolCapacity = 48;
+
+        SOA.Core.RecyclePool<FloatingDamageText> Pool => _pool ??= new SOA.Core.RecyclePool<FloatingDamageText>(
+            () => null,                                   // 池空时返回 null，由 Spawn 自己新建（需要 container / prefab 等上下文）
+            p => p != null,                               // 换场景被销毁的跳过（Unity 判空）
+            p => { _texts.Remove(p); Destroy(p.gameObject); },
+            PoolCapacity);
 
         void Release(FloatingDamageText inst)
         {
             if (inst == null) return;
             inst.gameObject.SetActive(false);
-            _pool.Push((inst, _texts.TryGetValue(inst, out var t) ? t : null));
+            Pool.Return(inst);
         }
 
         void Spawn(CombatFeedbackBus.DamagePopupEvent evt)
@@ -95,13 +103,12 @@ namespace SOA.Runtime
             FloatingDamageText inst;
             Text textComp;
 
-            while (_pool.Count > 0)
+            var pooled = Pool.Rent(out bool reused);
+            if (reused)
             {
-                var (pi, pt) = _pool.Pop();
-                if (pi == null) continue;                 // 换场景被销毁
-                pi.gameObject.SetActive(true);
-                pi.transform.SetAsLastSibling();          // 新数字画在最上层
-                pi.Initialize(pt, worldCamera, evt.worldPosition, evt.amount, evt.isCritical, evt.isPlayerTarget);
+                pooled.gameObject.SetActive(true);
+                pooled.transform.SetAsLastSibling();          // 新数字画在最上层
+                pooled.Initialize(_texts.TryGetValue(pooled, out var pt) ? pt : null, worldCamera, evt.worldPosition, evt.amount, evt.isCritical, evt.isPlayerTarget);
                 return;
             }
 

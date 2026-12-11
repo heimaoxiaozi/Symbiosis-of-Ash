@@ -798,8 +798,8 @@ namespace SOA.Runtime
 
                 if (string.IsNullOrEmpty(skillId))
                 {
-                    if (slot.titleText != null) slot.titleText.text = $"{def.nameZh} · 无自动招式";
-                    if (slot.statusText != null) slot.statusText.text = "待机";
+                    if (TextDirty(slot.titleText, (def.id ?? "").GetHashCode())) slot.titleText.text = $"{def.nameZh} · 无自动招式";
+                    if (TextDirty(slot.statusText, -10)) slot.statusText.text = "待机";   // 字面量分支也走闸门，用负数 key，免得和冷却秒数的 key 混淆
                     if (slot.cooldownFill != null) slot.cooldownFill.fillAmount = 0f;
                     continue;
                 }
@@ -810,16 +810,17 @@ namespace SOA.Runtime
                 float cd = brain.CooldownOf(skillId);
                 float maxCd = Mathf.Max(0.1f, stageDef.cooldown);
 
-                if (slot.titleText != null)
+                if (TextDirty(slot.titleText, ((long)(skillId.GetHashCode()) << 32) ^ (uint)(def.id ?? "").GetHashCode()))   // 招式 / 伙伴变了才重建
                     slot.titleText.text = $"{skillDef.nameZh} ({def.nameZh})";
 
                 bool casting = agent != null && agent.PendingSkill == skillId;
                 if (slot.statusText != null)
                 {
-                    if (c.criticallyInjured) { slot.statusText.text = "重伤休眠"; slot.statusText.color = GothicUiTheme.ErrorCrimson; }
-                    else if (casting) { slot.statusText.text = "自动施放"; slot.statusText.color = GothicUiTheme.FusionAmber; }
-                    else if (cd > 0.05f) { slot.statusText.text = $"冷却 {cd:0.0}s"; slot.statusText.color = GothicUiTheme.MutedText; }
-                    else { slot.statusText.text = "就绪"; slot.statusText.color = GothicUiTheme.ReadyGreen; }
+                    // 同一个 Text 在几种文案间切换：每种文案各用一个 key（字面量用负数），切回来时闸门才会放行
+                    if (c.criticallyInjured) { if (TextDirty(slot.statusText, -11)) slot.statusText.text = "重伤休眠"; slot.statusText.color = GothicUiTheme.ErrorCrimson; }
+                    else if (casting) { if (TextDirty(slot.statusText, -12)) slot.statusText.text = "自动施放"; slot.statusText.color = GothicUiTheme.FusionAmber; }
+                    else if (cd > 0.05f) { if (TextDirty(slot.statusText, Mathf.RoundToInt(cd * 10f))) slot.statusText.text = $"冷却 {cd:0.0}s"; slot.statusText.color = GothicUiTheme.MutedText; }
+                    else { if (TextDirty(slot.statusText, -13)) slot.statusText.text = "就绪"; slot.statusText.color = GothicUiTheme.ReadyGreen; }
                 }
 
                 if (slot.cooldownFill != null)
@@ -885,7 +886,7 @@ namespace SOA.Runtime
             bool show = bag != null && bag.pending;
             if (corpseBagBannerRoot.activeSelf != show) corpseBagBannerRoot.SetActive(show);
             if (!show) return;
-            if (corpseBagBannerText != null)
+            if (TextDirty(corpseBagBannerText, ((long)bag.contents.soulEssence << 20) ^ bag.contents.items.Count))   // 内容变了才重建（场景里已 StripHud，留作护栏）
                 corpseBagBannerText.text = $"⚠ 遗骸行囊待取回：魂质 +{bag.contents.soulEssence} · 道具 {bag.contents.items.Count} 种";
         }
 
@@ -1087,14 +1088,9 @@ namespace SOA.Runtime
         }
 
         // HUD 文本只在“显示的数值”变化时才重新拼字符串（原来每帧 5~6 个 $"..." 字符串分配 → 手机上周期性 GC 卡顿）
-        readonly System.Collections.Generic.Dictionary<Text, long> _textKeys = new System.Collections.Generic.Dictionary<Text, long>();
-        bool TextDirty(Text t, long key)
-        {
-            if (t == null) return false;
-            if (_textKeys.TryGetValue(t, out var k) && k == key) return false;
-            _textKeys[t] = key;
-            return true;
-        }
+        // 规则在 Core（SOA.Core.ChangeGate，有单元测试）；这里只多一层 Unity 判空（控件已销毁时不刷新）
+        readonly SOA.Core.ChangeGate<Text> _textGate = new SOA.Core.ChangeGate<Text>();
+        bool TextDirty(Text t, long key) => t != null && _textGate.Changed(t, key);
 
         public void ShowToast(string message, Color accentColor) => ShowToast(message, accentColor, 3.2f);
 
