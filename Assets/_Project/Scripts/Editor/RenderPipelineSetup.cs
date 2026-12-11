@@ -226,13 +226,26 @@ namespace SOA.EditorTools
                 AssetDatabase.CreateAsset(profile, ProfilePath);
             }
 
-            Override(profile, "Bloom", new (string, object)[] { ("threshold", 0.92f), ("intensity", 0.85f), ("scatter", 0.62f), ("highQualityFiltering", false) });
+            // 光影微调（第二版）：
+            //   · 泛光只吃 HDR 亮部（阈值 1.0）：余烬、焚化白热、枪口火光、电光会晕开；白色 UI 字、白发高光不再糊成一片
+            //   · 暖色泛光 + 冷暗部暖亮部的分离色调：把立绘和背景统一进“黑日黄昏”的同一种光里，不再像贴上去的
+            //   · 对比提高、饱和不再加；暗角带一点焦褐色；细颗粒胶片噪点让画面更脏更有质感
+            Override(profile, "Bloom", new (string, object)[] { ("threshold", 1.0f), ("intensity", 1.1f), ("scatter", 0.7f), ("tint", new Color(1f, 0.86f, 0.72f, 1f)), ("highQualityFiltering", false) });
             Override(profile, "Tonemapping", new (string, object)[] { ("mode", "Neutral") });
-            Override(profile, "ColorAdjustments", new (string, object)[] { ("postExposure", 0.08f), ("contrast", 12f), ("saturation", 10f) });
-            Override(profile, "Vignette", new (string, object)[] { ("intensity", 0.3f), ("smoothness", 0.42f) });
+            Override(profile, "ColorAdjustments", new (string, object)[] { ("postExposure", 0.05f), ("contrast", 18f), ("saturation", 4f), ("colorFilter", new Color(1f, 0.97f, 0.92f, 1f)) });
+            Override(profile, "SplitToning", new (string, object)[] { ("shadows", new Color(0.42f, 0.45f, 0.58f, 1f)), ("highlights", new Color(1f, 0.78f, 0.55f, 1f)), ("balance", -15f) });
+            Override(profile, "Vignette", new (string, object)[] { ("intensity", 0.34f), ("smoothness", 0.45f), ("color", new Color(0.12f, 0.04f, 0.03f, 1f)) });
+            Override(profile, "FilmGrain", new (string, object)[] { ("type", "Thin1"), ("intensity", 0.18f), ("response", 0.8f) });
             // 敌群最远出生约 45m，底图在 90m：45m 之后开始虚化，人物 / 怪物保持清楚
             Override(profile, "DepthOfField", new (string, object)[] { ("mode", "Gaussian"), ("gaussianStart", 48f), ("gaussianEnd", 95f), ("gaussianMaxRadius", 1.2f), ("highQualitySampling", false) });
             EditorUtility.SetDirty(profile);
+            // 泛光阈值 1.0 只对 HDR 颜色生效：确保 URP 资源开着 HDR（反射设置，没装 URP 时跳过）
+            var rp = GraphicsSettings.defaultRenderPipeline;
+            if (rp != null && rp.GetType().GetProperty("supportsHDR") != null)
+            {
+                Set(rp, "supportsHDR", true);
+                EditorUtility.SetDirty(rp);
+            }
             AssetDatabase.SaveAssets();
 
             int n = 0;
