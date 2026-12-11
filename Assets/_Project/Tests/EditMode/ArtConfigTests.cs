@@ -139,8 +139,8 @@ namespace SOA.Tests
                 if (a.rig == null) continue;
                 Assert.That(a.rig.coverScale, Is.InRange(0.8f, 1.5f), $"{a.key}: rig.coverScale 超出合理范围");
             }
-            // 铁证新造型（2026-12-11）：正面蹲伏图与背面待机图人物比例一致，不再放大
-            Assert.That(db.Art("ironjaw").rig.coverScale, Is.EqualTo(1f));
+            // 铁证新造型（2026-12-11）：正面蹲伏图里人物画得比背面待机图大（头部约 1.25 倍），缩到 0.8 让蹲下前后一样大（用户反馈）
+            Assert.That(db.Art("ironjaw").rig.coverScale, Is.EqualTo(0.8f).Within(0.001f));
             Assert.That(db.Art("ash").rig.coverScale, Is.EqualTo(1f));
         }
 

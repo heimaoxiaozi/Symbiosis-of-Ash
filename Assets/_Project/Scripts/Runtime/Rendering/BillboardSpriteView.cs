@@ -184,8 +184,6 @@ namespace SOA.Runtime
         [Range(0f, 3f)] [SerializeField] float recoverOvershoot = 1.4f;
 
         [Header("FULL BURST 姿态（小队）")]
-        [Tooltip("Full Burst 期间整体上提（占身高比例）：探身压制")]
-        [Range(0f, 0.1f)] [SerializeField] float burstLift = 0.035f;
         [Tooltip("Full Burst 期间整体放大")]
         [Range(0f, 0.2f)] [SerializeField] float burstScale = 0.06f;
         [Tooltip("进入 Full Burst 时大招姿态整图的亮相时长（秒），之后回到正常攻击动作")]
@@ -249,6 +247,7 @@ namespace SOA.Runtime
         Vector3 _chestRest, _chestHRest;
         SpringState _chestSpring;
         bool _standby, _frontPoseShown;
+        float _frontScaleBlend;
         Transform _cape, _capeFront;
         SpringState _capeSpring;
         SpringState _hipSpring;
@@ -1175,7 +1174,9 @@ namespace SOA.Runtime
                 KickCape(coverShown ? 1f : -0.8f);
             }
             _coverShownPrev = coverShown;
-            float poseScale = Mathf.Lerp(1f, EffectiveCoverScale, _coverBlend);
+            // 待命也显示正面图（与蹲伏同一张）：同样按 coverPoseScale 缩放，否则转身那一下人物忽大忽小
+            _frontScaleBlend = Mathf.MoveTowards(_frontScaleBlend, _frontPoseShown ? 1f : 0f, dt * 8f);
+            float poseScale = Mathf.Lerp(1f, EffectiveCoverScale, Mathf.Max(_coverBlend, _frontScaleBlend));
             float aimFree = Mathf.Clamp01(1f - _coverBlend); // 蹲伏时准星跟随减弱（人缩在掩体后）
             float airS = poseScale * _airScale;
             _rigRoot.localScale = new Vector3(fx * airS, airS, airS);
@@ -1485,9 +1486,9 @@ namespace SOA.Runtime
             float scl = 1f + burstScale * bb + 0.05f * pop;
             var ls = _rigRoot.localScale;
             _rigRoot.localScale = new Vector3(ls.x * scl, ls.y * scl, ls.z * scl);
-            // 探身压制：上提 + 节奏性的沉肩起伏（随射击节拍的重心起伏，不是原地小晃）
-            float rhythm = Mathf.Sin(t * 9f) * 0.006f * bb;
-            _rigRoot.localPosition += new Vector3(0f, (burstLift * bb + rhythm) * H, 0f);
+            // 不再整体上提（用户反馈：Burst 时三个人像飘起来）；只留随射击节拍往下沉肩的起伏，脚始终贴地
+            float rhythm = -Mathf.Abs(Mathf.Sin(t * 9f)) * 0.006f * bb;
+            _rigRoot.localPosition += new Vector3(0f, rhythm * H, 0f);
             _rigRoot.localRotation *= Quaternion.Euler(0f, 0f, -burstLeanDegrees * bb * _rig.baseFacing);
 
             // 身后光环
