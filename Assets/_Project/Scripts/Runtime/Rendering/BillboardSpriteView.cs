@@ -226,7 +226,7 @@ namespace SOA.Runtime
         [Header("披风飘动（需 art.json rig.cape / rig.capeFront）")]
         [SerializeField] bool capeFlutter = true;
         [Tooltip("飘动摆角（度）")]
-        [Range(0f, 20f)] [SerializeField] float capeSwayDegrees = 5f;
+        [Range(0f, 20f)] [SerializeField] float capeSwayDegrees = 9f;
         [Tooltip("飘动频率（次 / 秒）")]
         [Range(0.1f, 4f)] [SerializeField] float capeSwayFrequency = 0.9f;
         [Tooltip("尖端随飘动的伸缩（模拟布料被风撑开 / 收回）")]

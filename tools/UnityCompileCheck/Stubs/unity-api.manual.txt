@@ -71,3 +71,11 @@ E|UnityEngine.UI.Image+OriginVertical|Bottom
 E|UnityEngine.UI.Image+OriginVertical|Top
 M|UnityEngine.Transform|public int GetSiblingIndex() => throw null;
 M|UnityEngine.Quaternion|public static global::UnityEngine.Quaternion LookRotation(global::UnityEngine.Vector3 p0) => throw null;
+# 胸部 / 披风权重、注册表自动重建（2026-12-11）
+M|UnityEngine.Vector2|public static float Distance(global::UnityEngine.Vector2 p0, global::UnityEngine.Vector2 p1) => throw null;
+T|UnityEditor|attribute|UnityEditor.InitializeOnLoadAttribute|System.Attribute
+M|UnityEditor.InitializeOnLoadAttribute|public .ctor() { throw null; }
+M|UnityEditor.EditorApplication|public static bool isPlayingOrWillChangePlaymode { get => throw null; }
+T|UnityEditor|class|UnityEditor.EditorPrefs|
+M|UnityEditor.EditorPrefs|public static int GetInt(string p0, int p1) => throw null;
+M|UnityEditor.EditorPrefs|public static void SetInt(string p0, int p1) { }
