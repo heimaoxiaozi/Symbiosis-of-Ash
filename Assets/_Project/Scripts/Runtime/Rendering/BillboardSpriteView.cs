@@ -211,15 +211,15 @@ namespace SOA.Runtime
         [Tooltip("弹簧刚度：越大抖得越快")]
         [Range(20f, 600f)] [SerializeField] float chestStiffness = 150f;
         [Tooltip("弹簧阻尼：越小晃得越久（欠阻尼 = 会回弹几下）")]
-        [Range(1f, 40f)] [SerializeField] float chestDamping = 6.5f;
+        [Range(1f, 40f)] [SerializeField] float chestDamping = 5f;
         [Tooltip("位移上限（占身高比例）")]
-        [Range(0f, 0.05f)] [SerializeField] float chestMaxOffset = 0.016f;
+        [Range(0f, 0.05f)] [SerializeField] float chestMaxOffset = 0.03f;
         [Tooltip("跟随呼吸的起伏（占身高比例）：弹簧追着呼吸走，自然带一点滞后和回弹")]
-        [Range(0f, 0.02f)] [SerializeField] float chestBreathFollow = 0.004f;
+        [Range(0f, 0.02f)] [SerializeField] float chestBreathFollow = 0.009f;
         [Tooltip("蹲下 / 转入待命 / 受击时的冲量")]
-        [Range(0f, 3f)] [SerializeField] float chestImpulse = 1.1f;
+        [Range(0f, 3f)] [SerializeField] float chestImpulse = 2.2f;
         [Tooltip("位移时的压扁 / 拉伸比例")]
-        [Range(0f, 6f)] [SerializeField] float chestSquash = 2.2f;
+        [Range(0f, 6f)] [SerializeField] float chestSquash = 3.2f;
         [Tooltip("胸部椭圆内满权重的上限")]
         [Range(0f, 1f)] [SerializeField] float chestMaxWeight = 0.85f;
 
