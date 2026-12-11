@@ -647,7 +647,7 @@ namespace SOA.EditorTools
             burstColors.fadeDuration = 0.08f;
             burstBtn.colors = burstColors;
             burstBase.gameObject.AddComponent<UiButtonPress>(); // Burst 键走统一按压反馈
-            var burstLbl = GothicUiTheme.CreateText("BurstStageLabel", burstBase.transform, "充能\n0%", 26, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
+            var burstLbl = GothicUiTheme.CreateText("BurstStageLabel", burstBase.transform, "BURST\n0%", 26, TextAnchor.MiddleCenter, GothicUiTheme.BoneText, true);
 
             // 2 个随行伙伴自动招式监视槽（EQUIPPED AUTO-SKILLS，纯展示不可点击）
             var autoMonitorRoot = GothicUiTheme.CreateRect("UI06_EquippedAutoSkillsMonitor", canvasGo.transform,

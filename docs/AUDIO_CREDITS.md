@@ -23,3 +23,8 @@ CC0 无需署名；此处记录仅便于追溯。原始程序合成版本备份�
 - reticle：Crosshair Pack（Glow / crosshair-051）
 
 全部 Kenney（www.kenney.nl）CC0，可商用，无需署名。原始包在本地 D:\GameResources。
+
+# HUD 按钮美术（自制）
+
+`Assets/_Project/Resources/HudButtons/`：BURST 菱形“蚀日”印记、蹲伏 / 射击铆钉盾牌（底板 / 填充 / 金属框 / 高光 / 发光）。
+全部由 `tools/HudArt/gen_buttons.py`（cairocffi）程序绘制，金属框是灰度图，运行时按状态染色。自制，无第三方素材。

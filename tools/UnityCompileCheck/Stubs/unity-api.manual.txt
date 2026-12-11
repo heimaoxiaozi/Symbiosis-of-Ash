@@ -64,3 +64,9 @@ M|UnityEngine.Color|public static global::UnityEngine.Color operator *(global::U
 M|UnityEngine.Color|public static global::UnityEngine.Color operator *(float p0, global::UnityEngine.Color p1) => throw null;
 M|UnityEngine.Color|public static global::UnityEngine.Color operator /(global::UnityEngine.Color p0, float p1) => throw null;
 M|UnityEngine.Time|public static int frameCount { get => throw null; set { } }
+E|UnityEngine.UI.Image+FillMethod|Vertical
+M|UnityEngine.UI.Image|public int fillOrigin { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.UI.Image+OriginVertical|
+E|UnityEngine.UI.Image+OriginVertical|Bottom
+E|UnityEngine.UI.Image+OriginVertical|Top
+M|UnityEngine.Transform|public int GetSiblingIndex() => throw null;

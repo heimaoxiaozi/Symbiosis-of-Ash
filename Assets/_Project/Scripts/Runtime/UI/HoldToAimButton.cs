@@ -56,7 +56,7 @@ namespace SOA.Runtime
             if (stateOverlay != null)
             {
                 var c = aiming ? GothicUiTheme.SanityCyan : GothicUiTheme.FusionAmber;   // 与文字一致：COVER 青、FIRE 金
-                c.a = aiming ? 0.55f : 0.18f;
+                c.a = aiming ? 0.55f : 0.4f;   // 盾牌内衬：射击态也要看得出是金色
                 stateOverlay.color = c;
             }
         }

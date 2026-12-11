@@ -507,18 +507,18 @@ namespace SOA.Runtime
                     bool ready = b.GaugeFull;
                     ringColor = ready ? GothicUiTheme.FusionAmber : GothicUiTheme.IronBorder;
                     int pct = Mathf.RoundToInt(ratio * 100f);
-                    label = !TextDirty(burstStageLabel, ready ? 1000L : pct) ? null : ready ? "FULL BURST\nREADY" : $"FULL BURST\n{pct}%";
+                    label = !TextDirty(burstStageLabel, ready ? 1000L : pct) ? null : ready ? "BURST\nREADY" : $"BURST\n{pct}%";
                     break;
                 case BurstStage.Full:
                     ratio = 1f;
                     ringColor = GothicUiTheme.OverloadViolet;
                     int tenths = Mathf.RoundToInt(b.FullBurstRemaining * 10f);
-                    label = TextDirty(burstStageLabel, 2000000L + tenths) ? $"FULL BURST\n{tenths / 10}.{tenths % 10}s" : null;
+                    label = TextDirty(burstStageLabel, 2000000L + tenths) ? $"BURST\n{tenths / 10}.{tenths % 10}s" : null;
                     break;
                 default: // I / II / III（单键齐发时只停留一瞬）
                     ratio = 1f;
                     ringColor = GothicUiTheme.FusionAmber;
-                    label = TextDirty(burstStageLabel, 3000000L) ? "FULL BURST\nGO!" : null;
+                    label = TextDirty(burstStageLabel, 3000000L) ? "BURST\nGO!" : null;
                     break;
             }
 
