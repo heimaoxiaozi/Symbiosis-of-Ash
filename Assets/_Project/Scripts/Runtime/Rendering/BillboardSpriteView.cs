@@ -250,6 +250,16 @@ namespace SOA.Runtime
         float _frontScaleBlend;
         // 死亡焚化：白热一闪 → 橙红灼烧 → 焦黑，同时身体往下塌缩（怪物死亡，EnemyActor.Die 驱动）
         float _deathT = -1f, _deathDur = 0.7f;
+
+        [Header("四足怪物的生物感动作（畸变爬行者等：抽搐、扭爬、蓄力压低、扑击、硬直后仰）")]
+        [SerializeField] bool creatureMotion = true;
+        [Tooltip("头部突然抽搐的最大角度（度）")]
+        [SerializeField] float creatureTwitchDegrees = 16f;
+        [Tooltip("爬行时身体左右扭动角度（度）")]
+        [SerializeField] float creatureCrawlRoll = 6f;
+        [Tooltip("扑击时整只往镜头冲的放大比例")]
+        [SerializeField] float creatureLungeScale = 0.24f;
+        float _twA, _twV, _twTarget, _twNext, _teleK, _lungeT = -1f, _stagKick, _stagSign = 1f;
         Transform _cape, _capeFront;
         SpringState _capeSpring;
         SpringState _hipSpring;
@@ -459,6 +469,7 @@ namespace SOA.Runtime
         public void TriggerAttack(Vector3 targetPos)
         {
             _attackT = 0f;
+            _lungeT = 0f;
             KickHip(1f);
             KickCape(0.12f);
             // 越肩纵深交火：出招不再按目标左右翻转立绘（CLAUDE.md 红线 3 “不做横向翻转”），
@@ -513,6 +524,64 @@ namespace SOA.Runtime
             Squash(0.5f);
             KickChest(0.7f);
             KickCape(0.6f);
+        }
+
+        /// <summary>
+        /// 四足怪物的生物感：只叠加在 RigRoot（整图姿态也生效）和头骨上，不改交火逻辑。
+        ///   · 头部不定时抽搐（快弹簧，突然一甩再慢慢回正）+ 细碎颤动，像不受控制的畸变体
+        ///   · 爬行：随步频左右扭身 + 一窜一窜地起伏
+        ///   · 起手：身体压低、越蓄越抖
+        ///   · 出手：整只猛地往镜头扑（放大）再收回
+        ///   · 硬直：往一侧仰甩再回弹
+        /// </summary>
+        void UpdateCreatureMotion(float dt, float t, float H)
+        {
+            if (!creatureMotion || faction != ActorFaction.Enemy || _rig == null || _rig.locomotion != Locomotion.Quadruped || _deathT >= 0f) return;
+
+            // 头部抽搐：随机时刻给一个新目标角，快弹簧追过去；目标本身慢慢回零
+            if (t >= _twNext)
+            {
+                _twTarget = UnityEngine.Random.Range(-1f, 1f) * creatureTwitchDegrees;
+                if (UnityEngine.Random.value < 0.3f) _twTarget *= 0.25f;                 // 有时只是小抽一下
+                _twNext = t + UnityEngine.Random.Range(0.45f, 1.5f) * (_telegraphHeld ? 0.5f : 1f);
+            }
+            _twTarget = Mathf.MoveTowards(_twTarget, 0f, dt * creatureTwitchDegrees * 0.5f);
+            _twV += ((_twTarget - _twA) * 320f - _twV * 20f) * dt;
+            _twA += _twV * dt;
+
+            float crawl = _moveBlend;
+            float tremor = (Mathf.PerlinNoise(t * 17f, _noiseSeed) - 0.5f) * 2f;
+            float roll = Mathf.Sin(_phase) * creatureCrawlRoll * crawl;
+            float skitter = Mathf.Abs(Mathf.Sin(_phase * 2f)) * 0.03f * H * crawl;
+
+            // 起手蓄力：压低 + 越来越抖
+            _teleK = Mathf.MoveTowards(_teleK, _telegraphHeld ? 1f : 0f, dt * (_telegraphHeld ? 2.5f : 8f));
+            float crouch = _teleK * 0.12f;
+            float shakeX = Mathf.Sin(t * 47f + _noiseSeed) * (0.004f + 0.01f * _teleK * _teleK) * H * _teleK;
+
+            // 扑击：0.09s 猛冲到最大，再 0.25s 收回
+            float pop = 0f;
+            if (_lungeT >= 0f)
+            {
+                _lungeT += dt;
+                pop = _lungeT < 0.09f ? 1f - (1f - _lungeT / 0.09f) * (1f - _lungeT / 0.09f) : 1f - Smooth((_lungeT - 0.09f) / 0.25f);
+                if (_lungeT >= 0.34f) _lungeT = -1f;
+            }
+
+            // 硬直：往一侧仰甩，欠阻尼回弹
+            _stagKick = Mathf.MoveTowards(_stagKick, 0f, dt * 2.2f);
+            float stagAngle = _stagKick * _stagKick * 12f * _stagSign * Mathf.Cos((1f - _stagKick) * 14f);
+
+            _rigRoot.localRotation *= Quaternion.Euler(0f, 0f, roll + _twA * 0.3f + tremor * (0.6f + 1.4f * crawl) + stagAngle);
+            _rigRoot.localPosition += new Vector3(shakeX, skitter + pop * 0.06f * H, 0f);
+            float big = 1f + creatureLungeScale * pop;
+            float shrink = 1f - 0.06f * _stagKick;
+            var ls = _rigRoot.localScale;
+            _rigRoot.localScale = new Vector3(ls.x * (1f + crouch * 0.45f) * big * shrink, ls.y * (1f - crouch) * big * shrink, ls.z);
+
+            // 头骨额外抽搐（只在待机图时，整图姿态的部位框对不上）
+            if (_head != null && _poseRig > 0.5f)
+                _head.localRotation *= Quaternion.Euler(0f, 0f, _twA + tremor * 2f);
         }
 
         /// <summary>死亡焚化：seconds 内白热 → 灼烧 → 焦黑并塌缩。播完由调用方停用物体。</summary>
@@ -850,6 +919,8 @@ namespace SOA.Runtime
         {
             _staggerUntil = Time.time + Mathf.Max(0.05f, seconds);
             _telegraphHeld = false;
+            _stagKick = 1f;
+            _stagSign = UnityEngine.Random.value < 0.5f ? -1f : 1f;
             UpdatePoseTexture();
         }
 
@@ -1323,6 +1394,7 @@ namespace SOA.Runtime
             _rigRoot.localScale = new Vector3(ls.x * (1f + bodySq * 0.6f), ls.y * (1f - bodySq), ls.z);
 
             UpdateFullBurstPose(dt, t, H);
+            UpdateCreatureMotion(dt, t, H);
             UpdateDeath(dt, H);
 
             // ---- 方案 A：臀部弹簧（Core SpringDamper 半隐式欧拉）----

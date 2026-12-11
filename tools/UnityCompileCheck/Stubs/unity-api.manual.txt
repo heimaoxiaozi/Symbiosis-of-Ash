@@ -100,3 +100,4 @@ M|UnityEngine.SceneManagement.SceneManager|public static void MoveGameObjectToSc
 E|UnityEngine.HideFlags|HideInHierarchy = 1
 E|UnityEngine.HideFlags|HideInInspector = 2
 M|UnityEngine.ParticleSystem+MainModule|public float simulationSpeed { get => throw null; set { } }
+M|UnityEngine.Mathf|public static float Cos(float p0) => throw null;
