@@ -139,8 +139,8 @@ namespace SOA.Tests
                 if (a.rig == null) continue;
                 Assert.That(a.rig.coverScale, Is.InRange(0.8f, 1.5f), $"{a.key}: rig.coverScale 超出合理范围");
             }
-            // 铁证的蹲伏图是全身蹲姿、人物只占画面下 78%（待机越肩图占 94%）：放大到与瞄准时接近（用户要求）
-            Assert.That(db.Art("ironjaw").rig.coverScale, Is.GreaterThan(1.1f));
+            // 铁证新造型（2026-12-11）：正面蹲伏图与背面待机图人物比例一致，不再放大
+            Assert.That(db.Art("ironjaw").rig.coverScale, Is.EqualTo(1f));
             Assert.That(db.Art("ash").rig.coverScale, Is.EqualTo(1f));
         }
 
