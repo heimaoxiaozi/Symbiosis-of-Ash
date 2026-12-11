@@ -469,7 +469,11 @@ namespace SOA.Runtime
             Action hit = () =>
             {
                 if (_player == null) return;
+                var sess = GameBootstrap.Session;
+                bool exposed = sess != null && !sess.Stance.InCover;   // 站起瞄准时挨打：小队直接见血
                 _player.ReceiveHit(dmg);   // Core：Cover 全额由掩体承受；Aiming 按 cover.aimingAbsorbRatio 分担
+                if (exposed) Bleed(IsBoss ? 1.6f : isElite ? 1.2f : 0.85f);
+                if (IsBoss || isElite) VfxLibrary.Play(VfxKey.ClawRend, impact + Vector3.up * 0.9f - CamForward() * 0.4f, IsBoss ? 1.5f : 1f);   // 首领 / 精英：血红撕裂交叉爪痕
                 WeaponFx.HitBurst(impact, Style == MonsterAttackStyle.Spit ? FxTint(new Color(1f, 0.6f, 0.25f, 1f)) : new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 1.6f : 0.8f, 0.2f);
                 // 掩体被打的实感：水泥碎块飞溅 + 灰尘（首领 / 精英更多更猛）
                 WeaponFx.Debris(impact, new Color(0.62f, 0.6f, 0.56f, 1f), IsBoss ? 18 : isElite ? 12 : 7, IsBoss ? 2.2f : 1.3f, IsBoss ? 1.5f : 1f);
@@ -505,7 +509,7 @@ namespace SOA.Runtime
                     {
                         WeaponFx.ImpactRing(transform.position, new Color(0.6f, 0.55f, 0.5f, 0.7f), 1.6f, 0.4f);   // 落地扬尘
                         WeaponFx.GroundShockwave(transform.position, impact, 26f, 0.9f, false,
-                            () => { WeaponFx.ClawSlash(impact, new Color(1f, 0.35f, 0.2f, 1f), 1.6f); WeaponFx.ClawSlash(impact + Vector3.right * 0.25f, new Color(1f, 0.75f, 0.5f, 0.8f), 1.2f); hit(); });
+                            () => { WeaponFx.ClawSlash(impact, new Color(0.85f, 0.06f, 0.05f, 1f), 1.6f); WeaponFx.ClawSlash(impact + Vector3.right * 0.25f, new Color(1f, 0.3f, 0.25f, 0.8f), 1.2f); hit(); });
                     };
                     break;
                 }
@@ -530,7 +534,7 @@ namespace SOA.Runtime
                     WeaponFx.ImpactRing(transform.position, new Color(1f, 0.5f, 0.15f, 0.8f), 2.6f, 0.45f);   // 重拳砸地熔光圈
                     Sfx.Play(SfxId.Slam, 0.7f, transform.position, 1.25f);
                     WeaponFx.Debris(transform.position + Vector3.up * 0.2f, new Color(0.5f, 0.42f, 0.36f, 1f), 10, 1.8f, 1.2f);
-                    WeaponFx.GroundShockwave(transform.position, impact, 9f, 1.5f, false, () => { WeaponFx.ClawSlash(impact + Vector3.forward * 0.8f, new Color(1f, 0.5f, 0.2f, 1f), 1.1f); hit(); });   // 爪痕落在掩体前，别贴镜头横穿 HUD
+                    WeaponFx.GroundShockwave(transform.position, impact, 9f, 1.5f, false, () => { WeaponFx.ClawSlash(impact + Vector3.forward * 0.8f, new Color(0.85f, 0.06f, 0.05f, 1f), 1.1f); hit(); });   // 爪痕落在掩体前，别贴镜头横穿 HUD
                     break;
                 case MonsterAttackStyle.BossNova:
                 {
@@ -680,11 +684,30 @@ namespace SOA.Runtime
             }
         }
 
+        static Vector3 CamForward()
+        {
+            var cam = Camera.main;
+            return cam != null ? cam.transform.forward : Vector3.forward;
+        }
+
+        /// <summary>小队在瞄准状态被打中：胸口高度炸一团血 + 一股血雾朝镜头喷（缺素材时退回暗红爆闪）。</summary>
+        void Bleed(float power)
+        {
+            var chest = _player.transform.position + Vector3.up * 1.5f - CamForward() * 0.6f;
+            bool ok = VfxLibrary.Play(VfxKey.BloodSplash, chest, power);
+            var toCam = -CamForward() + Vector3.up * 0.35f;
+            VfxLibrary.Play(VfxKey.BloodSpray, chest, Quaternion.LookRotation(toCam.normalized), power);
+            if (!ok) WeaponFx.HitBurst(chest, new Color(0.55f, 0.02f, 0.03f, 0.95f), 1.2f * power, 0.3f);
+            WeaponFx.Debris(chest, new Color(0.45f, 0.02f, 0.02f, 1f), Mathf.RoundToInt(6 * power), 0.6f * power, 0.8f);   // 血滴
+        }
+
         void Die()
         {
             Sfx.Play(SfxId.MonsterDeath, IsBoss ? 1f : isElite ? 0.85f : 0.6f, transform.position, IsBoss ? 0.7f : isElite ? 0.85f : 1.1f);
             if (IsBoss) Sfx.Play(SfxId.BossRoar, 1f, null, 0.8f);
             VfxLibrary.Play(VfxKey.MonsterDeath, AimPoint, Mathf.Clamp(ViewHeight / 4f, 0.8f, 2.5f));   // 成品死亡爆散
+            VfxLibrary.Play(VfxKey.BloodSplash, AimPoint, Mathf.Clamp(ViewHeight / 3f, 0.9f, 3f));      // 死亡爆血
+            WeaponFx.Debris(AimPoint, new Color(0.4f, 0.03f, 0.03f, 1f), IsBoss ? 20 : 8, ViewHeight * 0.35f, IsBoss ? 1.6f : 1f);
             WeaponFx.SmokePuff(AimPoint, ViewHeight * 0.5f, IsBoss ? 1.6f : 0.9f);                    // Kenney 黑烟团缓缓升起
             // 击杀 / 处决镜头微震：按体型收敛，杂兵几乎只是一顿，精英/首领略强，始终不破坏竖屏阅读
             if (IsBoss) { CombatFeedbackBus.RaiseCameraShake(0.5f, 0.4f); CombatFeedbackBus.RaiseHitStop(0.06f); }

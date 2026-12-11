@@ -9,7 +9,8 @@ namespace SOA.Runtime
     {
         RifleHit, RifleCrit, ChakramHit, HammerSwing, HammerImpact,
         BurstAsh, BurstIronjaw, BurstHalo,
-        BossSlam, MonsterDeath, CoverHit
+        BossSlam, MonsterDeath, CoverHit,
+        BloodSplash, BloodSpray, ClawRend
     }
 
     /// <summary>
@@ -111,7 +112,10 @@ namespace SOA.Runtime
         public static bool Has(VfxKey key) => Current != null && Current.Find(key) != null;
 
         /// <summary>在世界坐标播放一次特效。返回 false = 没配这个特效（调用方自己回退）；限频跳过时也返回 true（不要再叠程序特效）。</summary>
-        public static bool Play(VfxKey key, Vector3 pos, float scaleMul = 1f)
+        public static bool Play(VfxKey key, Vector3 pos, float scaleMul = 1f) => Play(key, pos, Quaternion.identity, scaleMul);
+
+        /// <summary>带朝向播放（定向喷溅类特效：如血雾朝镜头喷）。</summary>
+        public static bool Play(VfxKey key, Vector3 pos, Quaternion rot, float scaleMul = 1f)
         {
             var lib = Current;
             var e = lib != null ? lib.Find(key) : null;
@@ -122,7 +126,7 @@ namespace SOA.Runtime
 
             var go = lib.Acquire(e);
             if (go == null) return true;                 // 该特效同时在场的实例已达上限：跳过这一个（不叠程序特效）
-            go.transform.SetPositionAndRotation(pos, Quaternion.identity);
+            go.transform.SetPositionAndRotation(pos, rot);
             go.transform.localScale = Vector3.one * (e.scale * scaleMul);
             go.SetActive(true);                           // 粒子 playOnAwake → 重新播放；CFXR 播完自己 SetActive(false) 回池
             return true;

@@ -29,6 +29,7 @@ namespace SOA.EditorTools
             public PartJson head, hand, footL, footR, hip;
             public float[] muzzle;
             public float[] holdPoint;
+            public float coverScale = 1f;   // 蹲伏整图相对待机图的显示倍率（蹲伏图里人物占画面比例偏小时放大）
         }
         [Serializable] class PartJson { public float[] rect; public float[] pivot; }
 
@@ -79,6 +80,7 @@ namespace SOA.EditorTools
                     e.hand = Part(rig.hand, e.hand);
                     e.footL = Part(rig.footL, e.footL);
                     e.footR = Part(rig.footR, e.footR);
+                    e.coverPoseScale = rig.coverScale > 0.01f ? rig.coverScale : 1f;
                     e.hasHip = rig.hip != null && rig.hip.rect != null && rig.hip.rect.Length == 4;
                     if (e.hasHip) e.hip = Part(rig.hip, e.hip);
                     if (rig.muzzle != null && rig.muzzle.Length == 2) e.muzzle = new Vector2(rig.muzzle[0], rig.muzzle[1]);

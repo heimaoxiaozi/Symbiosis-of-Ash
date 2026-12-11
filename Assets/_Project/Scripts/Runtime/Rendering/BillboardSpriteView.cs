@@ -104,7 +104,7 @@ namespace SOA.Runtime
         [Tooltip("Cover 时整张立绘下沉的高度（相对立绘高度），缩到前排掩体线后方")]
         [Range(0f, 0.95f)] [SerializeField] float coverSinkRatio = 0.56f; // 运行时由 CoverLineFitter 按透视算出（CoverOcclusion.CoverSinkRatio），保证蹲伏后整个人藏到墙后
         [Tooltip("Cover 时的整体缩放")]
-        [Range(0.7f, 1f)] [SerializeField] float coverScale = 0.92f;
+        [Range(0.7f, 1.6f)] [SerializeField] float coverScale = 1f;   // 原 0.92：蹲下后人物明显缩水；现保持与瞄准时同大，个别角色再乘 art.json 的 rig.coverScale
         [Tooltip("Cover 时的亮度（1 = 不压暗）")]
         [Range(0.3f, 1f)] [SerializeField] float coverBrightness = 0.94f; // 原 0.72 把蹲伏立绘整体压暗发灰，现只极轻微压暗
         [Tooltip("Aiming ↔ Cover 过渡时间（秒），指数平滑")]
@@ -677,11 +677,14 @@ namespace SOA.Runtime
 
         public Transform HoldPoint => _holdPoint != null ? _holdPoint : _muzzle;
 
+        /// <summary>蹲伏时的整体缩放 = 组件统一值 × 该角色蹲伏图的显示倍率（art.json rig.coverScale）。</summary>
+        float EffectiveCoverScale => coverScale * (_rig != null && _rig.coverTexture != null && _rig.coverPoseScale > 0.01f ? _rig.coverPoseScale : 1f);
+
         public void SetCoverSink(float sinkRatio) => coverSinkRatio = Mathf.Clamp(sinkRatio, 0f, 0.95f);
 
         public void SetCoverOcclusion(float occlusionRatio, float peekRatio)
         {
-            coverSinkRatio = SOA.Core.Combat.CoverOcclusion.CoverSinkRatio(occlusionRatio, coverScale, peekRatio);
+            coverSinkRatio = SOA.Core.Combat.CoverOcclusion.CoverSinkRatio(occlusionRatio, EffectiveCoverScale, peekRatio);
         }
 
         public void PulsePose(ActorPose pose, float seconds)
@@ -1013,7 +1016,7 @@ namespace SOA.Runtime
                 KickHip(0.6f);
             }
             _coverShownPrev = coverShown;
-            float poseScale = Mathf.Lerp(1f, coverScale, _coverBlend);
+            float poseScale = Mathf.Lerp(1f, EffectiveCoverScale, _coverBlend);
             float aimFree = Mathf.Clamp01(1f - _coverBlend); // 蹲伏时准星跟随减弱（人缩在掩体后）
             float airS = poseScale * _airScale;
             _rigRoot.localScale = new Vector3(fx * airS, airS, airS);

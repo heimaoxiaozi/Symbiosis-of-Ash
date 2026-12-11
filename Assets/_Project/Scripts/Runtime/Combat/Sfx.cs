@@ -156,7 +156,7 @@ namespace SOA.Runtime
             var src = FreeSource();
             src.clip = clip;
             src.volume = Mathf.Clamp01(vol);
-            src.pitch = pitch * Random.Range(0.94f, 1.06f);
+            src.pitch = pitch * (id == SfxId.RifleShot ? Random.Range(0.95f, 1.02f) : Random.Range(0.94f, 1.06f));   // 枪声只往低处轻微浮动：音调一抬高就像玩具枪
             src.Play();
         }
 

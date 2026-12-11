@@ -117,8 +117,13 @@ namespace SOA.Runtime
                 Sfx.Play(SfxId.UiReady, 0.7f);
             }
             _wasReady = ready;
-            if (_burstRing != null && (ready || full))
+            if (_burstRing != null && (ready || full) && !HudSkin.AngularBurst)   // 菱形印记外框不转（转起来像风车）；圆环皮肤才转
                 _burstRing.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -t * (full ? 160f : 45f));
+            if (_glow != null && HudSkin.AngularBurst && HudSkin.BurstGlowSprite != null && _glow.sprite != HudSkin.BurstGlowSprite)
+            {
+                _glow.sprite = HudSkin.BurstGlowSprite;                       // 光晕跟着换成菱形
+                _glow.rectTransform.sizeDelta = _burstBtn.sizeDelta * 1.25f;
+            }
             if (_glow != null)
             {
                 float a = ready ? 0.35f + 0.25f * Mathf.Sin(t * 4f) : full ? 0.4f + 0.3f * Mathf.Sin(t * 10f) : 0f;
