@@ -59,6 +59,8 @@ namespace SOA.EditorTools
                 else
                 {
                     AssignPipeline(urpAsset);
+                    int cfxr = ReimportCfxrShaders();
+                    if (cfxr > 0) Debug.Log($"[SOA] 已按 URP 重新导入 {cfxr} 个 CFXR 特效 Shader（不重导会显示成紫红色）");
                     int fx = SetupPostProcessing();
                     Debug.Log($"[SOA] URP 后处理：已在 {fx} 个场景里放置全局 Volume（泛光 / 色调映射 / 调色 / 暗角 / 远景景深），并打开镜头后处理。");
                 }
@@ -109,7 +111,9 @@ namespace SOA.EditorTools
             }
             set.lit = urp ? Find("Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit") : Find("Standard");
             set.unlit = urp ? Find("Universal Render Pipeline/Unlit") : Find("Unlit/Color", "Standard");
-            set.sprite = urp ? Find("Universal Render Pipeline/Unlit", "Sprites/Default") : Find("Sprites/Default");
+            // 粒子 / 电弧 / 碎屑 / 氛围光点要“带透明度的贴图”：URP/Unlit 默认是不透明 → 一个个白方块。
+            // Sprites/Default（旧版无光照，alpha 混合）在 URP 的通用渲染器里照常渲染，两种管线都用它
+            set.sprite = Find("Sprites/Default", "Universal Render Pipeline/Particles/Unlit");
             set.keepVariants = new[] { CreateVariantKeeper(set) };
             EditorUtility.SetDirty(set);
             AssetDatabase.SaveAssets();
@@ -261,6 +265,23 @@ namespace SOA.EditorTools
                     }
                 EditorSceneManager.MarkSceneDirty(scene);
                 EditorSceneManager.SaveScene(scene);
+                n++;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// CFXR 特效包的 Shader 是 .cfxrshader，由它自己的导入器按“导入当时的渲染管线”生成内置或 URP 版本。
+        /// 切换管线后不重新导入，特效就是紫红色（Shader 不支持当前管线）。
+        /// </summary>
+        internal static int ReimportCfxrShaders()
+        {
+            int n = 0;
+            foreach (var guid in AssetDatabase.FindAssets("CFXR", new[] { "Assets" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!path.EndsWith(".cfxrshader", StringComparison.OrdinalIgnoreCase)) continue;
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
                 n++;
             }
             return n;
