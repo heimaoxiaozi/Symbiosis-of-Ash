@@ -522,7 +522,6 @@ namespace SOA.Runtime
             _deathT = 0f;
             _jitter = 1f;
             _jitterSigns = new Vector4(RandSign(), RandSign(), RandSign(), RandSign());
-            Squash(0.8f);
         }
 
         /// <summary>对象池复用：清掉上一次的死亡状态，强制下一帧重写材质。</summary>
@@ -555,10 +554,10 @@ namespace SOA.Runtime
             if (_weaponMat != null && _weaponMat.HasProperty(ActorMaterialFactory.EmissionColor)) _weaponMat.SetColor(ActorMaterialFactory.EmissionColor, emis);
             _appliedBrightness = -1f;   // 复用时 ApplyShading 必须重写
 
-            // 形体：先一顿后仰，再往下塌成一摊（脚底为轴），越到后面越扁越宽
-            float c = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 1f, k));
-            var ls = _rigRoot.localScale;
-            _rigRoot.localScale = new Vector3(ls.x * (1f + 0.25f * c), ls.y * (1f - 0.8f * c), ls.z);
+            // 形体：立绘是一张平面，压扁 / 塌缩会像纸片倒下，所以只做等比例收缩：
+            // 灼烧期微微缩小，最后 15% 快速缩没，同时 EnemyActor 在原地炸出灰烬盖住消失瞬间
+            float shrink = k < 0.85f ? 1f - 0.1f * (k / 0.85f) : Mathf.Lerp(0.9f, 0.35f, Mathf.SmoothStep(0f, 1f, (k - 0.85f) / 0.15f));
+            _rigRoot.localScale *= shrink;
             float shake = (1f - k) * 0.012f * H;
             _rigRoot.localPosition += new Vector3(Mathf.Sin(_deathT * 71f) * shake, 0f, 0f);
         }
