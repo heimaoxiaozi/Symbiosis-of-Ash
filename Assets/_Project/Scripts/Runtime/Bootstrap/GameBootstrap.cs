@@ -60,6 +60,7 @@ namespace SOA.Runtime
             if (characterSpriteRegistry != null) CharacterSpriteRegistry.Current = characterSpriteRegistry;
             Application.targetFrameRate = targetFrameRate;
             Screen.orientation = ScreenOrientation.Portrait;
+            if (GetComponent<DamageEdgeFlash>() == null) gameObject.AddComponent<DamageEdgeFlash>();   // 小队挨打的屏幕红边
             StartCoroutine(ConfigLoader.LoadAll(OnLoaded, err => Debug.LogError("[SOA] " + err)));
         }
 

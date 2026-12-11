@@ -113,9 +113,12 @@ namespace SOA.Runtime
         /// <summary>场上启用中的伙伴（CoverLineFitter 等表现层用，免去 FindObjectsByType 全场扫描）。</summary>
         public static readonly System.Collections.Generic.List<CompanionAgent> Active = new System.Collections.Generic.List<CompanionAgent>();
 
-        void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+        void OnEnable() { if (!Active.Contains(this)) Active.Add(this); CombatFeedbackBus.SquadHitRequested += OnSquadHit; }
 
-        void OnDisable() { Active.Remove(this); _burstSkill.Unbind(); }
+        // 小队挨打时队友也一起受击泛白 / 错位回弹（原来只有主角抖，旁边两人毫无反应）
+        void OnSquadHit(float severity) => View?.TriggerHit();
+
+        void OnDisable() { Active.Remove(this); _burstSkill.Unbind(); CombatFeedbackBus.SquadHitRequested -= OnSquadHit; }
 
         /// <summary>伙伴担当的 Burst 段（铁证 I 破盾重击 / 泣环 II 紫电环刃群控爆裂）：数值走 Core BurstSkillRules。</summary>
         void OnBurstStage(BurstStageAdvanced evt)

@@ -66,6 +66,10 @@ namespace SOA.Runtime
             CameraShakeRequested?.Invoke(intensity, duration);
         }
 
+        /// <summary>小队 / 掩体挨了一下（severity 0~1）：屏幕红边闪、全队受击抖动、掩体泛红。</summary>
+        public static event Action<float> SquadHitRequested;
+        public static void RaiseSquadHit(float severity) => SquadHitRequested?.Invoke(Mathf.Clamp01(severity));
+
         public static void RaiseHitStop(float duration)
         {
             HitStopRequested?.Invoke(duration);

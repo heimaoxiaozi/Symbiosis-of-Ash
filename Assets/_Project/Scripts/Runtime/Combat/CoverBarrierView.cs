@@ -52,7 +52,11 @@ namespace SOA.Runtime
         bool _restCaptured;
 
         SpriteRenderer[] Targets => blocks != null && blocks.Length > 0 ? blocks : (target != null ? new[] { target } : System.Array.Empty<SpriteRenderer>());
-        float _lastDurability = -1f, _shake;
+        float _lastDurability = -1f, _shake, _hitFlash;
+        [Tooltip("每次掉耐久至少抖这么多（米）：大掩体每下只掉 2~4%，按比例算几乎看不出来")]
+        [SerializeField] float hitShakeMin = 0.05f;
+        [Tooltip("受击泛色（短促一闪）")]
+        [SerializeField] Color hitFlashColor = new Color(1f, 0.42f, 0.3f, 1f);
 
         void Awake()
         {
@@ -74,10 +78,20 @@ namespace SOA.Runtime
             {
                 float d = cover.Durability;
                 if (_lastDurability >= 0f && d < _lastDurability - 1e-3f && cover.Max > 0f)
-                    _shake = Mathf.Max(_shake, Mathf.Min(shakeMax, (_lastDurability - d) / cover.Max * 100f * shakePerPercent));
+                {
+                    _shake = Mathf.Max(_shake, Mathf.Max(hitShakeMin, Mathf.Min(shakeMax, (_lastDurability - d) / cover.Max * 100f * shakePerPercent)));
+                    _hitFlash = 1f;
+                }
                 _lastDurability = d;
             }
             _shake = Mathf.MoveTowards(_shake * Mathf.Exp(-shakeDecay * Time.deltaTime), 0f, Time.deltaTime * 0.02f);
+            float prevFlash = _hitFlash;
+            _hitFlash = Mathf.MoveTowards(_hitFlash, 0f, Time.deltaTime / 0.22f);
+            if (_hitFlash > 0f || prevFlash > 0f)
+            {
+                var col = Color.Lerp(Color.white, hitFlashColor, _hitFlash * _hitFlash);
+                for (int i = 0; i < ts.Length; i++) if (ts[i] != null) ts[i].color = col;
+            }
             float t = Time.time;
             for (int i = 0; i < ts.Length; i++)
             {

@@ -308,6 +308,7 @@ namespace SOA.Runtime
             // 受击震动只作用于受击者自身（BillboardSpriteView 的整体微抖 + 微后坐），不再震镜头：
             // 镜头一震，近处掩体相对远景的视差位移最大，看起来像“人挨打、掩体跟着抖”。掩体只在自身耐久下降时抖。
             CombatFeedbackBus.RaiseHitStop(0.03f);
+            CombatFeedbackBus.RaiseSquadHit(damage / 40f);   // 屏幕红边 + 全队一抖 + 掩体泛红：不用盯血条也知道挨打了
             s.Burst.AddGauge(damage * Fire.burstGainOnHit);
             CombatFeedbackBus.RaiseDamagePopup(transform.position + Vector3.up * 1.8f, damage, false, true);
             var outcome = s.DamagePlayer(damage, out var sacrificed); // Cover 态由掩体血条承伤

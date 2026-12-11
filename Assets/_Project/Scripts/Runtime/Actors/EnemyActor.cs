@@ -421,7 +421,7 @@ namespace SOA.Runtime
         {
             if (s_cover == null) s_cover = FindAnyObjectByType<CoverLineFitter>();
             float z = s_cover != null ? s_cover.WallZ + 0.25f : _player.transform.position.z + 0.9f;
-            float y = s_cover != null ? Mathf.Max(0.4f, s_cover.WallTop * 0.7f) : 0.8f;
+            float y = s_cover != null ? Mathf.Max(0.5f, s_cover.WallTop * 0.95f) : 0.9f;   // 打在墙顶：低处会被蹲在后面的三人身体挡住，看不到命中
             return new Vector3(Mathf.Clamp(transform.position.x, -2.4f, 2.4f), y, z);
         }
 
@@ -474,7 +474,10 @@ namespace SOA.Runtime
                 if (_player == null) return;
                 _player.ReceiveHit(dmg);   // Core：Cover 全额由掩体承受；Aiming 按 cover.aimingAbsorbRatio 分担（小队挨打不再喷血，用户要求）
                 if (IsBoss || isElite) VfxLibrary.Play(VfxKey.ClawRend, impact + Vector3.up * 0.9f - CamForward() * 0.4f, IsBoss ? 1.5f : 1f);   // 首领 / 精英：血红撕裂交叉爪痕
-                WeaponFx.HitBurst(impact, Style == MonsterAttackStyle.Spit ? FxTint(new Color(1f, 0.6f, 0.25f, 1f)) : new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 1.6f : 0.8f, 0.2f);
+                // 命中闪光：一大一小两层亮橙爆闪，比原来大近一倍，确保在墙顶露得出来
+                WeaponFx.HitBurst(impact, new Color(1f, 0.92f, 0.7f, 1f), IsBoss ? 2.4f : isElite ? 1.8f : 1.4f, 0.12f);
+                WeaponFx.HitBurst(impact, Style == MonsterAttackStyle.Spit ? FxTint(new Color(1f, 0.6f, 0.25f, 1f)) : new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 2.6f : isElite ? 1.9f : 1.5f, 0.28f);
+                WeaponFx.ImpactRing(impact, new Color(1f, 0.55f, 0.2f, 0.85f), IsBoss ? 1.8f : 1.1f, 0.25f);
                 // 掩体被打的实感：水泥碎块飞溅 + 灰尘（首领 / 精英更多更猛）
                 WeaponFx.Debris(impact, new Color(0.62f, 0.6f, 0.56f, 1f), IsBoss ? 18 : isElite ? 12 : 7, IsBoss ? 2.2f : 1.3f, IsBoss ? 1.5f : 1f);
                 VfxLibrary.Play(VfxKey.CoverHit, impact + Vector3.forward * 0.4f, IsBoss ? 1.6f : isElite ? 1.2f : 0.9f);
