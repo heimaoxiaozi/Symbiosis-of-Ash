@@ -209,9 +209,9 @@
       "nameZh": "一区·锈蚀高架",
       "clearCondition": "BossDefeated",
       "waves": [
-        { "waveId": "w1", "trigger": "Immediate", "formation": "Arc", "spawnStagger": 0.25, "depthBias": 0.55, "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 4 } ] },
-        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "formation": "Flank", "spawnStagger": 0.3, "depthBias": 0.5, "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 2 }, { "monsterId": "mob_rust_brute", "count": 1 } ] },
-        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_rust_tyrant", "count": 1 } ] }
+        { "waveId": "w1", "trigger": "Immediate", "isElite": true, "formation": "Arc", "spawnStagger": 0.25, "depthBias": 0.55, "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 4 }, { "monsterId": "mob_rust_brute", "count": 1 } ] },
+        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "formation": "Flank", "spawnStagger": 0.3, "depthBias": 0.5, "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 4 }, { "monsterId": "mob_rust_brute", "count": 2 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_rust_tyrant", "count": 1 }, { "monsterId": "mob_rust_ghoul", "count": 2 }, { "monsterId": "mob_rust_brute", "count": 1 } ] }
       ],
       "completionDropTableId": ""
     },
@@ -221,9 +221,9 @@
       "nameZh": "二区·孢子大教堂",
       "clearCondition": "BossDefeated",
       "waves": [
-        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_spore_wretch", "count": 5 } ] },
-        { "waveId": "w2", "trigger": "AfterDelay", "spawnDelay": 4, "isElite": true, "monsters": [ { "monsterId": "mob_spore_zealot", "count": 2 } ] },
-        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_spore_bishop", "count": 1 } ] }
+        { "waveId": "w1", "trigger": "Immediate", "isElite": true, "monsters": [ { "monsterId": "mob_spore_wretch", "count": 4 }, { "monsterId": "mob_spore_zealot", "count": 1 } ] },
+        { "waveId": "w2", "trigger": "AfterDelay", "spawnDelay": 4, "isElite": true, "monsters": [ { "monsterId": "mob_spore_wretch", "count": 4 }, { "monsterId": "mob_spore_zealot", "count": 2 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_spore_bishop", "count": 1 }, { "monsterId": "mob_spore_wretch", "count": 2 }, { "monsterId": "mob_spore_zealot", "count": 1 } ] }
       ]
     },
     {
@@ -232,9 +232,9 @@
       "nameZh": "三区·地铁黄泉",
       "clearCondition": "BossDefeated",
       "waves": [
-        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_subway_shade", "count": 5 } ] },
-        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "monsters": [ { "monsterId": "mob_subway_reaver", "count": 2 } ] },
-        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_subway_warden", "count": 1 } ] }
+        { "waveId": "w1", "trigger": "Immediate", "isElite": true, "monsters": [ { "monsterId": "mob_subway_shade", "count": 4 }, { "monsterId": "mob_subway_reaver", "count": 1 } ] },
+        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "monsters": [ { "monsterId": "mob_subway_shade", "count": 4 }, { "monsterId": "mob_subway_reaver", "count": 2 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_subway_warden", "count": 1 }, { "monsterId": "mob_subway_shade", "count": 2 }, { "monsterId": "mob_subway_reaver", "count": 1 } ] }
       ]
     },
     {
@@ -243,9 +243,9 @@
       "nameZh": "四区·酸蚀熔铸厂",
       "clearCondition": "BossDefeated",
       "waves": [
-        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_foundry_drone", "count": 6 } ] },
-        { "waveId": "w2", "trigger": "AfterDelay", "spawnDelay": 5, "isElite": true, "monsters": [ { "monsterId": "mob_foundry_golem", "count": 2 } ] },
-        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_foundry_colossus", "count": 1 } ] }
+        { "waveId": "w1", "trigger": "Immediate", "isElite": true, "monsters": [ { "monsterId": "mob_foundry_drone", "count": 4 }, { "monsterId": "mob_foundry_golem", "count": 1 } ] },
+        { "waveId": "w2", "trigger": "AfterDelay", "spawnDelay": 5, "isElite": true, "monsters": [ { "monsterId": "mob_foundry_drone", "count": 4 }, { "monsterId": "mob_foundry_golem", "count": 2 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_foundry_colossus", "count": 1 }, { "monsterId": "mob_foundry_drone", "count": 2 }, { "monsterId": "mob_foundry_golem", "count": 1 } ] }
       ]
     },
     {
@@ -254,9 +254,9 @@
       "nameZh": "五区·黑日尖塔",
       "clearCondition": "BossDefeated",
       "waves": [
-        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_spire_acolyte", "count": 6 } ] },
-        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "monsters": [ { "monsterId": "mob_spire_herald", "count": 3 } ] },
-        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_black_sun_herald", "count": 1 } ] }
+        { "waveId": "w1", "trigger": "Immediate", "isElite": true, "monsters": [ { "monsterId": "mob_spire_acolyte", "count": 4 }, { "monsterId": "mob_spire_herald", "count": 1 } ] },
+        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "monsters": [ { "monsterId": "mob_spire_acolyte", "count": 4 }, { "monsterId": "mob_spire_herald", "count": 2 } ] },
+        { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "monsters": [ { "monsterId": "boss_black_sun_herald", "count": 1 }, { "monsterId": "mob_spire_acolyte", "count": 2 }, { "monsterId": "mob_spire_herald", "count": 1 } ] }
       ]
     },
     {
@@ -266,11 +266,11 @@
       "clearCondition": "BossDefeated",
       "waves": [
         { "waveId": "w1", "trigger": "Immediate", "isElite": true, "formation": "Arc", "spawnStagger": 0.25, "depthBias": 0.6,
-          "monsters": [ { "monsterId": "enemy_crawler", "count": 4 }, { "monsterId": "enemy_bonecarapace", "count": 1 } ] },
-        { "waveId": "w2", "trigger": "OnPreviousCleared", "formation": "Flank", "spawnStagger": 0.3, "depthBias": 0.5,
-          "monsters": [ { "monsterId": "enemy_boneflyer", "count": 2 }, { "monsterId": "enemy_crawler", "count": 3 } ] },
+          "monsters": [ { "monsterId": "enemy_crawler", "count": 3 }, { "monsterId": "enemy_boneflyer", "count": 1 }, { "monsterId": "enemy_bonecarapace", "count": 1 } ] },
+        { "waveId": "w2", "trigger": "OnPreviousCleared", "isElite": true, "formation": "Flank", "spawnStagger": 0.3, "depthBias": 0.5,
+          "monsters": [ { "monsterId": "enemy_crawler", "count": 2 }, { "monsterId": "enemy_boneflyer", "count": 2 }, { "monsterId": "enemy_bonecarapace", "count": 2 } ] },
         { "waveId": "w3", "trigger": "OnPreviousCleared", "isBoss": true, "formation": "Column", "spawnStagger": 0.4, "depthBias": 0.65,
-          "monsters": [ { "monsterId": "boss_devourer", "count": 1 }, { "monsterId": "enemy_crawler", "count": 2 } ] }
+          "monsters": [ { "monsterId": "boss_devourer", "count": 1 }, { "monsterId": "enemy_crawler", "count": 2 }, { "monsterId": "enemy_boneflyer", "count": 1 }, { "monsterId": "enemy_bonecarapace", "count": 1 } ] }
       ],
       "completionDropTableId": ""
     },
@@ -282,8 +282,8 @@
       "clearCondition": "SurviveDuration",
       "clearDuration": 60,
       "waves": [
-        { "waveId": "w1", "trigger": "Immediate", "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 3 } ] },
-        { "waveId": "w2", "trigger": "AfterDelay", "spawnDelay": 8, "isElite": true, "monsters": [ { "monsterId": "mob_rust_brute", "count": 1 } ] }
+        { "waveId": "w1", "trigger": "Immediate", "isElite": true, "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 4 }, { "monsterId": "mob_rust_brute", "count": 1 } ] },
+        { "waveId": "w2", "trigger": "AfterDelay", "spawnDelay": 8, "isElite": true, "monsters": [ { "monsterId": "mob_rust_ghoul", "count": 4 }, { "monsterId": "mob_rust_brute", "count": 2 } ] }
       ],
       "completionDropTableId": "dt_outpost_completion"
     }

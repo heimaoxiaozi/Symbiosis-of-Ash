@@ -31,6 +31,34 @@ namespace SOA.Tests
         }
 
         [Test]
+        public void EveryWave_HasEveryNonBossMonster_AndElites_BossOnlyInBossWave()
+        {
+            // 用户要求：每场都有几只精英；同一遭遇里出现的每种怪（王除外）每一波都要有；王只在王波
+            var db = TestConfig.Load();
+            foreach (var enc in db.Raw.encounters)
+            {
+                var kinds = new HashSet<string>();
+                foreach (var w in enc.waves)
+                    foreach (var m in w.monsters)
+                        if (db.Monster(m.monsterId).rank != MonsterRank.Boss) kinds.Add(m.monsterId);
+                int elites = 0;
+                foreach (var w in enc.waves)
+                {
+                    var here = new HashSet<string>();
+                    foreach (var m in w.monsters)
+                    {
+                        var rank = db.Monster(m.monsterId).rank;
+                        if (rank == MonsterRank.Boss) Assert.That(w.isBoss, Is.True, $"{enc.encounterId}/{w.waveId}: 王只能在王波");
+                        else here.Add(m.monsterId);
+                        if (rank == MonsterRank.Elite) elites += m.count;
+                    }
+                    foreach (var k in kinds) Assert.That(here.Contains(k), Is.True, $"{enc.encounterId}/{w.waveId} 缺少 {k}");
+                }
+                Assert.That(elites, Is.GreaterThanOrEqualTo(2), $"{enc.encounterId}: 每场至少要有几只精英");
+            }
+        }
+
+        [Test]
         public void BossWaves_ReferenceExistingBossMonsters_AndOrganDrops()
         {
             var db = TestConfig.Load();

@@ -139,9 +139,37 @@ namespace SOA.Tests
                 if (a.rig == null) continue;
                 Assert.That(a.rig.coverScale, Is.InRange(0.8f, 1.5f), $"{a.key}: rig.coverScale 超出合理范围");
             }
-            // 铁证的蹲伏图是全身蹲姿、人物只占画面下 78%（待机越肩图占 94%）：放大到与瞄准时接近（用户要求）
-            Assert.That(db.Art("ironjaw").rig.coverScale, Is.GreaterThan(1.1f));
+            // 铁证新造型（2026-12-11）：正面蹲伏图与背面待机图人物比例一致，不再放大
+            Assert.That(db.Art("ironjaw").rig.coverScale, Is.EqualTo(1f));
             Assert.That(db.Art("ash").rig.coverScale, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void ChestRig_InsideImage_AndAshHasStandbyFrontPose()
+        {
+            var db = TestConfig.Load();
+            foreach (var a in db.Raw.art)
+            {
+                var c = a.rig?.chest;
+                if (c == null) continue;
+                Assert.That(c.rect, Has.Length.EqualTo(4), $"{a.key}: rig.chest.rect 需要 4 个数");
+                Assert.That(c.pivot, Has.Length.EqualTo(2), $"{a.key}: rig.chest.pivot 需要 2 个数");
+                Assert.That(c.rect[0] >= 0f && c.rect[1] >= 0f && c.rect[0] + c.rect[2] <= 1f && c.rect[1] + c.rect[3] <= 1f, Is.True, $"{a.key}: rig.chest.rect 超出图片");
+                Assert.That(c.rect[2] > 0f && c.rect[3] > 0f, Is.True, $"{a.key}: rig.chest.rect 宽高需 > 0");
+            }
+            foreach (var a in db.Raw.art)
+                foreach (var part in new[] { a.rig?.cape, a.rig?.capeFront })
+                {
+                    if (part == null) continue;
+                    Assert.That(part.rect, Has.Length.EqualTo(4), $"{a.key}: 披风 rect 需要 4 个数");
+                    Assert.That(part.pivot, Has.Length.EqualTo(2), $"{a.key}: 披风 pivot 需要 2 个数");
+                    Assert.That(part.rect[0] >= 0f && part.rect[1] >= 0f && part.rect[0] + part.rect[2] <= 1f && part.rect[1] + part.rect[3] <= 1f, Is.True, $"{a.key}: 披风 rect 超出图片");
+                }
+            Assert.That(db.Art("ash").rig.cape, Is.Not.Null, "烬的披风要飘（用户要求）");
+            // 用户要求：没有敌人时烬转正面待命（与蹲伏同一张正面图），正面图里胸部会弹
+            var ash = db.Art("ash");
+            Assert.That(ash.standbySprite, Is.EqualTo(ash.coverSprite));
+            Assert.That(ash.rig.chest, Is.Not.Null);
         }
 
         [Test]
@@ -222,7 +250,8 @@ namespace SOA.Tests
                 foreach (var (field, rel) in new[] { ("projectileSprite", a.projectileSprite), ("coverSprite", a.coverSprite),
                                                       ("attackSprite", a.attackSprite), ("burstSprite", a.burstSprite), ("hitVfxSprite", a.hitVfxSprite),
                                                       ("moveSideSprite", a.moveSideSprite), ("moveSideMirrorSprite", a.moveSideMirrorSprite),
-                                                      ("telegraphSprite", a.telegraphSprite), ("staggerSprite", a.staggerSprite) })
+                                                      ("telegraphSprite", a.telegraphSprite), ("staggerSprite", a.staggerSprite),
+                                                      ("standbySprite", a.standbySprite) })
                     if (!string.IsNullOrEmpty(rel))
                         Assert.That(File.Exists(Path.Combine(root, rel)), Is.True, $"{a.key} {field} 不存在：{rel}");
             }

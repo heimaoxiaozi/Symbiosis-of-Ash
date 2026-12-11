@@ -248,11 +248,12 @@ namespace SOA.Runtime
                 if (e != null) VfxLibrary.Play(VfxKey.ChakramHit, e.AimPoint, Mathf.Clamp(e.ViewHeight / 4f, 0.8f, 2f));
                 onHit?.Invoke(e);
             };
-            if (!_chakram.Throw(MuzzlePos, target, zapHit, speedScale, () => _mount?.SetHandEmpty(false), HoldPos)) return false;
+            // 接住飞回的环刃：换回持刃图，臀部再颠一下（投掷类出手间隔长，只颠出手那一下几乎看不到）
+            if (!_chakram.Throw(MuzzlePos, target, zapHit, speedScale, () => { _mount?.SetHandEmpty(false); _mount?.AttackBeat(1f); }, HoldPos)) return false;
             {
                 _mount?.SetHandEmpty(true);                     // 出手瞬间：本体切空手挥掷姿态，手心只留紫电残光
                 Sfx.Play(SfxId.ChakramThrow, 0.8f);
-                _mount?.AttackBeat(0.9f);
+                _mount?.AttackBeat(1.3f);                       // 掷出那一下：整个身体往前送，臀部重重颠一下（≥1 走长回弹）
                 CombatFeedbackBus.RaiseRecoil(transform, heavy); // 挥掷节奏回弹
                 WeaponFx.HitBurst(MuzzlePos(), new Color(0.75f, 0.45f, 1f, 0.9f), chakramSize * 0.55f, 0.16f);
             }

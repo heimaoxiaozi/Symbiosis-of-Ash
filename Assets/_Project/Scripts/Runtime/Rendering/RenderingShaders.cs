@@ -19,7 +19,7 @@ namespace SOA.Runtime
         public Shader lit;
         [Tooltip("不受光的纯色部件、地面标记（URP: Universal Render Pipeline/Unlit；内置管线: Unlit/Color）")]
         public Shader unlit;
-        [Tooltip("飘字等 Sprite（URP: Universal Render Pipeline/Unlit；内置管线: Sprites/Default）")]
+        [Tooltip("飘字 / 粒子 / 电弧等带透明度的贴图：两种管线都用 Sprites/Default（URP/Unlit 默认不透明，会变白方块）")]
         public Shader sprite;
         [Tooltip("变体保留材质：与运行时立绘材质同一组关键字（Cutout + 自发光 + 关高光 / 反射），被本资源引用后打包不会剔除这些 Shader 变体")]
         public Material[] keepVariants;
@@ -39,7 +39,7 @@ namespace SOA.Runtime
             "Universal Render Pipeline/Unlit", "Unlit/Color", "Standard");
 
         public static Shader Sprite => Pick(RenderingShaders.Current != null ? RenderingShaders.Current.sprite : null,
-            "Universal Render Pipeline/Unlit", "Sprites/Default");
+            "Sprites/Default", "Universal Render Pipeline/Particles/Unlit");
 
         static Shader Pick(Shader assigned, params string[] fallbacks)
         {

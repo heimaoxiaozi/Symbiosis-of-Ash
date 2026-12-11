@@ -195,6 +195,47 @@ namespace SOA.Runtime
         [Tooltip("爆发光环颜色（缺省按角色：烬金橙 / 铁证熔岩橙 / 泣环紫电）")]
         [SerializeField] Color burstAuraColor = new Color(0f, 0f, 0f, 0f);
 
+        [Header("待机生命感（小队）")]
+        [Tooltip("呼吸时胸腔起伏：躯干纵向缩放幅度（0 = 关闭）")]
+        [Range(0f, 0.04f)] [SerializeField] float chestBreathScale = 0.014f;
+        [Tooltip("重心慢换：臀部左右摆角（度），像站久了在两条腿之间换重心")]
+        [Range(0f, 5f)] [SerializeField] float weightShiftDegrees = 1.6f;
+        [Tooltip("重心慢换的周期（秒）")]
+        [Range(1f, 12f)] [SerializeField] float weightShiftPeriod = 4.6f;
+        [Tooltip("躯干对重心摆动的反向补偿比例（腰扭、肩稳）")]
+        [Range(0f, 1f)] [SerializeField] float weightShiftCounter = 0.45f;
+
+        [Header("胸部弹跳（正面姿态图：蹲伏 / 待命；需 art.json rig.chest）")]
+        [Tooltip("总开关")]
+        [SerializeField] bool chestBounce = true;
+        [Tooltip("弹簧刚度：越大抖得越快")]
+        [Range(20f, 600f)] [SerializeField] float chestStiffness = 150f;
+        [Tooltip("弹簧阻尼：越小晃得越久（欠阻尼 = 会回弹几下）")]
+        [Range(1f, 40f)] [SerializeField] float chestDamping = 5f;
+        [Tooltip("位移上限（占身高比例）")]
+        [Range(0f, 0.05f)] [SerializeField] float chestMaxOffset = 0.03f;
+        [Tooltip("跟随呼吸的起伏（占身高比例）：弹簧追着呼吸走，自然带一点滞后和回弹")]
+        [Range(0f, 0.02f)] [SerializeField] float chestBreathFollow = 0.009f;
+        [Tooltip("蹲下 / 转入待命 / 受击时的冲量")]
+        [Range(0f, 3f)] [SerializeField] float chestImpulse = 2.2f;
+        [Tooltip("位移时的压扁 / 拉伸比例")]
+        [Range(0f, 6f)] [SerializeField] float chestSquash = 3.2f;
+        [Tooltip("胸部椭圆内满权重的上限")]
+        [Range(0f, 1f)] [SerializeField] float chestMaxWeight = 0.85f;
+
+        [Header("披风飘动（需 art.json rig.cape / rig.capeFront）")]
+        [SerializeField] bool capeFlutter = true;
+        [Tooltip("飘动摆角（度）")]
+        [Range(0f, 20f)] [SerializeField] float capeSwayDegrees = 9f;
+        [Tooltip("飘动频率（次 / 秒）")]
+        [Range(0.1f, 4f)] [SerializeField] float capeSwayFrequency = 0.9f;
+        [Tooltip("尖端随飘动的伸缩（模拟布料被风撑开 / 收回）")]
+        [Range(0f, 0.15f)] [SerializeField] float capeStretch = 0.05f;
+        [Tooltip("蹲起 / 转身 / 受击 / 开火时甩动的冲量（度）")]
+        [Range(0f, 30f)] [SerializeField] float capeKickDegrees = 9f;
+        [Tooltip("披风权重上限")]
+        [Range(0f, 1f)] [SerializeField] float capeMaxWeight = 0.9f;
+
         [Header("网格")]
         [Range(4, 32)] [SerializeField] int gridColumns = 12;
         [Range(4, 40)] [SerializeField] int gridRows = 16;
@@ -204,6 +245,12 @@ namespace SOA.Runtime
         // ---- 运行时 ----
         Transform _ground, _rigRoot, _body, _head, _hand, _footPivot, _footL, _footR, _mutationRoot, _hip;
         Vector3 _hipRest;
+        Transform _chest, _chestH;      // _chest 分躯干的权重；_chestH 分手部骨骼的权重（挂在手下，背面瞄准时跟着手走，不撕扯肩臂）
+        Vector3 _chestRest, _chestHRest;
+        SpringState _chestSpring;
+        bool _standby, _frontPoseShown;
+        Transform _cape, _capeFront;
+        SpringState _capeSpring;
         SpringState _hipSpring;
         SpringState _knockX, _knockY, _squash;   // 受击击退 / 挤压回弹（Core SpringDamper）
         float _burstBlend, _burstPop;
@@ -310,7 +357,16 @@ namespace SOA.Runtime
         void OnDisable()
         {
             GameBootstrap.SessionReady -= OnSessionReady;
-            if (GameBootstrap.Session != null) GameBootstrap.Session.Bus.Unsubscribe<OrganDevoured>(OnOrganDevoured);
+            if (GameBootstrap.Session != null)
+            {
+                var bus = GameBootstrap.Session.Bus;
+                bus.Unsubscribe<OrganDevoured>(OnOrganDevoured);
+                bus.Unsubscribe<EncounterStarted>(OnEncounterStarted);
+                bus.Unsubscribe<WaveStarted>(OnWaveStarted);
+                bus.Unsubscribe<WaveCleared>(OnWaveCleared);
+                bus.Unsubscribe<EncounterCompleted>(OnEncounterCompleted);
+                bus.Unsubscribe<EncounterFailed>(OnEncounterFailed);
+            }
         }
 
         void OnDestroy()
@@ -323,6 +379,30 @@ namespace SOA.Runtime
         {
             s.Bus.Unsubscribe<OrganDevoured>(OnOrganDevoured);
             s.Bus.Subscribe<OrganDevoured>(OnOrganDevoured);
+            s.Bus.Unsubscribe<EncounterStarted>(OnEncounterStarted); s.Bus.Subscribe<EncounterStarted>(OnEncounterStarted);
+            s.Bus.Unsubscribe<WaveStarted>(OnWaveStarted); s.Bus.Subscribe<WaveStarted>(OnWaveStarted);
+            s.Bus.Unsubscribe<WaveCleared>(OnWaveCleared); s.Bus.Subscribe<WaveCleared>(OnWaveCleared);
+            s.Bus.Unsubscribe<EncounterCompleted>(OnEncounterCompleted); s.Bus.Subscribe<EncounterCompleted>(OnEncounterCompleted);
+            s.Bus.Unsubscribe<EncounterFailed>(OnEncounterFailed); s.Bus.Subscribe<EncounterFailed>(OnEncounterFailed);
+        }
+
+        // 待命：场上没有活着的敌人（开场前 / 波次之间 / 遭遇结束）。只有小队显示待命图。
+        void OnEncounterStarted(EncounterStarted e) => SetStandby(true);
+        void OnWaveStarted(WaveStarted e) => SetStandby(false);
+        void OnWaveCleared(WaveCleared e) => SetStandby(true);
+        void OnEncounterCompleted(EncounterCompleted e) => SetStandby(true);
+        void OnEncounterFailed(EncounterFailed e) => SetStandby(true);
+
+        void SetStandby(bool on)
+        {
+            if (faction == ActorFaction.Enemy || _standby == on) return;
+            _standby = on;
+            if (!_built) return;
+            Squash(on ? 0.3f : -0.25f);   // 转身那一拍挤压回弹，把换图藏进动作里
+            KickHip(0.5f);
+            KickChest(on ? 1f : 0.6f);
+            KickCape(on ? 0.8f : -0.8f);
+            UpdatePoseTexture();
         }
 
         // ======================= IActorView =======================
@@ -379,6 +459,7 @@ namespace SOA.Runtime
         {
             _attackT = 0f;
             KickHip(1f);
+            KickCape(0.12f);
             // 越肩纵深交火：出招不再按目标左右翻转立绘（CLAUDE.md 红线 3 “不做横向翻转”），
             // 朝向只由准星安全扇形偏转（PlayerActor.UpdateAim）驱动。需要显式朝向时仍可调用 SetFacing。
         }
@@ -429,6 +510,8 @@ namespace SOA.Runtime
             _knockX = SpringDamper.Kick(_knockX, hitKnockImpulse * 0.45f * _jitterSigns.x);
             _knockY = SpringDamper.Kick(_knockY, -hitKnockImpulse);
             Squash(0.5f);
+            KickChest(0.7f);
+            KickCape(0.6f);
         }
 
         /// <summary>挤压回弹冲量（落地 / 重击 / 受击）：正值 = 压扁，负值 = 拉长。</summary>
@@ -547,6 +630,14 @@ namespace SOA.Runtime
             var hipCenter = _rig.hasHip ? _rig.hip.pivot : new Vector2(0.5f, hipBandCenter);
             _hip = NewPivot("HipPivot", _body, ToLocal(hipCenter) - _body.localPosition);
             _hipRest = _hip.localPosition;
+            // 胸部骨骼：只在显示正面姿态图（蹲伏 / 待命）时驱动；UV 以正面图为准
+            var chestCenter = _rig.hasChest ? _rig.chest.pivot : _rig.bodyPivot;
+            _chest = NewPivot("ChestPivot", _body, ToLocal(chestCenter) - _body.localPosition);
+            _chestRest = _chest.localPosition;
+            _chestH = NewPivot("ChestPivotH", _hand, ToLocal(chestCenter) - ToLocal(_rig.hand.pivot));
+            _chestHRest = _chestH.localPosition;
+            _cape = NewPivot("CapePivot", _body, ToLocal(_rig.hasCape ? _rig.cape.pivot : _rig.bodyPivot) - _body.localPosition);
+            _capeFront = NewPivot("CapeFrontPivot", _body, ToLocal(_rig.hasCapeFront ? _rig.capeFront.pivot : _rig.bodyPivot) - _body.localPosition);
             _bodyRest = _body.localPosition; _headRest = _head.localPosition; _handRest = _hand.localPosition;
             _footLRest = _footL.localPosition; _footRRest = _footR.localPosition;
 
@@ -554,7 +645,7 @@ namespace SOA.Runtime
             var meshGo = new GameObject("BodySprite");
             meshGo.transform.SetParent(_rigRoot, false);
             _smr = meshGo.AddComponent<SkinnedMeshRenderer>();
-            var bones = new[] { _body, _head, _hand, _footL, _footR, _hip };
+            var bones = new[] { _body, _head, _hand, _footL, _footR, _hip, _chest, _chestH, _cape, _capeFront };
             _mesh = BuildSkinnedMesh(crop, bones, meshGo.transform);
             _smr.sharedMesh = _mesh;
             _smr.bones = bones;
@@ -742,6 +833,7 @@ namespace SOA.Runtime
             // 投掷物在空中时不用掩体图（掩体图里手持环刃 → 会与飞行环刃同时出现两把），保持空手图随整体下沉
             bool weaponAway = _handEmpty && _rig.attackTexture != null;
             if (_coverBlend > 0.45f && _rig.coverTexture != null && !weaponAway) { want = _rig.coverTexture; _poseRig = 0f; }
+            else if (_standby && !attack && !burst && _rig.standbyTexture != null) { want = _rig.standbyTexture; _poseRig = 0f; }   // 待命（场上无敌人）
             else if (burst && _rig.burstTexture != null) { want = _rig.burstTexture; _poseRig = 0f; }
             else if (now < _staggerUntil && _rig.staggerTexture != null) { want = _rig.staggerTexture; _poseRig = 0f; }        // 受击硬直
             else if (_telegraphHeld && _rig.telegraphTexture != null) { want = _rig.telegraphTexture; _poseRig = 0f; }     // 出招前摇预警
@@ -756,6 +848,7 @@ namespace SOA.Runtime
                 var side = _sideState < 0 ? _rig.moveSideTexture : _rig.moveSideMirrorTexture;
                 if (side != null) { want = side; _poseRig = 0f; }
             }
+            _frontPoseShown = want != null && (want == _rig.coverTexture || want == _rig.standbyTexture);
             if (want == _shownTex) return;
             _shownTex = want;
             if (_mat.HasProperty(s_baseMap)) _mat.SetTexture(s_baseMap, want);
@@ -858,9 +951,21 @@ namespace SOA.Runtime
             }
             float bodyShare = 1f - strongest;
             float hipShare = HipWeight(uv) * bodyShare;
-            w.Add(0, bodyShare - hipShare);
+            // 胸部：正面图里胸部可能落在背面图的手部位框里（烬的右胸）→ 手的份额也分一部分给挂在手下的 _chestH
+            float cw = ChestWeight(uv);
+            float chestShare = cw * (bodyShare - hipShare);
+            float bodyLeft = bodyShare - hipShare - chestShare;
+            float capeShare = CapeWeight(uv, false) * bodyLeft;
+            float capeFrontShare = CapeWeight(uv, true) * (bodyLeft - capeShare);
+            float chestHandShare = cw * pw[1];
+            pw[1] -= chestHandShare;
+            w.Add(0, bodyLeft - capeShare - capeFrontShare);
             for (int p = 0; p < 4; p++) if (pw[p] > 0f) w.Add(p + 1, pw[p]);
             if (hipShare > 0f) w.Add(5, hipShare);
+            if (chestShare > 0f) w.Add(6, chestShare);
+            if (chestHandShare > 0f) w.Add(7, chestHandShare);
+            if (capeShare > 0f) w.Add(8, capeShare);
+            if (capeFrontShare > 0f) w.Add(9, capeFrontShare);
             return w.ToBoneWeight();
         }
 
@@ -881,6 +986,55 @@ namespace SOA.Runtime
             return hipMaxWeight * k * k * (3f - 2f * k);
         }
 
+        /// <summary>胸部权重：rig.chest 椭圆内（内 55% 满权重，向外羽化）；没配则 0。</summary>
+        float ChestWeight(Vector2 uv)
+        {
+            if (!ChestBounceActive) return 0f;
+            var r = _rig.chest.rect;
+            if (r.width <= 0f || r.height <= 0f) return 0f;
+            float dx = (uv.x - r.center.x) / (r.width * 0.5f);
+            float dy = (uv.y - r.center.y) / (r.height * 0.5f);
+            float d = Mathf.Sqrt(dx * dx + dy * dy);
+            float k = Mathf.Clamp01((1f - d) / 0.45f);
+            return chestMaxWeight * k * k * (3f - 2f * k);
+        }
+
+        /// <summary>披风权重：区域框（羽化）× 离挂点的距离（尖端 1，系结处 0）。</summary>
+        float CapeWeight(Vector2 uv, bool front)
+        {
+            if (!capeFlutter || _rig == null || faction == ActorFaction.Enemy) return 0f;
+            if (front ? !_rig.hasCapeFront : !_rig.hasCape) return 0f;
+            var part = front ? _rig.capeFront : _rig.cape;
+            var r = part.rect;
+            if (r.width <= 0f || r.height <= 0f) return 0f;
+            float inside = PartWeight(r, uv, partFeather);
+            if (inside <= 0f) return 0f;
+            float far = 0f;
+            far = Mathf.Max(far, Vector2.Distance(part.pivot, new Vector2(r.xMin, r.yMin)));
+            far = Mathf.Max(far, Vector2.Distance(part.pivot, new Vector2(r.xMax, r.yMin)));
+            far = Mathf.Max(far, Vector2.Distance(part.pivot, new Vector2(r.xMin, r.yMax)));
+            far = Mathf.Max(far, Vector2.Distance(part.pivot, new Vector2(r.xMax, r.yMax)));
+            float t = Mathf.Clamp01(Vector2.Distance(uv, part.pivot) / Mathf.Max(0.001f, far));
+            t = Mathf.Clamp01((t - 0.12f) / 0.88f);
+            return capeMaxWeight * inside * t * t * (3f - 2f * t);
+        }
+
+        /// <summary>披风甩动冲量（蹲起 / 转身 / 受击 / 开火）。</summary>
+        public void KickCape(float strength = 1f)
+        {
+            if (!capeFlutter) return;
+            _capeSpring = SpringDamper.Kick(_capeSpring, capeKickDegrees * 12f * strength);
+        }
+
+        bool ChestBounceActive => chestBounce && faction != ActorFaction.Enemy && _rig != null && _rig.hasChest;
+
+        /// <summary>胸部冲量（蹲下 / 转入待命 / 受击）。只在正面姿态图显示时可见。</summary>
+        public void KickChest(float strength = 1f)
+        {
+            if (!ChestBounceActive) return;
+            _chestSpring = SpringDamper.Kick(_chestSpring, -chestImpulse * Mathf.Max(0f, strength));
+        }
+
         /// <summary>臀部带权重：中心 ± 半高内为 hipMaxWeight，向上下羽化到 0（只看高度，整条横带）。</summary>
         float HipBandWeight(float v)
         {
@@ -889,6 +1043,9 @@ namespace SOA.Runtime
             float k = hipBandFeather <= 0f ? (d <= 0f ? 1f : 0f) : Mathf.Clamp01(1f - d / hipBandFeather);
             return hipMaxWeight * k * k * (3f - 2f * k);
         }
+
+        /// <summary>臀部晃动按姿态收敛：蹲伏过渡按 coverBlend；正面姿态图（蹲伏 / 待命）里臀部区域对着的是胯 / 大腿，收到 hipCoverScale。</summary>
+        float HipPoseScale => _frontPoseShown ? hipCoverScale : Mathf.Lerp(1f, hipCoverScale, _coverBlend);
 
         bool HipBounceActive => hipBounce && faction != ActorFaction.Enemy;
 
@@ -1014,6 +1171,8 @@ namespace SOA.Runtime
                 // 换图那一拍给身体一个挤压 / 拉伸，把整图切换“藏”进动作里（蹲下压扁、起身拉长）+ 臀部冲量
                 Squash(coverShown ? 0.45f : -0.35f);
                 KickHip(0.6f);
+                KickChest(coverShown ? 1f : 0.5f);
+                KickCape(coverShown ? 1f : -0.8f);
             }
             _coverShownPrev = coverShown;
             float poseScale = Mathf.Lerp(1f, EffectiveCoverScale, _coverBlend);
@@ -1125,11 +1284,18 @@ namespace SOA.Runtime
                 float ph = _hipBeatT / Mathf.Max(0.01f, _hipBeatDur);
                 float beat = ph < 1f ? _hipBeatAmp * Mathf.Sin(ph * Mathf.PI * 2f) * (1f - ph) : 0f;
                 float hipOff = _hipSpring.value + beat * (_rig != null && _rig.hasHip ? 0.6f : 1f);
-                float amp = hipOff * H * Mathf.Lerp(1f, hipCoverScale, _coverBlend);
+                float amp = hipOff * H * HipPoseScale;
                 _hip.localPosition = _hipRest + new Vector3(-amp * hipBackRatio * _rig.baseFacing, -amp * (1f - hipBackRatio), 0f);
-                float sq = Mathf.Clamp(hipOff * hipSquash + beat * hipBeatSquash, -0.09f, 0.09f) * Mathf.Lerp(1f, hipCoverScale, _coverBlend);
+                float sq = Mathf.Clamp(hipOff * hipSquash + beat * hipBeatSquash, -0.09f, 0.09f) * HipPoseScale;
                 _hip.localScale = new Vector3(1f + sq, 1f - sq, 1f);
             }
+
+            // ---- 待机生命感：重心慢换（只给小队；移动时淡出；整图姿态部位框对不上时收敛）----
+            float shiftK = faction == ActorFaction.Enemy ? 0f : idle * Mathf.Lerp(0.35f, 1f, _poseRig) * (1f - _burstBlend);
+            float weightShift = shiftK > 0f
+                ? Mathf.Sin(t * Mathf.PI * 2f / Mathf.Max(0.5f, weightShiftPeriod) + _breathOffset * 0.7f) * weightShiftDegrees * shiftK
+                : 0f;
+            if (_hip != null) _hip.localRotation = Quaternion.Euler(0f, 0f, weightShift);
 
             // ---- 躯干 ----
             float breath = Mathf.Sin(t * anim.breathFrequency * _tempo * Mathf.PI * 2f + _breathOffset);
@@ -1156,7 +1322,45 @@ namespace SOA.Runtime
             float lungeT = anim.attackReach > 0.0001f ? atkReach / anim.attackReach : 0f;
             float bodyLunge = lungeT * anim.strikeLunge * H * fwd;
             _body.localPosition = _bodyRest + new Vector3(bodyLunge + jO * _jitterSigns.x, bob + jO * _jitterSigns.y, 0f);
-            _body.localRotation = Quaternion.Euler(0f, 0f, bodyAngle + atkBody * fwd + jA * _jitterSigns.z);
+            _body.localRotation = Quaternion.Euler(0f, 0f, bodyAngle + atkBody * fwd + jA * _jitterSigns.z - weightShift * weightShiftCounter);
+            // 胸腔呼吸：吸气时躯干略微拉长、收窄（只给小队；移动时淡出）
+            float chest = faction == ActorFaction.Enemy ? 0f : breath * chestBreathScale * idle;
+            _body.localScale = new Vector3(1f - chest * 0.35f, 1f + chest, 1f);
+
+            // ---- 胸部弹簧：正面姿态图显示时追着呼吸起伏（欠阻尼 → 自然滞后回弹）+ 事件冲量；背面图时归位 ----
+            if (_chest != null)
+            {
+                if (ChestBounceActive && _frontPoseShown)
+                {
+                    float target = breath * chestBreathFollow;
+                    _chestSpring = SpringDamper.Step(_chestSpring, target, chestStiffness, chestDamping, dt);
+                    _chestSpring.value = Mathf.Clamp(_chestSpring.value, -chestMaxOffset, chestMaxOffset);
+                }
+                else _chestSpring = default;
+                float cv = _chestSpring.value;
+                _chest.localPosition = _chestRest + new Vector3(0f, cv * H, 0f);
+                float csq = Mathf.Clamp(cv * chestSquash, -0.08f, 0.08f);
+                var cs = new Vector3(1f - csq * 0.6f, 1f + csq, 1f);
+                _chest.localScale = cs;
+                // 正面姿态时手部骨骼在静止位（_poseRig = 0），_chestH 与 _chest 同步弹；背面时 cv = 0，_chestH 只跟着手走
+                _chestH.localPosition = _chestHRest + new Vector3(0f, cv * H, 0f);
+                _chestH.localScale = cs;
+            }
+
+            // ---- 披风：两个频率叠加的风中摆动 + 事件甩动弹簧；只飘当前显示姿态对应的那块 ----
+            if (_cape != null)
+            {
+                _capeSpring = SpringDamper.Step(_capeSpring, 0f, 70f, 5f, dt);
+                float wph = t * capeSwayFrequency * Mathf.PI * 2f + _breathOffset;
+                float wave = Mathf.Sin(wph) + 0.45f * Mathf.Sin(wph * 2.3f + 1.3f) + 0.2f * Mathf.Sin(wph * 4.1f + 0.4f);
+                float ang = wave * capeSwayDegrees * 0.6f + _capeSpring.value;
+                float stretch = 1f + Mathf.Sin(wph * 1.7f + 0.8f) * capeStretch;
+                bool front = _frontPoseShown;
+                _cape.localRotation = Quaternion.Euler(0f, 0f, front ? 0f : ang);
+                _cape.localScale = front ? Vector3.one : new Vector3(stretch, 1f, 1f);
+                _capeFront.localRotation = Quaternion.Euler(0f, 0f, front ? ang : 0f);
+                _capeFront.localScale = front ? new Vector3(stretch, 1f, 1f) : Vector3.one;
+            }
 
             // ---- 头部：呼吸点头 + 警觉微转 + 移动时朝前注视 + 攻击后仰 / 压低 ----
             float alert = (Mathf.PerlinNoise(t * anim.alertTurnSpeed, _noiseSeed) * 2f - 1f) * anim.alertTurnAngle;

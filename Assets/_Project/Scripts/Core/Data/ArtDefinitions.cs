@@ -66,6 +66,8 @@ namespace SOA.Core.Data
         public string telegraphSprite;
         /// <summary>可选：受击硬直图。起手被打断（韧性削破）时短暂显示。</summary>
         public string staggerSprite;
+        /// <summary>可选：待命整图（场上没有活着的敌人时显示，如波次之间 / 开场前；可与 coverSprite 同一张图）。</summary>
+        public string standbySprite;
 
         /// <summary>可选：命中爆裂特效贴图（如泣环的 VFX/vfx_purple_lightning_burst.png）；为空用程序化爆闪。</summary>
         public string hitVfxSprite;
@@ -112,6 +114,17 @@ namespace SOA.Core.Data
         /// 让蹲下前后人物大小接近。合理范围 0.8 ~ 1.5（ArtConfigTests 校验）。
         /// </summary>
         public float coverScale = 1f;
+        /// <summary>
+        /// 可选：正面姿态图（coverSprite / standbySprite）里胸部的椭圆区域与弹跳中心（UV 以正面图为准）。
+        /// 配了就在显示正面图时让这一块随呼吸、蹲起、受击做弹簧抖动；背面图显示时不动。
+        /// </summary>
+        public RigPartDef chest;
+        /// <summary>
+        /// 可选：披风飘动区域（rect）与挂点（pivot，披风系在肩 / 颈处）。cape 以本体（背面）图为准，capeFront 以正面姿态图为准，
+        /// 只在对应姿态显示时飘；离挂点越远权重越大（披风尖端飘得最多，系结处不动）。
+        /// </summary>
+        public RigPartDef cape;
+        public RigPartDef capeFront;
     }
 
     public class RigPartDef
