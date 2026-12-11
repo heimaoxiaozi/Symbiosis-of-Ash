@@ -8,6 +8,7 @@
 | sfx_cover_hit / sfx_cover_break / sfx_hammer_impact / sfx_slam | rubberduck《75 CC0 breaking / falling / hit sfx》（OpenGameArt），叠加程序合成低频 | CC0 |
 | sfx_hit_flesh / sfx_crit | creature #2 的 slime_07 + 木头闷击 + 合成低频（暴击另叠合成高音“叮”） | CC0 + 自制 |
 | sfx_rifle_shot | The Free Firearm Sound Library（Ben Jaszczak 等，OpenGameArt）AK-47 全自动连发 C_27P：取连发中段一发 + 末发尾音拼接成 0.45 秒，高通 35Hz、低频 +4dB、压缩限幅、转单声道 44.1kHz（替换原 AR-15 D_32P 0.36 秒版本：太短、像玩具枪） | CC0 |
+| sfx_chakram_throw / sfx_zap（泣环扔出 / 命中电击，B 版） | rubberduck《75 CC0 breaking / falling / hit sfx》的 bfh1_metal_hit_01（出鞘“铮”）/ bfh1_metal_hit_02（砍入），叠加程序合成的旋转风声、紫电低鸣、电火花噼啪与低频闷响；生成脚本 `tools/AudioSynth/halo_sfx.py`（替换原纯合成版：哨音 + 薄高频嘶声，像玩具） | CC0 + 自制 |
 | sfx_ui_click / sfx_ui_ready | Kenney UI Pack 2.0（click-a；switch-b + switch-a 叠成充满提示音） | CC0 |
 | 其余 | 程序合成（tools 无，生成脚本见提交 29a207f 说明） | 自制 |
 
