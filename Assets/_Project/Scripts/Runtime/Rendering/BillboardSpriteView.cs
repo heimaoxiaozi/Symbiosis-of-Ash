@@ -985,6 +985,9 @@ namespace SOA.Runtime
             return hipMaxWeight * k * k * (3f - 2f * k);
         }
 
+        /// <summary>臀部晃动按姿态收敛：蹲伏过渡按 coverBlend；正面姿态图（蹲伏 / 待命）里臀部区域对着的是胯 / 大腿，收到 hipCoverScale。</summary>
+        float HipPoseScale => _frontPoseShown ? hipCoverScale : Mathf.Lerp(1f, hipCoverScale, _coverBlend);
+
         bool HipBounceActive => hipBounce && faction != ActorFaction.Enemy;
 
         [Tooltip("每次出手臀部“颠一下”的幅度（占身高比例）：独立于弹簧，一次出手一个完整的下压-回弹，连射时就是与射速同频的晃动")]
@@ -1221,9 +1224,9 @@ namespace SOA.Runtime
                 float ph = _hipBeatT / Mathf.Max(0.01f, _hipBeatDur);
                 float beat = ph < 1f ? _hipBeatAmp * Mathf.Sin(ph * Mathf.PI * 2f) * (1f - ph) : 0f;
                 float hipOff = _hipSpring.value + beat * (_rig != null && _rig.hasHip ? 0.6f : 1f);
-                float amp = hipOff * H * Mathf.Lerp(1f, hipCoverScale, _coverBlend);
+                float amp = hipOff * H * HipPoseScale;
                 _hip.localPosition = _hipRest + new Vector3(-amp * hipBackRatio * _rig.baseFacing, -amp * (1f - hipBackRatio), 0f);
-                float sq = Mathf.Clamp(hipOff * hipSquash + beat * hipBeatSquash, -0.09f, 0.09f) * Mathf.Lerp(1f, hipCoverScale, _coverBlend);
+                float sq = Mathf.Clamp(hipOff * hipSquash + beat * hipBeatSquash, -0.09f, 0.09f) * HipPoseScale;
                 _hip.localScale = new Vector3(1f + sq, 1f - sq, 1f);
             }
 
