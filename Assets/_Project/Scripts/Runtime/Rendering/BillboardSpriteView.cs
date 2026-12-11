@@ -205,6 +205,24 @@ namespace SOA.Runtime
         [Tooltip("躯干对重心摆动的反向补偿比例（腰扭、肩稳）")]
         [Range(0f, 1f)] [SerializeField] float weightShiftCounter = 0.45f;
 
+        [Header("胸部弹跳（正面姿态图：蹲伏 / 待命；需 art.json rig.chest）")]
+        [Tooltip("总开关")]
+        [SerializeField] bool chestBounce = true;
+        [Tooltip("弹簧刚度：越大抖得越快")]
+        [Range(20f, 600f)] [SerializeField] float chestStiffness = 150f;
+        [Tooltip("弹簧阻尼：越小晃得越久（欠阻尼 = 会回弹几下）")]
+        [Range(1f, 40f)] [SerializeField] float chestDamping = 6.5f;
+        [Tooltip("位移上限（占身高比例）")]
+        [Range(0f, 0.05f)] [SerializeField] float chestMaxOffset = 0.016f;
+        [Tooltip("跟随呼吸的起伏（占身高比例）：弹簧追着呼吸走，自然带一点滞后和回弹")]
+        [Range(0f, 0.02f)] [SerializeField] float chestBreathFollow = 0.004f;
+        [Tooltip("蹲下 / 转入待命 / 受击时的冲量")]
+        [Range(0f, 3f)] [SerializeField] float chestImpulse = 1.1f;
+        [Tooltip("位移时的压扁 / 拉伸比例")]
+        [Range(0f, 6f)] [SerializeField] float chestSquash = 2.2f;
+        [Tooltip("胸部椭圆内满权重的上限")]
+        [Range(0f, 1f)] [SerializeField] float chestMaxWeight = 0.85f;
+
         [Header("网格")]
         [Range(4, 32)] [SerializeField] int gridColumns = 12;
         [Range(4, 40)] [SerializeField] int gridRows = 16;
@@ -214,6 +232,10 @@ namespace SOA.Runtime
         // ---- 运行时 ----
         Transform _ground, _rigRoot, _body, _head, _hand, _footPivot, _footL, _footR, _mutationRoot, _hip;
         Vector3 _hipRest;
+        Transform _chest;
+        Vector3 _chestRest;
+        SpringState _chestSpring;
+        bool _standby, _frontPoseShown;
         SpringState _hipSpring;
         SpringState _knockX, _knockY, _squash;   // 受击击退 / 挤压回弹（Core SpringDamper）
         float _burstBlend, _burstPop;
@@ -320,7 +342,16 @@ namespace SOA.Runtime
         void OnDisable()
         {
             GameBootstrap.SessionReady -= OnSessionReady;
-            if (GameBootstrap.Session != null) GameBootstrap.Session.Bus.Unsubscribe<OrganDevoured>(OnOrganDevoured);
+            if (GameBootstrap.Session != null)
+            {
+                var bus = GameBootstrap.Session.Bus;
+                bus.Unsubscribe<OrganDevoured>(OnOrganDevoured);
+                bus.Unsubscribe<EncounterStarted>(OnEncounterStarted);
+                bus.Unsubscribe<WaveStarted>(OnWaveStarted);
+                bus.Unsubscribe<WaveCleared>(OnWaveCleared);
+                bus.Unsubscribe<EncounterCompleted>(OnEncounterCompleted);
+                bus.Unsubscribe<EncounterFailed>(OnEncounterFailed);
+            }
         }
 
         void OnDestroy()
@@ -333,6 +364,29 @@ namespace SOA.Runtime
         {
             s.Bus.Unsubscribe<OrganDevoured>(OnOrganDevoured);
             s.Bus.Subscribe<OrganDevoured>(OnOrganDevoured);
+            s.Bus.Unsubscribe<EncounterStarted>(OnEncounterStarted); s.Bus.Subscribe<EncounterStarted>(OnEncounterStarted);
+            s.Bus.Unsubscribe<WaveStarted>(OnWaveStarted); s.Bus.Subscribe<WaveStarted>(OnWaveStarted);
+            s.Bus.Unsubscribe<WaveCleared>(OnWaveCleared); s.Bus.Subscribe<WaveCleared>(OnWaveCleared);
+            s.Bus.Unsubscribe<EncounterCompleted>(OnEncounterCompleted); s.Bus.Subscribe<EncounterCompleted>(OnEncounterCompleted);
+            s.Bus.Unsubscribe<EncounterFailed>(OnEncounterFailed); s.Bus.Subscribe<EncounterFailed>(OnEncounterFailed);
+        }
+
+        // 待命：场上没有活着的敌人（开场前 / 波次之间 / 遭遇结束）。只有小队显示待命图。
+        void OnEncounterStarted(EncounterStarted e) => SetStandby(true);
+        void OnWaveStarted(WaveStarted e) => SetStandby(false);
+        void OnWaveCleared(WaveCleared e) => SetStandby(true);
+        void OnEncounterCompleted(EncounterCompleted e) => SetStandby(true);
+        void OnEncounterFailed(EncounterFailed e) => SetStandby(true);
+
+        void SetStandby(bool on)
+        {
+            if (faction == ActorFaction.Enemy || _standby == on) return;
+            _standby = on;
+            if (!_built) return;
+            Squash(on ? 0.3f : -0.25f);   // 转身那一拍挤压回弹，把换图藏进动作里
+            KickHip(0.5f);
+            KickChest(on ? 1f : 0.6f);
+            UpdatePoseTexture();
         }
 
         // ======================= IActorView =======================
@@ -439,6 +493,7 @@ namespace SOA.Runtime
             _knockX = SpringDamper.Kick(_knockX, hitKnockImpulse * 0.45f * _jitterSigns.x);
             _knockY = SpringDamper.Kick(_knockY, -hitKnockImpulse);
             Squash(0.5f);
+            KickChest(0.7f);
         }
 
         /// <summary>挤压回弹冲量（落地 / 重击 / 受击）：正值 = 压扁，负值 = 拉长。</summary>
@@ -557,6 +612,10 @@ namespace SOA.Runtime
             var hipCenter = _rig.hasHip ? _rig.hip.pivot : new Vector2(0.5f, hipBandCenter);
             _hip = NewPivot("HipPivot", _body, ToLocal(hipCenter) - _body.localPosition);
             _hipRest = _hip.localPosition;
+            // 胸部骨骼：只在显示正面姿态图（蹲伏 / 待命）时驱动；UV 以正面图为准
+            var chestCenter = _rig.hasChest ? _rig.chest.pivot : _rig.bodyPivot;
+            _chest = NewPivot("ChestPivot", _body, ToLocal(chestCenter) - _body.localPosition);
+            _chestRest = _chest.localPosition;
             _bodyRest = _body.localPosition; _headRest = _head.localPosition; _handRest = _hand.localPosition;
             _footLRest = _footL.localPosition; _footRRest = _footR.localPosition;
 
@@ -564,7 +623,7 @@ namespace SOA.Runtime
             var meshGo = new GameObject("BodySprite");
             meshGo.transform.SetParent(_rigRoot, false);
             _smr = meshGo.AddComponent<SkinnedMeshRenderer>();
-            var bones = new[] { _body, _head, _hand, _footL, _footR, _hip };
+            var bones = new[] { _body, _head, _hand, _footL, _footR, _hip, _chest };
             _mesh = BuildSkinnedMesh(crop, bones, meshGo.transform);
             _smr.sharedMesh = _mesh;
             _smr.bones = bones;
@@ -752,6 +811,7 @@ namespace SOA.Runtime
             // 投掷物在空中时不用掩体图（掩体图里手持环刃 → 会与飞行环刃同时出现两把），保持空手图随整体下沉
             bool weaponAway = _handEmpty && _rig.attackTexture != null;
             if (_coverBlend > 0.45f && _rig.coverTexture != null && !weaponAway) { want = _rig.coverTexture; _poseRig = 0f; }
+            else if (_standby && !attack && !burst && _rig.standbyTexture != null) { want = _rig.standbyTexture; _poseRig = 0f; }   // 待命（场上无敌人）
             else if (burst && _rig.burstTexture != null) { want = _rig.burstTexture; _poseRig = 0f; }
             else if (now < _staggerUntil && _rig.staggerTexture != null) { want = _rig.staggerTexture; _poseRig = 0f; }        // 受击硬直
             else if (_telegraphHeld && _rig.telegraphTexture != null) { want = _rig.telegraphTexture; _poseRig = 0f; }     // 出招前摇预警
@@ -766,6 +826,7 @@ namespace SOA.Runtime
                 var side = _sideState < 0 ? _rig.moveSideTexture : _rig.moveSideMirrorTexture;
                 if (side != null) { want = side; _poseRig = 0f; }
             }
+            _frontPoseShown = want != null && (want == _rig.coverTexture || want == _rig.standbyTexture);
             if (want == _shownTex) return;
             _shownTex = want;
             if (_mat.HasProperty(s_baseMap)) _mat.SetTexture(s_baseMap, want);
@@ -868,9 +929,11 @@ namespace SOA.Runtime
             }
             float bodyShare = 1f - strongest;
             float hipShare = HipWeight(uv) * bodyShare;
-            w.Add(0, bodyShare - hipShare);
+            float chestShare = ChestWeight(uv) * (bodyShare - hipShare);   // 只从躯干份额里分，不抢头 / 手 / 脚
+            w.Add(0, bodyShare - hipShare - chestShare);
             for (int p = 0; p < 4; p++) if (pw[p] > 0f) w.Add(p + 1, pw[p]);
             if (hipShare > 0f) w.Add(5, hipShare);
+            if (chestShare > 0f) w.Add(6, chestShare);
             return w.ToBoneWeight();
         }
 
@@ -889,6 +952,28 @@ namespace SOA.Runtime
             float d = Mathf.Sqrt(dx * dx + dy * dy);
             float k = Mathf.Clamp01((1f - d) / 0.45f);
             return hipMaxWeight * k * k * (3f - 2f * k);
+        }
+
+        /// <summary>胸部权重：rig.chest 椭圆内（内 55% 满权重，向外羽化）；没配则 0。</summary>
+        float ChestWeight(Vector2 uv)
+        {
+            if (!ChestBounceActive) return 0f;
+            var r = _rig.chest.rect;
+            if (r.width <= 0f || r.height <= 0f) return 0f;
+            float dx = (uv.x - r.center.x) / (r.width * 0.5f);
+            float dy = (uv.y - r.center.y) / (r.height * 0.5f);
+            float d = Mathf.Sqrt(dx * dx + dy * dy);
+            float k = Mathf.Clamp01((1f - d) / 0.45f);
+            return chestMaxWeight * k * k * (3f - 2f * k);
+        }
+
+        bool ChestBounceActive => chestBounce && faction != ActorFaction.Enemy && _rig != null && _rig.hasChest;
+
+        /// <summary>胸部冲量（蹲下 / 转入待命 / 受击）。只在正面姿态图显示时可见。</summary>
+        public void KickChest(float strength = 1f)
+        {
+            if (!ChestBounceActive) return;
+            _chestSpring = SpringDamper.Kick(_chestSpring, -chestImpulse * Mathf.Max(0f, strength));
         }
 
         /// <summary>臀部带权重：中心 ± 半高内为 hipMaxWeight，向上下羽化到 0（只看高度，整条横带）。</summary>
@@ -1024,6 +1109,7 @@ namespace SOA.Runtime
                 // 换图那一拍给身体一个挤压 / 拉伸，把整图切换“藏”进动作里（蹲下压扁、起身拉长）+ 臀部冲量
                 Squash(coverShown ? 0.45f : -0.35f);
                 KickHip(0.6f);
+                KickChest(coverShown ? 1f : 0.5f);
             }
             _coverShownPrev = coverShown;
             float poseScale = Mathf.Lerp(1f, EffectiveCoverScale, _coverBlend);
@@ -1177,6 +1263,22 @@ namespace SOA.Runtime
             // 胸腔呼吸：吸气时躯干略微拉长、收窄（只给小队；移动时淡出）
             float chest = faction == ActorFaction.Enemy ? 0f : breath * chestBreathScale * idle;
             _body.localScale = new Vector3(1f - chest * 0.35f, 1f + chest, 1f);
+
+            // ---- 胸部弹簧：正面姿态图显示时追着呼吸起伏（欠阻尼 → 自然滞后回弹）+ 事件冲量；背面图时归位 ----
+            if (_chest != null)
+            {
+                if (ChestBounceActive && _frontPoseShown)
+                {
+                    float target = breath * chestBreathFollow;
+                    _chestSpring = SpringDamper.Step(_chestSpring, target, chestStiffness, chestDamping, dt);
+                    _chestSpring.value = Mathf.Clamp(_chestSpring.value, -chestMaxOffset, chestMaxOffset);
+                }
+                else _chestSpring = default;
+                float cv = _chestSpring.value;
+                _chest.localPosition = _chestRest + new Vector3(0f, cv * H, 0f);
+                float csq = Mathf.Clamp(cv * chestSquash, -0.08f, 0.08f);
+                _chest.localScale = new Vector3(1f - csq * 0.6f, 1f + csq, 1f);
+            }
 
             // ---- 头部：呼吸点头 + 警觉微转 + 移动时朝前注视 + 攻击后仰 / 压低 ----
             float alert = (Mathf.PerlinNoise(t * anim.alertTurnSpeed, _noiseSeed) * 2f - 1f) * anim.alertTurnAngle;

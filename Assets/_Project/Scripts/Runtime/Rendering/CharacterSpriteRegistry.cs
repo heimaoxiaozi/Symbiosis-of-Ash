@@ -42,6 +42,11 @@ namespace SOA.Runtime
             [Tooltip("蹲伏整图（coverTexture）显示倍率：蹲伏图里人物占画面比例比待机图小时放大，来自 art.json rig.coverScale")]
             public float coverPoseScale = 1f;
             public Part hip = new Part();
+            [Tooltip("可选：正面姿态图（cover / standby）里的胸部椭圆区域与弹跳中心")]
+            public bool hasChest;
+            public Part chest = new Part();
+            [Tooltip("可选：待命整图（场上没有敌人时显示，可与 coverTexture 同一张）")]
+            public Texture2D standbyTexture;
             [Tooltip("可选：独立武器拆件（挂 WeaponPivot）。为空 = 武器画在本体里")]
             public Texture2D weaponTexture;
             [Tooltip("可选：飞行物拆件（如泣环的荆棘环刃）")]

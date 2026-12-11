@@ -145,6 +145,25 @@ namespace SOA.Tests
         }
 
         [Test]
+        public void ChestRig_InsideImage_AndAshHasStandbyFrontPose()
+        {
+            var db = TestConfig.Load();
+            foreach (var a in db.Raw.art)
+            {
+                var c = a.rig?.chest;
+                if (c == null) continue;
+                Assert.That(c.rect, Has.Length.EqualTo(4), $"{a.key}: rig.chest.rect 需要 4 个数");
+                Assert.That(c.pivot, Has.Length.EqualTo(2), $"{a.key}: rig.chest.pivot 需要 2 个数");
+                Assert.That(c.rect[0] >= 0f && c.rect[1] >= 0f && c.rect[0] + c.rect[2] <= 1f && c.rect[1] + c.rect[3] <= 1f, Is.True, $"{a.key}: rig.chest.rect 超出图片");
+                Assert.That(c.rect[2] > 0f && c.rect[3] > 0f, Is.True, $"{a.key}: rig.chest.rect 宽高需 > 0");
+            }
+            // 用户要求：没有敌人时烬转正面待命（与蹲伏同一张正面图），正面图里胸部会弹
+            var ash = db.Art("ash");
+            Assert.That(ash.standbySprite, Is.EqualTo(ash.coverSprite));
+            Assert.That(ash.rig.chest, Is.Not.Null);
+        }
+
+        [Test]
         public void SpriteRigs_ParsedFromJson()
         {
             var db = TestConfig.Load();
@@ -222,7 +241,8 @@ namespace SOA.Tests
                 foreach (var (field, rel) in new[] { ("projectileSprite", a.projectileSprite), ("coverSprite", a.coverSprite),
                                                       ("attackSprite", a.attackSprite), ("burstSprite", a.burstSprite), ("hitVfxSprite", a.hitVfxSprite),
                                                       ("moveSideSprite", a.moveSideSprite), ("moveSideMirrorSprite", a.moveSideMirrorSprite),
-                                                      ("telegraphSprite", a.telegraphSprite), ("staggerSprite", a.staggerSprite) })
+                                                      ("telegraphSprite", a.telegraphSprite), ("staggerSprite", a.staggerSprite),
+                                                      ("standbySprite", a.standbySprite) })
                     if (!string.IsNullOrEmpty(rel))
                         Assert.That(File.Exists(Path.Combine(root, rel)), Is.True, $"{a.key} {field} 不存在：{rel}");
             }

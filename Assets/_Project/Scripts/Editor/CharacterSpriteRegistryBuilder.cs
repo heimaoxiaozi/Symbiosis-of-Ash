@@ -18,7 +18,7 @@ namespace SOA.EditorTools
         static string ArtJsonPath => Path.Combine(Application.streamingAssetsPath, "Config", "art.json");
 
         [Serializable] class ArtFile { public ArtJson[] art; }
-        [Serializable] class ArtJson { public string key; public string sprite; public string weaponSprite; public string projectileSprite; public string coverSprite; public string attackSprite; public bool attackPoseFreeform; public string burstSprite; public string moveSideSprite; public string moveSideMirrorSprite; public string telegraphSprite; public string staggerSprite; public string hitVfxSprite; public RigJson rig; }
+        [Serializable] class ArtJson { public string key; public string sprite; public string weaponSprite; public string projectileSprite; public string coverSprite; public string attackSprite; public bool attackPoseFreeform; public string burstSprite; public string moveSideSprite; public string moveSideMirrorSprite; public string telegraphSprite; public string staggerSprite; public string standbySprite; public string hitVfxSprite; public RigJson rig; }
         [Serializable] class RigJson
         {
             public string locomotion;
@@ -26,7 +26,7 @@ namespace SOA.EditorTools
             public float worldHeight = 2f;
             public float hoverHeight;
             public float[] bodyPivot;
-            public PartJson head, hand, footL, footR, hip;
+            public PartJson head, hand, footL, footR, hip, chest;
             public float[] muzzle;
             public float[] holdPoint;
             public float coverScale = 1f;   // 蹲伏整图相对待机图的显示倍率（蹲伏图里人物占画面比例偏小时放大）
@@ -83,6 +83,8 @@ namespace SOA.EditorTools
                     e.coverPoseScale = rig.coverScale > 0.01f ? rig.coverScale : 1f;
                     e.hasHip = rig.hip != null && rig.hip.rect != null && rig.hip.rect.Length == 4;
                     if (e.hasHip) e.hip = Part(rig.hip, e.hip);
+                    e.hasChest = rig.chest != null && rig.chest.rect != null && rig.chest.rect.Length == 4;
+                    if (e.hasChest) e.chest = Part(rig.chest, e.chest);
                     if (rig.muzzle != null && rig.muzzle.Length == 2) e.muzzle = new Vector2(rig.muzzle[0], rig.muzzle[1]);
                     if (rig.holdPoint != null && rig.holdPoint.Length == 2) e.holdPoint = new Vector2(rig.holdPoint[0], rig.holdPoint[1]);
                 }
@@ -96,6 +98,7 @@ namespace SOA.EditorTools
                 e.moveSideMirrorTexture = LoadOptional(a.key, "moveSideMirrorSprite", a.moveSideMirrorSprite);
                 e.telegraphTexture = LoadOptional(a.key, "telegraphSprite", a.telegraphSprite);
                 e.staggerTexture = LoadOptional(a.key, "staggerSprite", a.staggerSprite);
+                e.standbyTexture = LoadOptional(a.key, "standbySprite", a.standbySprite);
                 e.attackPoseFreeform = a.attackPoseFreeform;
                 e.hitVfxTexture = LoadOptional(a.key, "hitVfxSprite", a.hitVfxSprite);
                 reg.Entries.Add(e);
