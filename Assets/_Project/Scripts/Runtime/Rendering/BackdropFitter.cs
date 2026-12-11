@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace SOA.Runtime
 {
@@ -22,7 +23,26 @@ namespace SOA.Runtime
         [Tooltip("底图整体色调：略压冷灰、偏暖一点，与火光 / 角色原画的暖色统一")]
         [SerializeField] Color tint = new Color(1f, 0.96f, 0.9f, 1f);   // 底图本身已做对比 / 暖调分级，这里只轻微暖化（原 0.92/0.84 会压暗发闷）
 
+        [Header("画面层次（NIKKE 式：远景虚化压暗，人物跳出来）")]
+        [Tooltip("远景景深：开局把底图逐级减半下采样一次（只做一次，不占每帧开销），放大显示 = 柔和虚化")]
+        [SerializeField] bool depthBlur = true;
+        [Tooltip("虚化强度：底图缩到原来的 1/N 再放大（2 = 轻微，4 = 明显，8 = 很糊）")]
+        [Range(2, 8)] [SerializeField] int blurDownsample = 3;
+        [Tooltip("远景再压暗 / 偏冷一点，和前景暖色人物拉开层次")]
+        [SerializeField] Color depthTint = new Color(0.82f, 0.84f, 0.9f, 1f);
+        [Tooltip("屏幕暗角（四周压暗，视线集中到中间的人物和敌群）")]
+        [SerializeField] bool vignette = true;
+        [Range(0f, 1f)] [SerializeField] float vignetteStrength = 0.6f;
+        [Tooltip("调色：画面上方冷暗（远处烟尘），下方暖（火光 / 前景）")]
+        [SerializeField] bool colorGrade = true;
+        [SerializeField] Color gradeTop = new Color(0.04f, 0.06f, 0.12f, 0.32f);
+        [SerializeField] Color gradeBottom = new Color(0.4f, 0.14f, 0.03f, 0.14f);
+        [Tooltip("调色 / 暗角画布的排序：要低于战斗 HUD（10），在 3D 画面之上")]
+        [SerializeField] int atmosphereSortingOrder = 5;
+
         SpriteRenderer _sr;
+        bool _blurred;
+        static Sprite s_vignette, s_grade;
 
         void Awake()
         {
@@ -31,7 +51,112 @@ namespace SOA.Runtime
             _sr.sortingOrder = -1000;
             _sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _sr.receiveShadows = false;
-            _sr.color = tint;
+            _sr.color = depthBlur ? tint * depthTint : tint;
+        }
+
+        void Start()
+        {
+            if (depthBlur) ApplyDepthBlur();
+            if (vignette || colorGrade) BuildAtmosphere();
+        }
+
+        /// <summary>远景景深：逐级减半下采样（双线性 = 2×2 盒式平均）到 1/N，读回成小图再放大显示。只在开局做一次。</summary>
+        void ApplyDepthBlur()
+        {
+            var sp = _sr != null ? _sr.sprite : null;
+            if (_blurred || sp == null || sp.texture == null) return;
+            var src = sp.texture;
+            if ((int)sp.rect.width != src.width || (int)sp.rect.height != src.height) return;   // 图集子图不处理
+            int target = Mathf.Max(32, src.width / Mathf.Max(2, blurDownsample));
+            int w = src.width, h = src.height;
+            Texture cur = src;
+            RenderTexture last = null;
+            while (w / 2 >= target)
+            {
+                w /= 2; h /= 2;
+                var rt = RenderTexture.GetTemporary(w, h, 0);
+                rt.filterMode = FilterMode.Bilinear;
+                Graphics.Blit(cur, rt);
+                if (last != null) RenderTexture.ReleaseTemporary(last);
+                last = rt; cur = rt;
+            }
+            if (last == null) return;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = src.name + "_dof", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var prevActive = RenderTexture.active;
+            RenderTexture.active = last;
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply(false, true);
+            RenderTexture.active = prevActive;
+            RenderTexture.ReleaseTemporary(last);
+            var pivot = new Vector2(sp.pivot.x / sp.rect.width, sp.pivot.y / sp.rect.height);
+            _sr.sprite = Sprite.Create(tex, new Rect(0, 0, w, h), pivot, sp.pixelsPerUnit * w / sp.rect.width);   // 世界尺寸不变
+            _blurred = true;
+        }
+
+        /// <summary>屏幕暗角 + 上冷下暖调色：一张全屏 Overlay 画布（在 HUD 之下），贴图程序生成，不用自定义 Shader。</summary>
+        void BuildAtmosphere()
+        {
+            var go = new GameObject("ScreenAtmosphere");
+            go.transform.SetParent(transform.parent, false);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = atmosphereSortingOrder;
+            if (colorGrade) FullScreenImage(go.transform, "Grade", GradeSprite(), Color.white);
+            if (vignette) FullScreenImage(go.transform, "Vignette", VignetteSprite(), new Color(0f, 0f, 0f, vignetteStrength));
+        }
+
+        static void FullScreenImage(Transform parent, string name, Sprite sprite, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var img = go.AddComponent<Image>();
+            img.sprite = sprite;
+            img.color = color;
+            img.raycastTarget = false;
+        }
+
+        static Sprite VignetteSprite()
+        {
+            if (s_vignette != null) return s_vignette;
+            const int N = 128;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { name = "Vignette", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float u = (x + 0.5f) / N * 2f - 1f, v = (y + 0.5f) / N * 2f - 1f;
+                float d = Mathf.Sqrt(u * u * 0.85f + v * v * 1.15f);          // 竖屏：上下压得多一点
+                float a = Mathf.Clamp01((d - 0.55f) / 0.75f);
+                a = a * a * (3f - 2f * a);
+                px[y * N + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            return s_vignette = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        Sprite GradeSprite()
+        {
+            if (s_grade != null) return s_grade;
+            const int N = 64;
+            var tex = new Texture2D(1, N, TextureFormat.RGBA32, false) { name = "Grade", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color[N];
+            for (int y = 0; y < N; y++)
+            {
+                float t = (float)y / (N - 1);                                   // 0 = 底，1 = 顶
+                // 中段（人物所在）几乎不染色：两端各自渐出
+                float top = Mathf.Clamp01((t - 0.45f) / 0.55f), bottom = Mathf.Clamp01((0.35f - t) / 0.35f);
+                var c = Color.clear;
+                if (top > 0f) c = new Color(gradeTop.r, gradeTop.g, gradeTop.b, gradeTop.a * top * top);
+                else if (bottom > 0f) c = new Color(gradeBottom.r, gradeBottom.g, gradeBottom.b, gradeBottom.a * bottom);
+                px[y] = c;
+            }
+            tex.SetPixels(px);
+            tex.Apply(false, true);
+            return s_grade = Sprite.Create(tex, new Rect(0, 0, 1, N), new Vector2(0.5f, 0.5f), 100f);
         }
 
         void LateUpdate()

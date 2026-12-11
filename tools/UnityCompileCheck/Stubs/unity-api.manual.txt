@@ -79,3 +79,13 @@ M|UnityEditor.EditorApplication|public static bool isPlayingOrWillChangePlaymode
 T|UnityEditor|class|UnityEditor.EditorPrefs|
 M|UnityEditor.EditorPrefs|public static int GetInt(string p0, int p1) => throw null;
 M|UnityEditor.EditorPrefs|public static void SetInt(string p0, int p1) { }
+# 远景景深（BackdropFitter，2026-12-11）
+T|UnityEngine|class|UnityEngine.RenderTexture|UnityEngine.Texture
+M|UnityEngine.RenderTexture|public static global::UnityEngine.RenderTexture active { get => throw null; set { } }
+M|UnityEngine.RenderTexture|public static global::UnityEngine.RenderTexture GetTemporary(int p0, int p1, int p2) => throw null;
+M|UnityEngine.RenderTexture|public static void ReleaseTemporary(global::UnityEngine.RenderTexture p0) { }
+T|UnityEngine|class|UnityEngine.Graphics|
+M|UnityEngine.Graphics|public static void Blit(global::UnityEngine.Texture p0, global::UnityEngine.RenderTexture p1) { }
+M|UnityEngine.Texture2D|public void ReadPixels(global::UnityEngine.Rect p0, int p1, int p2) { }
+M|UnityEngine.Sprite|public global::UnityEngine.Vector2 pivot { get => throw null; }
+M|UnityEngine.Color32|public .ctor(byte p0, byte p1, byte p2, byte p3) { throw null; }
