@@ -460,7 +460,7 @@ namespace SOA.Runtime
                     CombatFeedbackBus.RaiseCameraShake(0.16f, tele);
                     break;
                 case MonsterAttackStyle.Smash:
-                    WeaponFx.CoreCharge(transform, Vector3.up * ViewHeight * 0.75f + Vector3.left * ViewHeight * 0.25f, new Color(1f, 0.5f, 0.15f, 0.9f), ViewHeight * 0.22f, tele);
+                    // 不再在拳头旁边悬一团橙色光球（像凭空冒出的道具）：蓄力只靠举拳姿势 + 地面预警圈 + 低吼
                     break;
             }
         }
@@ -473,7 +473,7 @@ namespace SOA.Runtime
             {
                 if (_player == null) return;
                 _player.ReceiveHit(dmg);   // Core：Cover 全额由掩体承受；Aiming 按 cover.aimingAbsorbRatio 分担（小队挨打不再喷血，用户要求）
-                if (IsBoss || isElite) VfxLibrary.Play(VfxKey.ClawRend, impact + Vector3.up * 0.9f - CamForward() * 0.4f, IsBoss ? 1.5f : 1f);   // 首领 / 精英：血红撕裂交叉爪痕
+                if (Style != MonsterAttackStyle.Smash && (IsBoss || isElite)) VfxLibrary.Play(VfxKey.ClawRend, impact + Vector3.up * 0.9f - CamForward() * 0.4f, IsBoss ? 1.5f : 1f);   // 首领 / 精英爪击：血红撕裂交叉爪痕（重拳不该有爪痕）
                 // 命中闪光：一大一小两层亮橙爆闪，比原来大近一倍，确保在墙顶露得出来
                 WeaponFx.HitBurst(impact, new Color(1f, 0.92f, 0.7f, 1f), IsBoss ? 2.4f : isElite ? 1.8f : 1.4f, 0.12f);
                 WeaponFx.HitBurst(impact, Style == MonsterAttackStyle.Spit ? FxTint(new Color(1f, 0.6f, 0.25f, 1f)) : new Color(1f, 0.6f, 0.25f, 1f), IsBoss ? 2.6f : isElite ? 1.9f : 1.5f, 0.28f);
@@ -533,12 +533,22 @@ namespace SOA.Runtime
                     break;
                 }
                 case MonsterAttackStyle.Smash:
+                {
+                    // 重拳砸地一气呵成：拳落点炸起尘土碎石（成品 Ground Hit）→ 地裂在 0.2 秒内窜到掩体 → 掩体碎裂扣耐久
+                    // 原来：橙色光圈 + 慢速冲击波（约 1 秒才到）+ 红色爪痕，三段断开且爪痕跟拳头对不上
                     _lungePunch = 1f;
-                    WeaponFx.ImpactRing(transform.position, new Color(1f, 0.5f, 0.15f, 0.8f), 2.6f, 0.45f);   // 重拳砸地熔光圈
-                    Sfx.Play(SfxId.Slam, 0.7f, transform.position, 1.25f);
-                    WeaponFx.Debris(transform.position + Vector3.up * 0.2f, new Color(0.5f, 0.42f, 0.36f, 1f), 10, 1.8f, 1.2f);
-                    WeaponFx.GroundShockwave(transform.position, impact, 9f, 1.5f, false, () => { WeaponFx.ClawSlash(impact + Vector3.forward * 0.8f, new Color(0.85f, 0.06f, 0.05f, 1f), 1.1f); hit(); });   // 爪痕落在掩体前，别贴镜头横穿 HUD
+                    var fist = transform.position + dir * (h * 0.22f);
+                    fist.y = transform.position.y + 0.05f;
+                    if (!VfxLibrary.Play(VfxKey.BossSlam, fist, Mathf.Clamp(h / 4f, 0.7f, 1.6f)))
+                        WeaponFx.ImpactRing(fist, new Color(0.55f, 0.5f, 0.45f, 0.8f), 2.4f, 0.4f);
+                    WeaponFx.ImpactRing(fist, new Color(0.62f, 0.56f, 0.48f, 0.7f), 2.8f, 0.35f);        // 扬起的尘土环（土色，不是橙光）
+                    WeaponFx.Debris(fist + Vector3.up * 0.2f, new Color(0.45f, 0.4f, 0.35f, 1f), 14, 2f, 1.3f);
+                    WeaponFx.SmokePuff(fist + Vector3.up * 0.3f, h * 0.5f, 0.9f);
+                    Sfx.Play(SfxId.Slam, 0.95f, transform.position, 0.78f);                                // 低沉的砸地闷响
+                    float dist = Vector3.Distance(fist, impact);
+                    WeaponFx.GroundShockwave(fist, impact, Mathf.Max(18f, dist / 0.2f), 1.3f, false, () => hit());
                     break;
+                }
                 case MonsterAttackStyle.BossNova:
                 {
                     _lungePunch = 1f;
