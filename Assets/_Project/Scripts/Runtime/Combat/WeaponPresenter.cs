@@ -11,7 +11,8 @@ namespace SOA.Runtime
     /// 单武器攻击表现（按配置 WeaponDef.type 分派三类，规则 / 伤害数值仍由 Core + Actor 决定）：
     ///   AssaultRifle（烬）  ：WeaponPivot 已随准星偏转；开火 = 枪口焰 + 抛壳 + 弹道从 MuzzlePoint 飞向目标，
     ///                        RecoilShaker 让 WeaponPivot 沿枪管高频挫动、本体微幅传导；命中立即结算。
-    ///   PowerHammer（铁证） ：战锤不离手，TriggerAttack 蓄力挥砸；挥击瞬间在 MuzzlePoint 正下方生成贴地熔岩冲击波，
+    ///   SlagLauncher（铁证）：肩扛火箭筒，开火后坐 + 尾部后喷，火箭拖烟弧线飞向目标，命中火焰爆炸并溅射周围（倍率 Core SplashRules）。
+    ///   PowerHammer（旧铁证）：战锤不离手，TriggerAttack 蓄力挥砸；挥击瞬间在 MuzzlePoint 正下方生成贴地熔岩冲击波，
     ///                        沿地面推进到目标后才结算命中（重击后坐 + 镜头冲击）。
     ///   ThornChakram（泣环）：持刃待机（idle_ready）→ 挥臂蓄力 → 出手瞬间切空手挥掷姿态（throw_release），从右手 MuzzlePoint
     ///                        激活独立 ChakramProjectile，弧线飞向目标、命中爆裂（vfx_purple_lightning_burst）结算后回旋飞回手部隐藏，
@@ -73,7 +74,8 @@ namespace SOA.Runtime
             {
                 switch (WeaponArchetypes.DeliveryOf(_weapon))
                 {
-                    case WeaponDelivery.GroundShockwave: return new Color(1f, 0.42f, 0.1f, 1f);
+                    case WeaponDelivery.GroundShockwave:
+                    case WeaponDelivery.ExplosiveProjectile: return new Color(1f, 0.42f, 0.1f, 1f);
                     case WeaponDelivery.ReturningProjectile: return new Color(0.72f, 0.4f, 1f, 1f);
                     default: return new Color(1f, 0.72f, 0.25f, 1f);
                 }
@@ -95,7 +97,7 @@ namespace SOA.Runtime
             var m = MuzzlePos();
             float h = Height;
             var who = WeaponArchetypes.DeliveryOf(_weapon);
-            var key = who == WeaponDelivery.GroundShockwave ? VfxKey.BurstIronjaw : who == WeaponDelivery.ReturningProjectile ? VfxKey.BurstHalo : VfxKey.BurstAsh;
+            var key = who == WeaponDelivery.GroundShockwave || who == WeaponDelivery.ExplosiveProjectile ? VfxKey.BurstIronjaw : who == WeaponDelivery.ReturningProjectile ? VfxKey.BurstHalo : VfxKey.BurstAsh;
             if (!VfxLibrary.Play(key, m, power)) WeaponFx.HitBurst(m, c, h * 0.25f * power, 0.3f);
             Sfx.Play(SfxId.Zap, 0.45f, null, 0.8f);
             for (int i = 0; i < 4; i++)                                            // 火星：从武器往上飘几颗
@@ -128,7 +130,7 @@ namespace SOA.Runtime
         /// 发起一次攻击。onHit 在“真正命中”时回调（步枪立即；战锤冲击波抵达；环刃飞到目标），参数为仍存活的目标或 null。
         /// 返回 false 表示武器占用中，本次未出手（调用方别消耗攻击间隔）。
         /// </summary>
-        public bool Attack(EnemyActor target, bool fullBurst, bool critTracer, Action<EnemyActor> onHit)
+        public bool Attack(EnemyActor target, bool fullBurst, bool critTracer, Action<EnemyActor> onHit, Action<EnemyActor, float> onSplash = null)
         {
             if (target == null || Busy || InCover) return false;
             // 按“投送模式”分派（Hitscan / 贴地冲击波 / 回旋投射物），而非按角色/武器身份写死分支：
@@ -138,6 +140,7 @@ namespace SOA.Runtime
             switch (delivery)
             {
                 case WeaponDelivery.GroundShockwave: return SwingHammer(target, fullBurst, heavy, onHit);
+                case WeaponDelivery.ExplosiveProjectile: return FireRocket(target, fullBurst, heavy, onHit, onSplash);
                 case WeaponDelivery.ReturningProjectile: return ThrowChakram(target, fullBurst, heavy, onHit);
                 default: return FireRifle(target, fullBurst, heavy, critTracer, onHit); // Hitscan
             }
@@ -210,6 +213,81 @@ namespace SOA.Runtime
                 VfxLibrary.Play(VfxKey.HammerImpact, to + Vector3.up * 0.2f, (target != null ? Mathf.Clamp(target.ViewHeight / 3f, 1f, 2.5f) : 1f) * (fullBurst ? 1.3f : 1f));   // 远处落点：按目标体型放大，远景也看得见
                 onHit?.Invoke(target != null && target.IsAlive ? target : null);
             });
+        }
+
+        // ---------------- 爆炸投射类（铁证 熔渣火箭筒） ----------------
+
+        [Tooltip("火箭飞行速度（米/秒）")]
+        [SerializeField] float rocketSpeed = 30f;
+        [Tooltip("火箭弹道上拱高度（米）")]
+        [SerializeField] float rocketArc = 0.9f;
+
+        bool FireRocket(EnemyActor target, bool fullBurst, bool heavy, Action<EnemyActor> onHit, Action<EnemyActor, float> onSplash)
+        {
+            _view?.TriggerAttack(target.transform.position);
+            _mount?.PulsePose(ActorPose.Attack, 0.45f);                 // 开火后坐姿态（空膛发红）
+            _mount?.AttackBeat(1.2f);
+            CombatFeedbackBus.RaiseRecoil(transform, heavy);
+            CombatFeedbackBus.RaiseCameraShake(fullBurst ? 0.16f : 0.1f, 0.12f);
+            Sfx.Play(SfxId.HammerImpact, fullBurst ? 0.95f : 0.8f, null, 1.25f);   // 发射：短促的闷爆
+
+            var muzzle = MuzzlePos();
+            var exhaust = HoldPos();                                     // art.json holdPoint = 火箭筒尾部排气口
+            float h = Height;
+            // 炮口火光 + 尾部后喷火焰与烟（不画进立绘，透明烟火去底会脏）
+            WeaponFx.MuzzleFlash(muzzle, h * 0.3f, fullBurst);
+            WeaponFx.HitBurst(exhaust, new Color(1f, 0.55f, 0.18f, 0.95f), h * 0.32f, 0.16f);
+            WeaponFx.SmokePuff(exhaust, h * 0.45f, 1.1f);
+            WeaponFx.SmokePuff(muzzle, h * 0.25f, 0.7f);
+
+            var to = target.AimPoint;
+            float size = h * (fullBurst ? 0.16f : 0.12f);
+            float life = Mathf.Clamp(Vector3.Distance(muzzle, to) / Mathf.Max(1f, rocketSpeed), 0.15f, 1.2f);
+            WeaponFx.Projectile(muzzle, to, rocketSpeed, new Color(1f, 0.5f, 0.15f, 1f), size, rocketArc,
+                () => RocketExplode(to, target, fullBurst, onHit, onSplash));
+            StartCoroutine(RocketSmokeTrail(muzzle, to, life, size));
+            return true;
+        }
+
+        /// <summary>沿火箭同一条弹道（与 WeaponFx.Projectile 相同的抛物线）留下一串灰烟。</summary>
+        IEnumerator RocketSmokeTrail(Vector3 from, Vector3 to, float life, float size)
+        {
+            float t = 0f;
+            while (t < life)
+            {
+                float k = t / life;
+                var p = Vector3.Lerp(from, to, k) + Vector3.up * (4f * rocketArc * k * (1f - k));
+                WeaponFx.SmokePuff(p, size * 2.6f, 0.6f);
+                yield return new WaitForSeconds(0.035f);
+                t += 0.035f;
+            }
+        }
+
+        void RocketExplode(Vector3 at, EnemyActor target, bool fullBurst, Action<EnemyActor> onHit, Action<EnemyActor, float> onSplash)
+        {
+            float scale = (target != null ? Mathf.Clamp(target.ViewHeight / 3f, 1f, 2.2f) : 1f) * (fullBurst ? 1.35f : 1f);
+            if (!VfxLibrary.Play(VfxKey.HammerImpact, at, scale))      // CFXR3 Fire Explosion B：火焰爆炸
+                WeaponFx.HitBurst(at, new Color(1f, 0.55f, 0.15f, 1f), 2.4f * scale, 0.35f);
+            WeaponFx.HitBurst(at, new Color(1f, 0.95f, 0.8f, 1f), 1.6f * scale, 0.1f);
+            WeaponFx.Debris(at, new Color(0.25f, 0.2f, 0.18f, 1f), 10, 1.2f * scale, 1.2f);
+            WeaponFx.Embers(at - Vector3.up * 0.5f, 1.6f * scale, 1.2f * scale, new Color(1f, 0.6f, 0.2f, 1f), 10, 0.09f * scale, 0.9f);
+            WeaponFx.SmokePuff(at + Vector3.up * 0.4f, 2.2f * scale, 1.4f);
+            Sfx.Play(SfxId.Slam, fullBurst ? 1f : 0.85f, at, 0.85f);
+            CombatFeedbackBus.RaiseCameraShake(fullBurst ? 0.14f : 0.08f, 0.12f);
+
+            var direct = target != null && target.IsAlive ? target : null;
+            onHit?.Invoke(direct);
+            // 溅射：Runtime 只量距离，倍率由 Core SplashRules 决定；直接命中的目标不重复吃溅射
+            if (onSplash == null || !SplashRules.HasSplash(_weapon)) return;
+            var all = EnemyActor.All;
+            for (int i = all.Count - 1; i >= 0; i--)
+            {
+                var e = i < all.Count ? all[i] : null;
+                if (e == null || e == target || !e.IsAlive) continue;
+                var d = e.transform.position - at; d.y = 0f;
+                float mul = SplashRules.Multiplier(_weapon, d.magnitude);
+                if (mul > 0f) onSplash(e, mul);
+            }
         }
 
         // ---------------- 投掷回旋类 ----------------
@@ -287,6 +365,10 @@ namespace SOA.Runtime
                     break;
                 case WeaponDelivery.ReturningProjectile:
                     StartCoroutine(BurstChakram(plan, target, onHit));
+                    break;
+                case WeaponDelivery.ExplosiveProjectile:
+                    // 破盾重击：一发大号火箭（Full Burst 规格的爆炸），命中顿帧
+                    FireRocket(target, true, true, e => { CombatFeedbackBus.RaiseHitStop(0.06f); onHit?.Invoke(e); }, null);
                     break;
                 default: // Hitscan
                     StartCoroutine(BurstRifle(plan, target, onHit));

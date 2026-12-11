@@ -12,6 +12,25 @@ namespace SOA.Tests
             Assert.That(WeaponArchetypes.DeliveryOf(WeaponType.AssaultRifle), Is.EqualTo(WeaponDelivery.Hitscan));
             Assert.That(WeaponArchetypes.DeliveryOf(WeaponType.PowerHammer), Is.EqualTo(WeaponDelivery.GroundShockwave));
             Assert.That(WeaponArchetypes.DeliveryOf(WeaponType.ThornChakram), Is.EqualTo(WeaponDelivery.ReturningProjectile));
+            Assert.That(WeaponArchetypes.DeliveryOf(WeaponType.SlagLauncher), Is.EqualTo(WeaponDelivery.ExplosiveProjectile));
+        }
+
+        [Test]
+        public void Splash_FullRatioAtCenter_HalfAtEdge_ZeroOutside()
+        {
+            var w = new WeaponDef { type = WeaponType.SlagLauncher, splashRadius = 2f, splashDamageRatio = 0.6f };
+            Assert.That(SplashRules.Multiplier(w, 0f), Is.EqualTo(0.6f).Within(1e-4f));
+            Assert.That(SplashRules.Multiplier(w, 2f), Is.EqualTo(0.3f).Within(1e-4f));
+            Assert.That(SplashRules.Multiplier(w, 1f), Is.EqualTo(0.45f).Within(1e-4f));
+            Assert.That(SplashRules.Multiplier(w, 2.01f), Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void Splash_NoRadiusOrNullWeapon_IsZero()
+        {
+            Assert.That(SplashRules.Multiplier(null, 0f), Is.EqualTo(0f));
+            Assert.That(SplashRules.Multiplier(new WeaponDef { splashRadius = 0f }, 0f), Is.EqualTo(0f));
+            Assert.That(SplashRules.HasSplash(new WeaponDef()), Is.False);
         }
 
         [Test]

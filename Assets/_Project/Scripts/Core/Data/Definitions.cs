@@ -244,7 +244,8 @@ namespace SOA.Core.Data
     {
         AssaultRifle,  // 战损突击步枪（烬）
         ThornChakram,  // 紫电荆棘环刃（泣环）
-        PowerHammer,   // 熔渣动力战锤（铁证）
+        PowerHammer,   // 熔渣动力战锤（旧：铁证已改用熔渣火箭筒，保留枚举以兼容配置）
+        SlagLauncher,  // 熔渣火箭筒（铁证）：单发重火箭，命中爆炸波及周围
 
         // ---- 后续扩展预留（映射到现有投送模式即可复用表现管线，无需改 Runtime 分支）----
         Sniper,        // 狙击：高倍率单发命中（Hitscan）
@@ -261,7 +262,8 @@ namespace SOA.Core.Data
         Auto,                // 按 WeaponType 推断（见 WeaponArchetypes.DeliveryOf）
         Hitscan,             // 瞬时命中：枪口→目标直线命中（步枪/狙击/霰弹）
         GroundShockwave,     // 贴地冲击波：沿地面推进到目标后结算（战锤重击）
-        ReturningProjectile  // 回旋投射物：独立飞行命中后回收（环刃）
+        ReturningProjectile, // 回旋投射物：独立飞行命中后回收（环刃）
+        ExplosiveProjectile  // 爆炸投射物：火箭飞向目标，命中爆炸，溅射伤害周围（火箭筒）
     }
 
     /// <summary>后坐力档位，对应 combat.recoil 的 burstFire / heavy。Full Burst 期间一律走 Heavy。</summary>
@@ -282,6 +284,8 @@ namespace SOA.Core.Data
         public RecoilTier recoilTier = RecoilTier.BurstFire;
         public WeaponDelivery delivery = WeaponDelivery.Auto; // 投送模式覆写；Auto = 按 type 推断（见 WeaponArchetypes）
         public int pellets = 1;               // 单次攻击的命中发数（霰弹>1；其余 1）
+        public float splashRadius = 0f;       // 爆炸溅射半径（米）；0 = 无溅射。直接命中的目标吃满额，其余按 SplashRules 衰减
+        public float splashDamageRatio = 0.5f; // 溅射中心处相对单发伤害的比例（0~1），边缘衰减到一半
     }
 
     /// <summary>主角【烬】的战斗配置（主角不在 companions.json 里）。</summary>

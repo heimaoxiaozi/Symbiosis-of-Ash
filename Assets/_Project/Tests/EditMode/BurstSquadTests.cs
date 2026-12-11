@@ -40,11 +40,12 @@ namespace SOA.Tests
             Assert.That(halo, Is.Not.Null);
             Assert.That(halo.type, Is.EqualTo(WeaponType.ThornChakram));
 
-            var hammer = db.Companion("ironjaw").weapon;
-            Assert.That(hammer, Is.Not.Null);
-            Assert.That(hammer.type, Is.EqualTo(WeaponType.PowerHammer));
-            Assert.That(hammer.recoilTier, Is.EqualTo(RecoilTier.Heavy));
-            Assert.That(hammer.attackInterval, Is.GreaterThan(halo.attackInterval), "重锤应比环刃慢");
+            var launcher = db.Companion("ironjaw").weapon;
+            Assert.That(launcher, Is.Not.Null);
+            Assert.That(launcher.type, Is.EqualTo(WeaponType.SlagLauncher));
+            Assert.That(launcher.recoilTier, Is.EqualTo(RecoilTier.Heavy));
+            Assert.That(launcher.attackInterval, Is.GreaterThan(halo.attackInterval), "火箭筒应比环刃慢");
+            Assert.That(SplashRules.HasSplash(launcher), Is.True, "火箭筒必须有爆炸溅射");
         }
 
         [Test]

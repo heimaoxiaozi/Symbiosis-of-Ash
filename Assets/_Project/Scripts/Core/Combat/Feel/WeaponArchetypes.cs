@@ -23,6 +23,7 @@ namespace SOA.Core.Combat
             switch (type)
             {
                 case WeaponType.PowerHammer: return WeaponDelivery.GroundShockwave;
+                case WeaponType.SlagLauncher: return WeaponDelivery.ExplosiveProjectile;
                 case WeaponType.ThornChakram: return WeaponDelivery.ReturningProjectile;
                 case WeaponType.AssaultRifle:
                 case WeaponType.Sniper:

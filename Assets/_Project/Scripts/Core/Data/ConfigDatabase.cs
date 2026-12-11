@@ -223,6 +223,8 @@ namespace SOA.Core.Data
             if (w.attackInterval <= 0f) errors.Add($"{path}.attackInterval 必须为正");
             if (w.damageMul <= 0f) errors.Add($"{path}.damageMul 必须为正");
             if (w.pellets < 1) errors.Add($"{path}.pellets 至少为 1");
+            if (w.splashRadius < 0f) errors.Add($"{path}.splashRadius 不能为负");
+            if (w.splashDamageRatio < 0f || w.splashDamageRatio > 1f) errors.Add($"{path}.splashDamageRatio 必须在 0~1");
         }
 
         static void ValidateRecoilStage(List<string> errors, string name, RecoilStageDef stage)

@@ -76,7 +76,7 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 ### 2.5.2 单武器（`WeaponDef`）与伙伴自动攻击
 
 - `WeaponDef { type, nameZh, attackInterval, damageMul, recoilTier }`；`WeaponRules.BaseShotDamage = combat.fire.shotDamage × damageMul`，`RecoilProfile.IsHeavy(recoilTier, fullBurst)`（Full Burst 一律 heavy）。
-- 烬：战损突击步枪（0.5s、×1.0、连射档）；泣环：紫电荆棘环刃（1.1s、×1.6、连射档）；铁证：熔渣动力战锤（1.8s、×2.8、重击档）。
+- 烬：战损突击步枪（0.5s、×1.0、连射档）；泣环：紫电荆棘环刃（1.1s、×1.6、连射档）；铁证：熔渣火箭筒（1.8s、×2.6、重击档，爆炸溅射半径 2.6m、爆心 ×0.5 衰减到边缘一半，规则在 `Core/Combat/Feel/SplashRules`）。
 - Runtime：`CompanionAgent.UpdateWeapon` 站桩向纵深最近敌人自动攻击，伤害经 `PlayerActor.DealDamage`（统一 Full Burst 增伤与 Burst 充能）；`CombatFeedbackBus.RaiseRecoil(source, heavy)` 只让开火者自己的 `RecoilShaker` 挫动。Cover 态全员不攻击、不放招。
 
 ### 2.5.3 越肩战斗姿态表现（Runtime，`ICombatPoseView`）
@@ -92,7 +92,7 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 - 挂点：`BillboardSpriteView` 生成 `WeaponPivot`（BodyRoot 下，HandPivot 的父节点）与 `MuzzlePoint`（HandPivot 下），本体网格节点名 `BodySprite`；对外接口 `IWeaponMountView`（WeaponPivot / MuzzlePoint / ProjectileTexture / AttackImpactDelay / SetWeaponRecoil）。
 - `WeaponPivot` 随准星偏转（`weaponPitchDegrees` / `weaponYawDegrees`），`RecoilShaker` 把弹簧值交给 `SetWeaponRecoil` 沿枪管反向挫动 + 上挑，本体只按 `bodyTransmission`（0.18）微幅传导。
 - **投送模式解耦（阶段B 夜间新增）**：攻击表现不再按武器身份硬分支，而按 `WeaponDelivery { Hitscan, GroundShockwave, ReturningProjectile }` 分派。Core `WeaponArchetypes.DeliveryOf(weapon)` 把 `WeaponType` 映射到投送模式（`WeaponDef.delivery=Auto` 时按 type 推断，否则用显式覆写）；`WeaponPresenter.Attack/BurstStrike` 据此分派。**新增武器类型（已预留 `Sniper` / `Shotgun`，`pellets` 配多发）只需在 `WeaponArchetypes` 登记投送模式即可复用表现管线，无需改 Runtime 分支。**
-- `WeaponPresenter`（按投送模式分派）：Hitscan（步枪/狙击/霰弹）= 枪口焰 + 抛壳 + 弹道（MuzzlePoint → 目标，立即结算）；GroundShockwave（战锤）= 蓄力挥砸 → `WeaponFx.GroundShockwave` 贴地推进，抵达才结算；ReturningProjectile（环刃）= 空手挥掷 → `ChakramProjectile` 弧线飞出、命中结算、回旋飞回手部隐藏，在空中时 `Busy`、不会再出手。
+- `WeaponPresenter`（按投送模式分派）：Hitscan（步枪/狙击/霰弹）= 枪口焰 + 抛壳 + 弹道（MuzzlePoint → 目标，立即结算）；GroundShockwave（战锤）= 蓄力挥砸 → `WeaponFx.GroundShockwave` 贴地推进，抵达才结算；ExplosiveProjectile（火箭筒）= 开火后坐 + 尾部后喷 → 火箭拖烟弧线飞向目标 → 火焰爆炸，直接命中吃满额、周围敌人按 SplashRules 吃溅射；ReturningProjectile（环刃）= 空手挥掷 → `ChakramProjectile` 弧线飞出、命中结算、回旋飞回手部隐藏，在空中时 `Busy`、不会再出手。
 - Full Burst：`BurstController.AttackIntervalScale = 1 / combat.burst.fullBurstAttackSpeedMul`（1.5），叠加 1.5× 增伤与 heavy 后坐、特效放大。
 - 姿态整图：art.json 可选 `coverSprite` / `burstSprite` / `attackSprite`（与本体同像素尺寸），`BillboardSpriteView.UpdatePoseTexture` 按 Cover > 爆发脉冲 > 武器离手 / 开火脉冲（`SetHandEmpty` / `PulsePose`）> 待机 切换材质贴图；cover / burst 图与本体构图不同，显示时 `_poseRig = 0`，武器层与手 / 头部骨骼不再单独扭动（防双重乱晃）；`hitVfxSprite` 由 `WeaponFx.SpriteBurst` 播放。泣环闭环：持刃待机 → 挥臂 → 出手切空手姿态 + 生成 ChakramProjectile → 命中爆裂 → 飞回隐藏 → 恢复持刃待机。
 - Burst 分段技能：`Core/Combat/Burst/BurstSkillRules`（数值 `combat.burst.stageI* / stageII* / stageIII*`）；Runtime 由 `BurstStageListener` 订阅 `BurstStageAdvanced`，担当者调用 `WeaponPresenter.BurstStrike`：I 铁证破盾重击（加强冲击波 + 暴露弱点）、II 泣环紫电环刃群控爆裂（命中点半径内全体）、III 烬全速爆发（极短间隔连射）；命中统一走 `PlayerActor.ApplyBurstHit`。
@@ -131,7 +131,7 @@ Assets/StreamingAssets/Config/*.json   数据（策划改这里）
 |---|---|
 | `rules.json` | `roster` / `bonding` / `settlement` / `zones`（现有）+ **`combat`**：`cover`（掩体耐久 + `damagedRatio`/`criticalRatio` 分级阈值）、`aim`（安全扇形角、跟随平滑）、`burst`（连携窗口、Full Burst 时长与倍率）、`recoil`（`burstFire` / `heavy` 两档挫动参数）、`hero.weapon`（`type`/`delivery`/`pellets`/`recoilTier`/`damageMul`/`attackInterval`） |
 | `encounters.json` | 怪物 / 掉落表 / 遭遇波次；波次可配 `formation`（编队形态）、`spawnStagger`（同波入场间隔秒）、`depthBias`（纵深基准 0~1）；武器可配 `delivery`（投送模式覆写）、`pellets`（多发） |
-| `companions.json` | 角色定义 + **核心武器类型**与**可担当 Burst 阶位**（烬=战损突击步枪、泣环=紫电荆棘环刃、铁证=熔渣动力战锤） |
+| `companions.json` | 角色定义 + **核心武器类型**与**可担当 Burst 阶位**（烬=战损突击步枪、泣环=紫电荆棘环刃、铁证=熔渣火箭筒） |
 | `skills.json` | 招式 / 重击：类别、射程、范围、弱点暴露、Burst 贡献；重击 / 冲击波向远景作用 |
 | `encounters.json` / `diets.json` / `organs.json` / `art.json` | 沿用现有结构（本阶段不重定位 meta） |
 

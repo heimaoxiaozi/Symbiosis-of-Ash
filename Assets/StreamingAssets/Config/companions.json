@@ -31,11 +31,13 @@
         "disengageCooldown": 20
       },
       "weapon": {
-        "type": "PowerHammer",
-        "nameZh": "熔渣动力战锤",
+        "type": "SlagLauncher",
+        "nameZh": "熔渣火箭筒",
         "attackInterval": 1.8,
-        "damageMul": 2.8,
-        "recoilTier": "Heavy"
+        "damageMul": 2.6,
+        "recoilTier": "Heavy",
+        "splashRadius": 2.6,
+        "splashDamageRatio": 0.5
       },
       "burstStage": 1
     },

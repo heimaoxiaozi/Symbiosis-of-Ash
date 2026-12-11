@@ -101,10 +101,11 @@ namespace SOA.Runtime
             if (target == null) return;
 
             float dmg = WeaponRules.BaseShotDamage(s.CombatTuning.fire, _weapon);
-            // 泣环：空手挥掷 → 独立环刃弧线飞出、命中、回旋收回；铁证：蓄力挥砸 → 贴地熔岩冲击波推进到目标后命中。
+            // 泣环：空手挥掷 → 独立环刃弧线飞出、命中、回旋收回；铁证：火箭筒开火 → 火箭飞到目标爆炸，溅射周围。
             // 伤害在“真正命中”时经 DealDamage 结算（统一 Full Burst 增伤与 Burst 充能）。
             bool fired = presenter.Attack(target, s.Burst.IsFullBurst, false,
-                hit => { if (hit != null && _owner != null) _owner.DealDamage(hit, dmg); });
+                hit => { if (hit != null && _owner != null) _owner.DealDamage(hit, dmg); },
+                (e, mul) => { if (e != null && _owner != null) _owner.DealDamage(e, dmg * mul); });   // 火箭爆炸溅射
             if (fired) _weaponTimer = _weapon.attackInterval * s.Burst.AttackIntervalScale; // Full Burst 攻速提升
         }
 
