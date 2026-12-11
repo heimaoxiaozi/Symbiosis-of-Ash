@@ -42,7 +42,7 @@ namespace SOA.Runtime
         Vector3 Destack(Vector3 p)
         {
             float now = Time.unscaledTime;
-            _recent.RemoveAll(r => now - r.time > 0.45f);
+            for (int i = _recent.Count - 1; i >= 0; i--) if (now - _recent[i].time > 0.45f) _recent.RemoveAt(i);   // 不用 RemoveAll(lambda)：闭包捕获 now，每次生成跳字都分配
             int n = 0;
             foreach (var r in _recent) if ((r.pos - p).sqrMagnitude < 1.44f) n++;
             _recent.Add((p, now));
@@ -77,11 +77,40 @@ namespace SOA.Runtime
             }
         }
 
+        // ---- 跳字对象池：原来每个数字 Instantiate + 0.85s 后 Destroy，连射时每秒十几次 GameObject 创建销毁 ----
+        // 池规则在 Core（SOA.Core.RecyclePool，有单元测试）；新建交给 Spawn 里原有的 prefab / 程序化两条路径
+        SOA.Core.RecyclePool<FloatingDamageText> _pool;
+        readonly System.Collections.Generic.Dictionary<FloatingDamageText, Text> _texts = new System.Collections.Generic.Dictionary<FloatingDamageText, Text>();
+        System.Action<FloatingDamageText> _releaseCb;
+        const int PoolCapacity = 48;
+
+        SOA.Core.RecyclePool<FloatingDamageText> Pool => _pool ??= new SOA.Core.RecyclePool<FloatingDamageText>(
+            () => null,                                   // 池空时返回 null，由 Spawn 自己新建（需要 container / prefab 等上下文）
+            p => p != null,                               // 换场景被销毁的跳过（Unity 判空）
+            p => { _texts.Remove(p); Destroy(p.gameObject); },
+            PoolCapacity);
+
+        void Release(FloatingDamageText inst)
+        {
+            if (inst == null) return;
+            inst.gameObject.SetActive(false);
+            Pool.Return(inst);
+        }
+
         void Spawn(CombatFeedbackBus.DamagePopupEvent evt)
         {
             evt.worldPosition = Destack(evt.worldPosition);
             FloatingDamageText inst;
             Text textComp;
+
+            var pooled = Pool.Rent(out bool reused);
+            if (reused)
+            {
+                pooled.gameObject.SetActive(true);
+                pooled.transform.SetAsLastSibling();          // 新数字画在最上层
+                pooled.Initialize(_texts.TryGetValue(pooled, out var pt) ? pt : null, worldCamera, evt.worldPosition, evt.amount, evt.isCritical, evt.isPlayerTarget);
+                return;
+            }
 
             if (prefab != null)
             {
@@ -105,6 +134,9 @@ namespace SOA.Runtime
                 inst = go.GetComponent<FloatingDamageText>();
             }
 
+            if (_releaseCb == null) _releaseCb = Release;
+            inst.SetReleaseCallback(_releaseCb);
+            _texts[inst] = textComp;
             inst.Initialize(textComp, worldCamera, evt.worldPosition, evt.amount, evt.isCritical, evt.isPlayerTarget);
         }
 

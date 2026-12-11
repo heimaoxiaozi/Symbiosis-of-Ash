@@ -1,0 +1,961 @@
+# 自动生成：tools/UnityCompileCheck  --gen <Library/ScriptAssemblies/SOA.*.dll>
+# 来源是 Unity 6 真编译出的程序集里引用到的 API；不要手改，手补写进 unity-api.manual.txt
+T|Newtonsoft.Json|class|Newtonsoft.Json.Converters.StringEnumConverter|Newtonsoft.Json.JsonConverter
+M|Newtonsoft.Json.Converters.StringEnumConverter|public .ctor() { throw null; }
+T|Newtonsoft.Json|static|Newtonsoft.Json.JsonConvert|
+M|Newtonsoft.Json.JsonConvert|public static M0 DeserializeObject<M0>(string p0, global::Newtonsoft.Json.JsonSerializerSettings p1) => throw null;
+T|Newtonsoft.Json|class|Newtonsoft.Json.JsonConverter|
+T|Newtonsoft.Json|class|Newtonsoft.Json.JsonSerializerSettings|
+M|Newtonsoft.Json.JsonSerializerSettings|public .ctor() { throw null; }
+M|Newtonsoft.Json.JsonSerializerSettings|public global::Newtonsoft.Json.MissingMemberHandling MissingMemberHandling { get => throw null; set { } }
+M|Newtonsoft.Json.JsonSerializerSettings|public global::System.Collections.Generic.IList<global::Newtonsoft.Json.JsonConverter> Converters { get => throw null; set { } }
+T|Newtonsoft.Json|enum|Newtonsoft.Json.MissingMemberHandling|
+T|UnityEditor|enum|UnityEditor.AndroidArchitecture|
+T|UnityEditor|static|UnityEditor.AssetDatabase|
+M|UnityEditor.AssetDatabase|public static M0 LoadAssetAtPath<M0>(string p0) => throw null;
+M|UnityEditor.AssetDatabase|public static bool IsValidFolder(string p0) => throw null;
+M|UnityEditor.AssetDatabase|public static global::System.Type GetMainAssetTypeAtPath(string p0) => throw null;
+M|UnityEditor.AssetDatabase|public static global::UnityEngine.Object[] LoadAllAssetsAtPath(string p0) => throw null;
+M|UnityEditor.AssetDatabase|public static string GUIDToAssetPath(string p0) => throw null;
+M|UnityEditor.AssetDatabase|public static string[] FindAssets(string p0) => throw null;
+M|UnityEditor.AssetDatabase|public static string[] FindAssets(string p0, string[] p1) => throw null;
+M|UnityEditor.AssetDatabase|public static void CreateAsset(global::UnityEngine.Object p0, string p1) => throw null;
+M|UnityEditor.AssetDatabase|public static void ForceReserializeAssets(global::System.Collections.Generic.IEnumerable<string> p0, global::UnityEditor.ForceReserializeAssetsOptions p1) => throw null;
+M|UnityEditor.AssetDatabase|public static void ImportAsset(string p0, global::UnityEditor.ImportAssetOptions p1) => throw null;
+M|UnityEditor.AssetDatabase|public static void Refresh() => throw null;
+M|UnityEditor.AssetDatabase|public static void SaveAssets() => throw null;
+M|UnityEditor.AssetDatabase|public static void StartAssetEditing() => throw null;
+M|UnityEditor.AssetDatabase|public static void StopAssetEditing() => throw null;
+T|UnityEditor|class|UnityEditor.AssetImporter|UnityEngine.Object
+M|UnityEditor.AssetImporter|public static global::UnityEditor.AssetImporter GetAtPath(string p0) => throw null;
+T|UnityEditor|class|UnityEditor.AssetPostprocessor|
+M|UnityEditor.AssetPostprocessor|public .ctor() { throw null; }
+M|UnityEditor.AssetPostprocessor|public global::UnityEditor.AssetImporter assetImporter { get => throw null; set { } }
+M|UnityEditor.AssetPostprocessor|public string assetPath { get => throw null; set { } }
+M|UnityEditor.AssetPostprocessor|public virtual uint GetVersion() => throw null;
+T|UnityEditor|class|UnityEditor.Build.BuildFailedException|System.Exception
+M|UnityEditor.Build.BuildFailedException|public .ctor(string p0) { throw null; }
+T|UnityEditor|interface|UnityEditor.Build.IOrderedCallback|
+T|UnityEditor|interface|UnityEditor.Build.IPostprocessBuildWithReport|
+T|UnityEditor|interface|UnityEditor.Build.IProcessSceneWithReport|
+T|UnityEditor|struct|UnityEditor.Build.NamedBuildTarget|
+M|UnityEditor.Build.NamedBuildTarget|public static global::UnityEditor.Build.NamedBuildTarget Android;
+T|UnityEditor|class|UnityEditor.Build.Reporting.BuildReport|
+M|UnityEditor.Build.Reporting.BuildReport|public global::UnityEditor.Build.Reporting.BuildStep[] steps { get => throw null; set { } }
+M|UnityEditor.Build.Reporting.BuildReport|public global::UnityEditor.Build.Reporting.BuildSummary summary { get => throw null; set { } }
+M|UnityEditor.Build.Reporting.BuildReport|public global::UnityEditor.Build.Reporting.PackedAssets[] packedAssets { get => throw null; set { } }
+T|UnityEditor|enum|UnityEditor.Build.Reporting.BuildResult|
+T|UnityEditor|struct|UnityEditor.Build.Reporting.BuildStep|
+M|UnityEditor.Build.Reporting.BuildStep|public global::UnityEditor.Build.Reporting.BuildStepMessage[] messages { get => throw null; set { } }
+T|UnityEditor|struct|UnityEditor.Build.Reporting.BuildStepMessage|
+M|UnityEditor.Build.Reporting.BuildStepMessage|public global::UnityEngine.LogType type { get => throw null; set { } }
+M|UnityEditor.Build.Reporting.BuildStepMessage|public string content { get => throw null; set { } }
+T|UnityEditor|struct|UnityEditor.Build.Reporting.BuildSummary|
+M|UnityEditor.Build.Reporting.BuildSummary|public global::System.TimeSpan totalTime { get => throw null; set { } }
+M|UnityEditor.Build.Reporting.BuildSummary|public global::UnityEditor.Build.Reporting.BuildResult result { get => throw null; set { } }
+M|UnityEditor.Build.Reporting.BuildSummary|public global::UnityEditor.BuildOptions options { get => throw null; set { } }
+M|UnityEditor.Build.Reporting.BuildSummary|public int totalErrors { get => throw null; set { } }
+M|UnityEditor.Build.Reporting.BuildSummary|public int totalWarnings { get => throw null; set { } }
+T|UnityEditor|struct|UnityEditor.Build.Reporting.PackedAssetInfo|
+M|UnityEditor.Build.Reporting.PackedAssetInfo|public string sourceAssetPath { get => throw null; set { } }
+T|UnityEditor|class|UnityEditor.Build.Reporting.PackedAssets|
+M|UnityEditor.Build.Reporting.PackedAssets|public global::UnityEditor.Build.Reporting.PackedAssetInfo[] contents { get => throw null; set { } }
+T|UnityEditor|enum|UnityEditor.BuildOptions|
+T|UnityEditor|static|UnityEditor.BuildPipeline|
+M|UnityEditor.BuildPipeline|public static bool IsBuildTargetSupported(global::UnityEditor.BuildTargetGroup p0, global::UnityEditor.BuildTarget p1) => throw null;
+M|UnityEditor.BuildPipeline|public static global::UnityEditor.Build.Reporting.BuildReport BuildPlayer(global::UnityEditor.BuildPlayerOptions p0) => throw null;
+T|UnityEditor|struct|UnityEditor.BuildPlayerOptions|
+M|UnityEditor.BuildPlayerOptions|public global::UnityEditor.BuildOptions options { get => throw null; set { } }
+M|UnityEditor.BuildPlayerOptions|public global::UnityEditor.BuildTarget target { get => throw null; set { } }
+M|UnityEditor.BuildPlayerOptions|public global::UnityEditor.BuildTargetGroup targetGroup { get => throw null; set { } }
+M|UnityEditor.BuildPlayerOptions|public string locationPathName { get => throw null; set { } }
+M|UnityEditor.BuildPlayerOptions|public string[] scenes { get => throw null; set { } }
+T|UnityEditor|enum|UnityEditor.BuildTarget|
+T|UnityEditor|enum|UnityEditor.BuildTargetGroup|
+T|UnityEditor|class|UnityEditor.Editor|UnityEngine.ScriptableObject
+T|UnityEditor|class|UnityEditor.EditorApplication|
+M|UnityEditor.EditorApplication|public static global::UnityEditor.EditorApplication.CallbackFunction delayCall;
+M|UnityEditor.EditorApplication|public static global::UnityEditor.EditorApplication.CallbackFunction update;
+M|UnityEditor.EditorApplication|public static bool isPlaying { get => throw null; set { } }
+M|UnityEditor.EditorApplication|public static double timeSinceStartup { get => throw null; set { } }
+M|UnityEditor.EditorApplication|public static event global::System.Action<global::UnityEditor.PlayModeStateChange> playModeStateChanged;
+M|UnityEditor.EditorApplication|public static void Exit(int p0) => throw null;
+T|UnityEditor|delegate|UnityEditor.EditorApplication+CallbackFunction|
+D|UnityEditor.EditorApplication+CallbackFunction|void|
+T|UnityEditor|static|UnityEditor.EditorBuildSettings|
+M|UnityEditor.EditorBuildSettings|public static global::UnityEditor.EditorBuildSettingsScene[] scenes { get => throw null; set { } }
+T|UnityEditor|class|UnityEditor.EditorBuildSettingsScene|
+M|UnityEditor.EditorBuildSettingsScene|public .ctor(string p0, bool p1) { throw null; }
+T|UnityEditor|static|UnityEditor.EditorUserBuildSettings|
+M|UnityEditor.EditorUserBuildSettings|public static bool buildAppBundle { get => throw null; set { } }
+T|UnityEditor|static|UnityEditor.EditorUtility|
+M|UnityEditor.EditorUtility|public static bool DisplayDialog(string p0, string p1, string p2) => throw null;
+M|UnityEditor.EditorUtility|public static void SetDirty(global::UnityEngine.Object p0) => throw null;
+T|UnityEditor|class|UnityEditor.EditorWindow|UnityEngine.ScriptableObject
+M|UnityEditor.EditorWindow|public static global::UnityEditor.EditorWindow GetWindow(global::System.Type p0) => throw null;
+M|UnityEditor.EditorWindow|public void Repaint() => throw null;
+T|UnityEditor|enum|UnityEditor.ForceReserializeAssetsOptions|
+T|UnityEditor|enum|UnityEditor.ImportAssetOptions|
+T|UnityEditor|attribute|UnityEditor.InitializeOnLoadMethodAttribute|System.Attribute
+M|UnityEditor.InitializeOnLoadMethodAttribute|public .ctor() { throw null; }
+T|UnityEditor|attribute|UnityEditor.MenuItem|System.Attribute
+M|UnityEditor.MenuItem|public .ctor(string p0) { throw null; }
+T|UnityEditor|enum|UnityEditor.PlayModeStateChange|
+T|UnityEditor|static|UnityEditor.PlayerSettings|
+M|UnityEditor.PlayerSettings|public static bool allowedAutorotateToLandscapeLeft { get => throw null; set { } }
+M|UnityEditor.PlayerSettings|public static bool allowedAutorotateToLandscapeRight { get => throw null; set { } }
+M|UnityEditor.PlayerSettings|public static bool allowedAutorotateToPortrait { get => throw null; set { } }
+M|UnityEditor.PlayerSettings|public static bool allowedAutorotateToPortraitUpsideDown { get => throw null; set { } }
+M|UnityEditor.PlayerSettings|public static global::UnityEditor.ScriptingImplementation GetScriptingBackend(global::UnityEditor.Build.NamedBuildTarget p0) => throw null;
+M|UnityEditor.PlayerSettings|public static global::UnityEditor.UIOrientation defaultInterfaceOrientation { get => throw null; set { } }
+M|UnityEditor.PlayerSettings|public static string GetApplicationIdentifier(global::UnityEditor.Build.NamedBuildTarget p0) => throw null;
+M|UnityEditor.PlayerSettings|public static void SetApplicationIdentifier(global::UnityEditor.Build.NamedBuildTarget p0, string p1) => throw null;
+T|UnityEditor|static|UnityEditor.PlayerSettings+Android|
+M|UnityEditor.PlayerSettings+Android|public static global::UnityEditor.AndroidArchitecture targetArchitectures { get => throw null; set { } }
+T|UnityEditor|static|UnityEditor.PrefabUtility|
+M|UnityEditor.PrefabUtility|public static global::UnityEngine.GameObject SaveAsPrefabAsset(global::UnityEngine.GameObject p0, string p1) => throw null;
+T|UnityEditor|static|UnityEditor.SceneManagement.EditorSceneManager|
+M|UnityEditor.SceneManagement.EditorSceneManager|public static bool MarkSceneDirty(global::UnityEngine.SceneManagement.Scene p0) => throw null;
+M|UnityEditor.SceneManagement.EditorSceneManager|public static bool SaveCurrentModifiedScenesIfUserWantsTo() => throw null;
+M|UnityEditor.SceneManagement.EditorSceneManager|public static bool SaveScene(global::UnityEngine.SceneManagement.Scene p0) => throw null;
+M|UnityEditor.SceneManagement.EditorSceneManager|public static bool SaveScene(global::UnityEngine.SceneManagement.Scene p0, string p1) => throw null;
+M|UnityEditor.SceneManagement.EditorSceneManager|public static global::UnityEngine.SceneManagement.Scene NewScene(global::UnityEditor.SceneManagement.NewSceneSetup p0, global::UnityEditor.SceneManagement.NewSceneMode p1) => throw null;
+T|UnityEditor|enum|UnityEditor.SceneManagement.NewSceneMode|
+T|UnityEditor|enum|UnityEditor.SceneManagement.NewSceneSetup|
+T|UnityEditor|class|UnityEditor.ScriptableSingleton`1|
+T|UnityEditor|enum|UnityEditor.ScriptingImplementation|
+T|UnityEditor|class|UnityEditor.SerializedObject|
+M|UnityEditor.SerializedObject|public .ctor(global::UnityEngine.Object p0) { throw null; }
+M|UnityEditor.SerializedObject|public bool ApplyModifiedPropertiesWithoutUndo() => throw null;
+M|UnityEditor.SerializedObject|public global::UnityEditor.SerializedProperty FindProperty(string p0) => throw null;
+T|UnityEditor|class|UnityEditor.SerializedProperty|
+M|UnityEditor.SerializedProperty|public bool boolValue { get => throw null; set { } }
+M|UnityEditor.SerializedProperty|public float floatValue { get => throw null; set { } }
+M|UnityEditor.SerializedProperty|public global::UnityEditor.SerializedProperty FindPropertyRelative(string p0) => throw null;
+M|UnityEditor.SerializedProperty|public global::UnityEditor.SerializedProperty GetArrayElementAtIndex(int p0) => throw null;
+M|UnityEditor.SerializedProperty|public global::UnityEngine.Color colorValue { get => throw null; set { } }
+M|UnityEditor.SerializedProperty|public global::UnityEngine.Object objectReferenceValue { get => throw null; set { } }
+M|UnityEditor.SerializedProperty|public global::UnityEngine.Vector2 vector2Value { get => throw null; set { } }
+M|UnityEditor.SerializedProperty|public global::UnityEngine.Vector3 vector3Value { get => throw null; set { } }
+M|UnityEditor.SerializedProperty|public int arraySize { get => throw null; set { } }
+M|UnityEditor.SerializedProperty|public int enumValueIndex { get => throw null; set { } }
+M|UnityEditor.SerializedProperty|public int intValue { get => throw null; set { } }
+M|UnityEditor.SerializedProperty|public string stringValue { get => throw null; set { } }
+T|UnityEditor|static|UnityEditor.SessionState|
+M|UnityEditor.SessionState|public static bool GetBool(string p0, bool p1) => throw null;
+M|UnityEditor.SessionState|public static void SetBool(string p0, bool p1) => throw null;
+T|UnityEditor|enum|UnityEditor.SpriteImportMode|
+T|UnityEditor|class|UnityEditor.TextureImporter|UnityEditor.AssetImporter
+M|UnityEditor.TextureImporter|public bool alphaIsTransparency { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public bool isReadable { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public bool mipMapsPreserveCoverage { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public bool mipmapEnabled { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public float alphaTestReferenceValue { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public global::UnityEditor.SpriteImportMode spriteImportMode { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public global::UnityEditor.TextureImporterAlphaSource alphaSource { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public global::UnityEditor.TextureImporterCompression textureCompression { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public global::UnityEditor.TextureImporterMipFilter mipmapFilter { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public global::UnityEditor.TextureImporterNPOTScale npotScale { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public global::UnityEditor.TextureImporterPlatformSettings GetPlatformTextureSettings(string p0) => throw null;
+M|UnityEditor.TextureImporter|public global::UnityEditor.TextureImporterShape textureShape { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public global::UnityEditor.TextureImporterType textureType { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public global::UnityEngine.FilterMode filterMode { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public int maxTextureSize { get => throw null; set { } }
+M|UnityEditor.TextureImporter|public void ReadTextureSettings(global::UnityEditor.TextureImporterSettings p0) => throw null;
+M|UnityEditor.TextureImporter|public void SetPlatformTextureSettings(global::UnityEditor.TextureImporterPlatformSettings p0) => throw null;
+M|UnityEditor.TextureImporter|public void SetTextureSettings(global::UnityEditor.TextureImporterSettings p0) => throw null;
+T|UnityEditor|enum|UnityEditor.TextureImporterAlphaSource|
+T|UnityEditor|enum|UnityEditor.TextureImporterCompression|
+T|UnityEditor|enum|UnityEditor.TextureImporterFormat|
+T|UnityEditor|enum|UnityEditor.TextureImporterMipFilter|
+T|UnityEditor|enum|UnityEditor.TextureImporterNPOTScale|
+T|UnityEditor|class|UnityEditor.TextureImporterPlatformSettings|
+M|UnityEditor.TextureImporterPlatformSettings|public bool overridden { get => throw null; set { } }
+M|UnityEditor.TextureImporterPlatformSettings|public global::UnityEditor.TextureImporterCompression textureCompression { get => throw null; set { } }
+M|UnityEditor.TextureImporterPlatformSettings|public global::UnityEditor.TextureImporterFormat format { get => throw null; set { } }
+M|UnityEditor.TextureImporterPlatformSettings|public int maxTextureSize { get => throw null; set { } }
+T|UnityEditor|class|UnityEditor.TextureImporterSettings|
+M|UnityEditor.TextureImporterSettings|public .ctor() { throw null; }
+M|UnityEditor.TextureImporterSettings|public global::UnityEditor.TextureImporterShape textureShape { get => throw null; set { } }
+M|UnityEditor.TextureImporterSettings|public global::UnityEngine.SpriteMeshType spriteMeshType { get => throw null; set { } }
+M|UnityEditor.TextureImporterSettings|public int spriteAlignment { get => throw null; set { } }
+T|UnityEditor|enum|UnityEditor.TextureImporterShape|
+T|UnityEditor|enum|UnityEditor.TextureImporterType|
+T|UnityEditor|enum|UnityEditor.UIOrientation|
+T|UnityEngine|attribute|UnityEngine.AddComponentMenu|System.Attribute
+M|UnityEngine.AddComponentMenu|public .ctor(string p0) { throw null; }
+T|UnityEngine|class|UnityEngine.AnimationCurve|
+M|UnityEngine.AnimationCurve|public static global::UnityEngine.AnimationCurve Linear(float p0, float p1, float p2, float p3) => throw null;
+T|UnityEngine|class|UnityEngine.Animator|UnityEngine.Behaviour
+M|UnityEngine.Animator|public void SetTrigger(string p0) => throw null;
+T|UnityEngine|static|UnityEngine.Application|
+M|UnityEngine.Application|public static bool isBatchMode { get => throw null; set { } }
+M|UnityEngine.Application|public static bool isEditor { get => throw null; set { } }
+M|UnityEngine.Application|public static bool isPlaying { get => throw null; set { } }
+M|UnityEngine.Application|public static int targetFrameRate { get => throw null; set { } }
+M|UnityEngine.Application|public static string dataPath { get => throw null; set { } }
+M|UnityEngine.Application|public static string persistentDataPath { get => throw null; set { } }
+M|UnityEngine.Application|public static string streamingAssetsPath { get => throw null; set { } }
+M|UnityEngine.Application|public static string unityVersion { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.AsyncOperation|UnityEngine.YieldInstruction
+T|UnityEngine|class|UnityEngine.AudioBehaviour|UnityEngine.Behaviour
+T|UnityEngine|class|UnityEngine.AudioClip|UnityEngine.Object
+M|UnityEngine.AudioClip|public bool SetData(float[] p0, int p1) => throw null;
+M|UnityEngine.AudioClip|public float length { get => throw null; set { } }
+M|UnityEngine.AudioClip|public static global::UnityEngine.AudioClip Create(string p0, int p1, int p2, int p3, bool p4) => throw null;
+T|UnityEngine|class|UnityEngine.AudioListener|UnityEngine.AudioBehaviour
+T|UnityEngine|class|UnityEngine.AudioSource|UnityEngine.AudioBehaviour
+M|UnityEngine.AudioSource|public bool isPlaying { get => throw null; set { } }
+M|UnityEngine.AudioSource|public bool playOnAwake { get => throw null; set { } }
+M|UnityEngine.AudioSource|public float pitch { get => throw null; set { } }
+M|UnityEngine.AudioSource|public float spatialBlend { get => throw null; set { } }
+M|UnityEngine.AudioSource|public float time { get => throw null; set { } }
+M|UnityEngine.AudioSource|public float volume { get => throw null; set { } }
+M|UnityEngine.AudioSource|public global::UnityEngine.AudioClip clip { get => throw null; set { } }
+M|UnityEngine.AudioSource|public void Play() => throw null;
+M|UnityEngine.AudioSource|public void PlayOneShot(global::UnityEngine.AudioClip p0) => throw null;
+T|UnityEngine|class|UnityEngine.Behaviour|UnityEngine.Component
+M|UnityEngine.Behaviour|public bool enabled { get => throw null; set { } }
+M|UnityEngine.Behaviour|public bool isActiveAndEnabled { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.BoneWeight|
+M|UnityEngine.BoneWeight|public float weight0 { get => throw null; set { } }
+M|UnityEngine.BoneWeight|public float weight1 { get => throw null; set { } }
+M|UnityEngine.BoneWeight|public float weight2 { get => throw null; set { } }
+M|UnityEngine.BoneWeight|public float weight3 { get => throw null; set { } }
+M|UnityEngine.BoneWeight|public int boneIndex0 { get => throw null; set { } }
+M|UnityEngine.BoneWeight|public int boneIndex1 { get => throw null; set { } }
+M|UnityEngine.BoneWeight|public int boneIndex2 { get => throw null; set { } }
+M|UnityEngine.BoneWeight|public int boneIndex3 { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.Bounds|
+M|UnityEngine.Bounds|public .ctor(global::UnityEngine.Vector3 p0, global::UnityEngine.Vector3 p1) { throw null; }
+M|UnityEngine.Bounds|public global::UnityEngine.Vector3 center { get => throw null; set { } }
+M|UnityEngine.Bounds|public global::UnityEngine.Vector3 size { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.Camera|UnityEngine.Behaviour
+M|UnityEngine.Camera|public float aspect { get => throw null; set { } }
+M|UnityEngine.Camera|public float farClipPlane { get => throw null; set { } }
+M|UnityEngine.Camera|public float fieldOfView { get => throw null; set { } }
+M|UnityEngine.Camera|public global::UnityEngine.Color backgroundColor { get => throw null; set { } }
+M|UnityEngine.Camera|public global::UnityEngine.Ray ScreenPointToRay(global::UnityEngine.Vector3 p0) => throw null;
+M|UnityEngine.Camera|public global::UnityEngine.Vector3 WorldToScreenPoint(global::UnityEngine.Vector3 p0) => throw null;
+M|UnityEngine.Camera|public global::UnityEngine.Vector3 WorldToViewportPoint(global::UnityEngine.Vector3 p0) => throw null;
+M|UnityEngine.Camera|public static global::UnityEngine.Camera main { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.Canvas|UnityEngine.Behaviour
+M|UnityEngine.Canvas|public global::UnityEngine.RenderMode renderMode { get => throw null; set { } }
+M|UnityEngine.Canvas|public int sortingOrder { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.CanvasGroup|UnityEngine.Behaviour
+M|UnityEngine.CanvasGroup|public bool blocksRaycasts { get => throw null; set { } }
+M|UnityEngine.CanvasGroup|public bool interactable { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.CapsuleCollider|UnityEngine.Collider
+M|UnityEngine.CapsuleCollider|public float height { get => throw null; set { } }
+M|UnityEngine.CapsuleCollider|public float radius { get => throw null; set { } }
+M|UnityEngine.CapsuleCollider|public global::UnityEngine.Vector3 center { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.CharacterController|UnityEngine.Collider
+M|UnityEngine.CharacterController|public float height { get => throw null; set { } }
+M|UnityEngine.CharacterController|public float radius { get => throw null; set { } }
+M|UnityEngine.CharacterController|public global::UnityEngine.Vector3 center { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.Collider|UnityEngine.Component
+M|UnityEngine.Collider|public bool isTrigger { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.Color|
+M|UnityEngine.Color|public .ctor(float p0, float p1, float p2) { throw null; }
+M|UnityEngine.Color|public .ctor(float p0, float p1, float p2, float p3) { throw null; }
+M|UnityEngine.Color|public float a;
+M|UnityEngine.Color|public float b;
+M|UnityEngine.Color|public float g;
+M|UnityEngine.Color|public float r;
+M|UnityEngine.Color|public static bool operator !=(global::UnityEngine.Color p0, global::UnityEngine.Color p1) => throw null;
+M|UnityEngine.Color|public static bool operator ==(global::UnityEngine.Color p0, global::UnityEngine.Color p1) => throw null;
+M|UnityEngine.Color|public static global::UnityEngine.Color Lerp(global::UnityEngine.Color p0, global::UnityEngine.Color p1, float p2) => throw null;
+M|UnityEngine.Color|public static global::UnityEngine.Color black { get => throw null; set { } }
+M|UnityEngine.Color|public static global::UnityEngine.Color clear { get => throw null; set { } }
+M|UnityEngine.Color|public static global::UnityEngine.Color operator *(global::UnityEngine.Color p0, float p1) => throw null;
+M|UnityEngine.Color|public static global::UnityEngine.Color operator *(global::UnityEngine.Color p0, global::UnityEngine.Color p1) => throw null;
+M|UnityEngine.Color|public static global::UnityEngine.Color operator +(global::UnityEngine.Color p0, global::UnityEngine.Color p1) => throw null;
+M|UnityEngine.Color|public static global::UnityEngine.Color white { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.Color32|
+M|UnityEngine.Color32|public byte a;
+M|UnityEngine.Color32|public byte b;
+M|UnityEngine.Color32|public byte g;
+M|UnityEngine.Color32|public byte r;
+M|UnityEngine.Color32|public static implicit operator global::UnityEngine.Color32(global::UnityEngine.Color p0) => throw null;
+T|UnityEngine|class|UnityEngine.Component|UnityEngine.Object
+M|UnityEngine.Component|public M0 GetComponent<M0>() => throw null;
+M|UnityEngine.Component|public M0 GetComponentInChildren<M0>() => throw null;
+M|UnityEngine.Component|public M0 GetComponentInChildren<M0>(bool p0) => throw null;
+M|UnityEngine.Component|public M0 GetComponentInParent<M0>() => throw null;
+M|UnityEngine.Component|public M0[] GetComponentsInChildren<M0>(bool p0) => throw null;
+M|UnityEngine.Component|public global::UnityEngine.GameObject gameObject { get => throw null; set { } }
+M|UnityEngine.Component|public global::UnityEngine.Transform transform { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.Coroutine|UnityEngine.YieldInstruction
+T|UnityEngine|attribute|UnityEngine.CreateAssetMenuAttribute|System.Attribute
+M|UnityEngine.CreateAssetMenuAttribute|public .ctor() { throw null; }
+M|UnityEngine.CreateAssetMenuAttribute|public string fileName { get => throw null; set { } }
+M|UnityEngine.CreateAssetMenuAttribute|public string menuName { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.CustomYieldInstruction|
+T|UnityEngine|static|UnityEngine.Debug|
+M|UnityEngine.Debug|public static bool isDebugBuild { get => throw null; set { } }
+M|UnityEngine.Debug|public static void Log(object p0) => throw null;
+M|UnityEngine.Debug|public static void LogError(object p0) => throw null;
+M|UnityEngine.Debug|public static void LogWarning(object p0) => throw null;
+T|UnityEngine|attribute|UnityEngine.DefaultExecutionOrder|System.Attribute
+M|UnityEngine.DefaultExecutionOrder|public .ctor(int p0) { throw null; }
+T|UnityEngine|attribute|UnityEngine.DisallowMultipleComponent|System.Attribute
+M|UnityEngine.DisallowMultipleComponent|public .ctor() { throw null; }
+T|UnityEngine|class|UnityEngine.Event|
+M|UnityEngine.Event|public global::UnityEngine.EventType type { get => throw null; set { } }
+M|UnityEngine.Event|public global::UnityEngine.KeyCode keyCode { get => throw null; set { } }
+M|UnityEngine.Event|public static global::UnityEngine.Event current { get => throw null; set { } }
+M|UnityEngine.Event|public void Use() => throw null;
+T|UnityEngine|class|UnityEngine.EventSystems.AbstractEventData|
+T|UnityEngine|class|UnityEngine.EventSystems.BaseEventData|UnityEngine.EventSystems.AbstractEventData
+T|UnityEngine|class|UnityEngine.EventSystems.BaseInputModule|UnityEngine.EventSystems.UIBehaviour
+T|UnityEngine|class|UnityEngine.EventSystems.BaseRaycaster|UnityEngine.EventSystems.UIBehaviour
+T|UnityEngine|class|UnityEngine.EventSystems.EventSystem|UnityEngine.EventSystems.UIBehaviour
+M|UnityEngine.EventSystems.EventSystem|public bool IsPointerOverGameObject() => throw null;
+M|UnityEngine.EventSystems.EventSystem|public bool IsPointerOverGameObject(int p0) => throw null;
+M|UnityEngine.EventSystems.EventSystem|public static global::UnityEngine.EventSystems.EventSystem current { get => throw null; set { } }
+T|UnityEngine|interface|UnityEngine.EventSystems.IDragHandler|
+T|UnityEngine|interface|UnityEngine.EventSystems.IEventSystemHandler|
+T|UnityEngine|interface|UnityEngine.EventSystems.IPointerDownHandler|
+T|UnityEngine|interface|UnityEngine.EventSystems.IPointerExitHandler|
+T|UnityEngine|interface|UnityEngine.EventSystems.IPointerUpHandler|
+T|UnityEngine|class|UnityEngine.EventSystems.PointerEventData|UnityEngine.EventSystems.BaseEventData
+M|UnityEngine.EventSystems.PointerEventData|public global::UnityEngine.Camera pressEventCamera { get => throw null; set { } }
+M|UnityEngine.EventSystems.PointerEventData|public global::UnityEngine.GameObject pointerPress { get => throw null; set { } }
+M|UnityEngine.EventSystems.PointerEventData|public global::UnityEngine.Vector2 position { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.EventSystems.PointerInputModule|UnityEngine.EventSystems.BaseInputModule
+T|UnityEngine|class|UnityEngine.EventSystems.StandaloneInputModule|UnityEngine.EventSystems.PointerInputModule
+T|UnityEngine|class|UnityEngine.EventSystems.UIBehaviour|UnityEngine.MonoBehaviour
+T|UnityEngine|enum|UnityEngine.EventType|
+T|UnityEngine|delegate|UnityEngine.Events.UnityAction|
+D|UnityEngine.Events.UnityAction|void|
+T|UnityEngine|class|UnityEngine.Events.UnityEvent|UnityEngine.Events.UnityEventBase
+M|UnityEngine.Events.UnityEvent|public void AddListener(global::UnityEngine.Events.UnityAction p0) => throw null;
+T|UnityEngine|class|UnityEngine.Events.UnityEventBase|
+T|UnityEngine|enum|UnityEngine.FilterMode|
+T|UnityEngine|enum|UnityEngine.FogMode|
+T|UnityEngine|class|UnityEngine.Font|UnityEngine.Object
+T|UnityEngine|enum|UnityEngine.FontStyle|
+T|UnityEngine|static|UnityEngine.GUI|
+M|UnityEngine.GUI|public static bool Button(global::UnityEngine.Rect p0, string p1, global::UnityEngine.GUIStyle p2) => throw null;
+M|UnityEngine.GUI|public static global::UnityEngine.GUISkin skin { get => throw null; set { } }
+M|UnityEngine.GUI|public static void Label(global::UnityEngine.Rect p0, string p1, global::UnityEngine.GUIStyle p2) => throw null;
+T|UnityEngine|class|UnityEngine.GUISkin|
+M|UnityEngine.GUISkin|public global::UnityEngine.GUIStyle button { get => throw null; set { } }
+M|UnityEngine.GUISkin|public global::UnityEngine.GUIStyle label { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.GUIStyle|
+M|UnityEngine.GUIStyle|public .ctor(global::UnityEngine.GUIStyle p0) { throw null; }
+M|UnityEngine.GUIStyle|public bool richText { get => throw null; set { } }
+M|UnityEngine.GUIStyle|public global::UnityEngine.GUIStyleState normal { get => throw null; set { } }
+M|UnityEngine.GUIStyle|public int fontSize { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.GUIStyleState|
+M|UnityEngine.GUIStyleState|public global::UnityEngine.Color textColor { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.GameObject|UnityEngine.Object
+M|UnityEngine.GameObject|public .ctor(string p0) { throw null; }
+M|UnityEngine.GameObject|public .ctor(string p0, params global::System.Type[] p1) { throw null; }
+M|UnityEngine.GameObject|public M0 AddComponent<M0>() => throw null;
+M|UnityEngine.GameObject|public M0 GetComponent<M0>() => throw null;
+M|UnityEngine.GameObject|public M0[] GetComponentsInChildren<M0>(bool p0) => throw null;
+M|UnityEngine.GameObject|public bool activeInHierarchy { get => throw null; set { } }
+M|UnityEngine.GameObject|public bool activeSelf { get => throw null; set { } }
+M|UnityEngine.GameObject|public global::UnityEngine.Transform transform { get => throw null; set { } }
+M|UnityEngine.GameObject|public static global::UnityEngine.GameObject CreatePrimitive(global::UnityEngine.PrimitiveType p0) => throw null;
+M|UnityEngine.GameObject|public void SetActive(bool p0) => throw null;
+T|UnityEngine|class|UnityEngine.Gradient|
+M|UnityEngine.Gradient|public .ctor() { throw null; }
+M|UnityEngine.Gradient|public void SetKeys(global::UnityEngine.GradientColorKey[] p0, global::UnityEngine.GradientAlphaKey[] p1) => throw null;
+T|UnityEngine|struct|UnityEngine.GradientAlphaKey|
+M|UnityEngine.GradientAlphaKey|public .ctor(float p0, float p1) { throw null; }
+T|UnityEngine|struct|UnityEngine.GradientColorKey|
+M|UnityEngine.GradientColorKey|public .ctor(global::UnityEngine.Color p0, float p1) { throw null; }
+T|UnityEngine|attribute|UnityEngine.HeaderAttribute|UnityEngine.PropertyAttribute
+M|UnityEngine.HeaderAttribute|public .ctor(string p0) { throw null; }
+T|UnityEngine|enum|UnityEngine.HideFlags|
+T|UnityEngine|enum|UnityEngine.HorizontalWrapMode|
+T|UnityEngine|static|UnityEngine.ImageConversion|
+M|UnityEngine.ImageConversion|public static bool LoadImage(global::UnityEngine.Texture2D p0, byte[] p1) => throw null;
+M|UnityEngine.ImageConversion|public static byte[] EncodeToPNG(global::UnityEngine.Texture2D p0) => throw null;
+T|UnityEngine|static|UnityEngine.Input|
+M|UnityEngine.Input|public static bool GetKeyDown(global::UnityEngine.KeyCode p0) => throw null;
+M|UnityEngine.Input|public static bool GetMouseButton(int p0) => throw null;
+M|UnityEngine.Input|public static bool GetMouseButtonDown(int p0) => throw null;
+M|UnityEngine.Input|public static bool GetMouseButtonUp(int p0) => throw null;
+M|UnityEngine.Input|public static float GetAxisRaw(string p0) => throw null;
+M|UnityEngine.Input|public static global::UnityEngine.Touch GetTouch(int p0) => throw null;
+M|UnityEngine.Input|public static global::UnityEngine.Vector3 mousePosition { get => throw null; set { } }
+M|UnityEngine.Input|public static int touchCount { get => throw null; set { } }
+T|UnityEngine|static|UnityEngine.JsonUtility|
+M|UnityEngine.JsonUtility|public static M0 FromJson<M0>(string p0) => throw null;
+T|UnityEngine|enum|UnityEngine.KeyCode|
+T|UnityEngine|struct|UnityEngine.LayerMask|
+M|UnityEngine.LayerMask|public static implicit operator global::UnityEngine.LayerMask(int p0) => throw null;
+M|UnityEngine.LayerMask|public static implicit operator int(global::UnityEngine.LayerMask p0) => throw null;
+T|UnityEngine|class|UnityEngine.Light|UnityEngine.Behaviour
+M|UnityEngine.Light|public float intensity { get => throw null; set { } }
+M|UnityEngine.Light|public float shadowStrength { get => throw null; set { } }
+M|UnityEngine.Light|public global::UnityEngine.Color color { get => throw null; set { } }
+M|UnityEngine.Light|public global::UnityEngine.LightShadows shadows { get => throw null; set { } }
+M|UnityEngine.Light|public global::UnityEngine.LightType type { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.LightShadows|
+T|UnityEngine|enum|UnityEngine.LightType|
+T|UnityEngine|class|UnityEngine.LineRenderer|UnityEngine.Renderer
+M|UnityEngine.LineRenderer|public float endWidth { get => throw null; set { } }
+M|UnityEngine.LineRenderer|public float startWidth { get => throw null; set { } }
+M|UnityEngine.LineRenderer|public global::UnityEngine.Color endColor { get => throw null; set { } }
+M|UnityEngine.LineRenderer|public global::UnityEngine.Color startColor { get => throw null; set { } }
+M|UnityEngine.LineRenderer|public int numCapVertices { get => throw null; set { } }
+M|UnityEngine.LineRenderer|public int positionCount { get => throw null; set { } }
+M|UnityEngine.LineRenderer|public void SetPosition(int p0, global::UnityEngine.Vector3 p1) => throw null;
+T|UnityEngine|enum|UnityEngine.LogType|
+T|UnityEngine|class|UnityEngine.Material|UnityEngine.Object
+M|UnityEngine.Material|public .ctor(global::UnityEngine.Shader p0) { throw null; }
+M|UnityEngine.Material|public bool HasProperty(int p0) => throw null;
+M|UnityEngine.Material|public bool HasProperty(string p0) => throw null;
+M|UnityEngine.Material|public global::UnityEngine.Color color { get => throw null; set { } }
+M|UnityEngine.Material|public global::UnityEngine.MaterialGlobalIlluminationFlags globalIlluminationFlags { get => throw null; set { } }
+M|UnityEngine.Material|public global::UnityEngine.Shader shader { get => throw null; set { } }
+M|UnityEngine.Material|public global::UnityEngine.Texture mainTexture { get => throw null; set { } }
+M|UnityEngine.Material|public global::UnityEngine.Vector2 mainTextureOffset { get => throw null; set { } }
+M|UnityEngine.Material|public global::UnityEngine.Vector2 mainTextureScale { get => throw null; set { } }
+M|UnityEngine.Material|public int renderQueue { get => throw null; set { } }
+M|UnityEngine.Material|public string[] shaderKeywords { get => throw null; set { } }
+M|UnityEngine.Material|public void CopyPropertiesFromMaterial(global::UnityEngine.Material p0) => throw null;
+M|UnityEngine.Material|public void EnableKeyword(string p0) => throw null;
+M|UnityEngine.Material|public void SetColor(int p0, global::UnityEngine.Color p1) => throw null;
+M|UnityEngine.Material|public void SetColor(string p0, global::UnityEngine.Color p1) => throw null;
+M|UnityEngine.Material|public void SetFloat(string p0, float p1) => throw null;
+M|UnityEngine.Material|public void SetTexture(int p0, global::UnityEngine.Texture p1) => throw null;
+M|UnityEngine.Material|public void SetTexture(string p0, global::UnityEngine.Texture p1) => throw null;
+M|UnityEngine.Material|public void SetTextureOffset(string p0, global::UnityEngine.Vector2 p1) => throw null;
+M|UnityEngine.Material|public void SetTextureScale(string p0, global::UnityEngine.Vector2 p1) => throw null;
+T|UnityEngine|enum|UnityEngine.MaterialGlobalIlluminationFlags|
+T|UnityEngine|static|UnityEngine.Mathf|
+M|UnityEngine.Mathf|public static bool Approximately(float p0, float p1) => throw null;
+M|UnityEngine.Mathf|public static float Abs(float p0) => throw null;
+M|UnityEngine.Mathf|public static float Atan2(float p0, float p1) => throw null;
+M|UnityEngine.Mathf|public static float Clamp(float p0, float p1, float p2) => throw null;
+M|UnityEngine.Mathf|public static float Clamp01(float p0) => throw null;
+M|UnityEngine.Mathf|public static float DeltaAngle(float p0, float p1) => throw null;
+M|UnityEngine.Mathf|public static float Exp(float p0) => throw null;
+M|UnityEngine.Mathf|public static float Floor(float p0) => throw null;
+M|UnityEngine.Mathf|public static float InverseLerp(float p0, float p1, float p2) => throw null;
+M|UnityEngine.Mathf|public static float Lerp(float p0, float p1, float p2) => throw null;
+M|UnityEngine.Mathf|public static float LerpUnclamped(float p0, float p1, float p2) => throw null;
+M|UnityEngine.Mathf|public static float Max(float p0, float p1) => throw null;
+M|UnityEngine.Mathf|public static float Max(params float[] p0) => throw null;
+M|UnityEngine.Mathf|public static float Min(float p0, float p1) => throw null;
+M|UnityEngine.Mathf|public static float MoveTowards(float p0, float p1, float p2) => throw null;
+M|UnityEngine.Mathf|public static float PerlinNoise(float p0, float p1) => throw null;
+M|UnityEngine.Mathf|public static float Pow(float p0, float p1) => throw null;
+M|UnityEngine.Mathf|public static float Round(float p0) => throw null;
+M|UnityEngine.Mathf|public static float Sign(float p0) => throw null;
+M|UnityEngine.Mathf|public static float Sin(float p0) => throw null;
+M|UnityEngine.Mathf|public static float SmoothStep(float p0, float p1, float p2) => throw null;
+M|UnityEngine.Mathf|public static float Sqrt(float p0) => throw null;
+M|UnityEngine.Mathf|public static float Tan(float p0) => throw null;
+M|UnityEngine.Mathf|public static int CeilToInt(float p0) => throw null;
+M|UnityEngine.Mathf|public static int Clamp(int p0, int p1, int p2) => throw null;
+M|UnityEngine.Mathf|public static int Max(int p0, int p1) => throw null;
+M|UnityEngine.Mathf|public static int Min(int p0, int p1) => throw null;
+M|UnityEngine.Mathf|public static int RoundToInt(float p0) => throw null;
+T|UnityEngine|struct|UnityEngine.Matrix4x4|
+M|UnityEngine.Matrix4x4|public static global::UnityEngine.Matrix4x4 operator *(global::UnityEngine.Matrix4x4 p0, global::UnityEngine.Matrix4x4 p1) => throw null;
+T|UnityEngine|class|UnityEngine.Mesh|UnityEngine.Object
+M|UnityEngine.Mesh|public .ctor() { throw null; }
+M|UnityEngine.Mesh|public global::UnityEngine.BoneWeight[] boneWeights { get => throw null; set { } }
+M|UnityEngine.Mesh|public global::UnityEngine.Matrix4x4[] bindposes { get => throw null; set { } }
+M|UnityEngine.Mesh|public global::UnityEngine.Vector2[] uv { get => throw null; set { } }
+M|UnityEngine.Mesh|public global::UnityEngine.Vector3[] normals { get => throw null; set { } }
+M|UnityEngine.Mesh|public global::UnityEngine.Vector3[] vertices { get => throw null; set { } }
+M|UnityEngine.Mesh|public int[] triangles { get => throw null; set { } }
+M|UnityEngine.Mesh|public void RecalculateBounds() => throw null;
+T|UnityEngine|class|UnityEngine.MeshFilter|UnityEngine.Component
+M|UnityEngine.MeshFilter|public global::UnityEngine.Mesh sharedMesh { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.MeshRenderer|UnityEngine.Renderer
+T|UnityEngine|class|UnityEngine.MonoBehaviour|UnityEngine.Behaviour
+M|UnityEngine.MonoBehaviour|public .ctor() { throw null; }
+M|UnityEngine.MonoBehaviour|public global::UnityEngine.Coroutine StartCoroutine(global::System.Collections.IEnumerator p0) => throw null;
+M|UnityEngine.MonoBehaviour|public void StopAllCoroutines() => throw null;
+M|UnityEngine.MonoBehaviour|public void StopCoroutine(global::UnityEngine.Coroutine p0) => throw null;
+T|UnityEngine|class|UnityEngine.Networking.DownloadHandler|System.IDisposable
+M|UnityEngine.Networking.DownloadHandler|public string text { get => throw null; set { } }
+M|UnityEngine.Networking.DownloadHandler|public void Dispose() => throw null;
+T|UnityEngine|class|UnityEngine.Networking.UnityWebRequest|System.IDisposable
+M|UnityEngine.Networking.UnityWebRequest|public global::UnityEngine.Networking.DownloadHandler downloadHandler { get => throw null; set { } }
+M|UnityEngine.Networking.UnityWebRequest|public global::UnityEngine.Networking.UnityWebRequest.Result result { get => throw null; set { } }
+M|UnityEngine.Networking.UnityWebRequest|public global::UnityEngine.Networking.UnityWebRequestAsyncOperation SendWebRequest() => throw null;
+M|UnityEngine.Networking.UnityWebRequest|public static global::UnityEngine.Networking.UnityWebRequest Get(string p0) => throw null;
+M|UnityEngine.Networking.UnityWebRequest|public string error { get => throw null; set { } }
+M|UnityEngine.Networking.UnityWebRequest|public void Dispose() => throw null;
+T|UnityEngine|enum|UnityEngine.Networking.UnityWebRequest+Result|
+T|UnityEngine|class|UnityEngine.Networking.UnityWebRequestAsyncOperation|UnityEngine.AsyncOperation
+T|UnityEngine|class|UnityEngine.Object|
+M|UnityEngine.Object|public global::UnityEngine.HideFlags hideFlags { get => throw null; set { } }
+M|UnityEngine.Object|public static M0 FindAnyObjectByType<M0>() => throw null;
+M|UnityEngine.Object|public static M0 Instantiate<M0>(M0 p0) => throw null;
+M|UnityEngine.Object|public static M0 Instantiate<M0>(M0 p0, global::UnityEngine.Transform p1) => throw null;
+M|UnityEngine.Object|public static bool operator !=(global::UnityEngine.Object p0, global::UnityEngine.Object p1) => throw null;
+M|UnityEngine.Object|public static bool operator ==(global::UnityEngine.Object p0, global::UnityEngine.Object p1) => throw null;
+M|UnityEngine.Object|public static void Destroy(global::UnityEngine.Object p0) => throw null;
+M|UnityEngine.Object|public static void DestroyImmediate(global::UnityEngine.Object p0) => throw null;
+M|UnityEngine.Object|public string name { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.ParticleSystem|UnityEngine.Component
+M|UnityEngine.ParticleSystem|public bool IsAlive(bool p0) => throw null;
+M|UnityEngine.ParticleSystem|public global::UnityEngine.ParticleSystem.ColorOverLifetimeModule colorOverLifetime { get => throw null; set { } }
+M|UnityEngine.ParticleSystem|public global::UnityEngine.ParticleSystem.EmissionModule emission { get => throw null; set { } }
+M|UnityEngine.ParticleSystem|public global::UnityEngine.ParticleSystem.MainModule main { get => throw null; set { } }
+M|UnityEngine.ParticleSystem|public global::UnityEngine.ParticleSystem.NoiseModule noise { get => throw null; set { } }
+M|UnityEngine.ParticleSystem|public global::UnityEngine.ParticleSystem.ShapeModule shape { get => throw null; set { } }
+M|UnityEngine.ParticleSystem|public global::UnityEngine.ParticleSystem.VelocityOverLifetimeModule velocityOverLifetime { get => throw null; set { } }
+M|UnityEngine.ParticleSystem|public void Play() => throw null;
+M|UnityEngine.ParticleSystem|public void Stop(bool p0, global::UnityEngine.ParticleSystemStopBehavior p1) => throw null;
+T|UnityEngine|struct|UnityEngine.ParticleSystem+ColorOverLifetimeModule|
+M|UnityEngine.ParticleSystem+ColorOverLifetimeModule|public bool enabled { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+ColorOverLifetimeModule|public global::UnityEngine.ParticleSystem.MinMaxGradient color { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.ParticleSystem+EmissionModule|
+M|UnityEngine.ParticleSystem+EmissionModule|public global::UnityEngine.ParticleSystem.MinMaxCurve rateOverTime { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.ParticleSystem+MainModule|
+M|UnityEngine.ParticleSystem+MainModule|public bool loop { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+MainModule|public bool prewarm { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+MainModule|public global::UnityEngine.ParticleSystem.MinMaxCurve startLifetime { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+MainModule|public global::UnityEngine.ParticleSystem.MinMaxCurve startSize { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+MainModule|public global::UnityEngine.ParticleSystem.MinMaxCurve startSpeed { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+MainModule|public global::UnityEngine.ParticleSystem.MinMaxGradient startColor { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+MainModule|public global::UnityEngine.ParticleSystemScalingMode scalingMode { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+MainModule|public global::UnityEngine.ParticleSystemSimulationSpace simulationSpace { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+MainModule|public int maxParticles { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.ParticleSystem+MinMaxCurve|
+M|UnityEngine.ParticleSystem+MinMaxCurve|public .ctor(float p0, float p1) { throw null; }
+M|UnityEngine.ParticleSystem+MinMaxCurve|public static implicit operator global::UnityEngine.ParticleSystem.MinMaxCurve(float p0) => throw null;
+T|UnityEngine|struct|UnityEngine.ParticleSystem+MinMaxGradient|
+M|UnityEngine.ParticleSystem+MinMaxGradient|public .ctor(global::UnityEngine.Color p0) { throw null; }
+M|UnityEngine.ParticleSystem+MinMaxGradient|public global::UnityEngine.Color color { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+MinMaxGradient|public global::UnityEngine.ParticleSystemGradientMode mode { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+MinMaxGradient|public static implicit operator global::UnityEngine.ParticleSystem.MinMaxGradient(global::UnityEngine.Color p0) => throw null;
+M|UnityEngine.ParticleSystem+MinMaxGradient|public static implicit operator global::UnityEngine.ParticleSystem.MinMaxGradient(global::UnityEngine.Gradient p0) => throw null;
+T|UnityEngine|struct|UnityEngine.ParticleSystem+NoiseModule|
+M|UnityEngine.ParticleSystem+NoiseModule|public bool enabled { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+NoiseModule|public float frequency { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+NoiseModule|public global::UnityEngine.ParticleSystem.MinMaxCurve strength { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.ParticleSystem+ShapeModule|
+M|UnityEngine.ParticleSystem+ShapeModule|public global::UnityEngine.ParticleSystemShapeType shapeType { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+ShapeModule|public global::UnityEngine.Vector3 scale { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.ParticleSystem+VelocityOverLifetimeModule|
+M|UnityEngine.ParticleSystem+VelocityOverLifetimeModule|public bool enabled { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+VelocityOverLifetimeModule|public global::UnityEngine.ParticleSystem.MinMaxCurve x { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+VelocityOverLifetimeModule|public global::UnityEngine.ParticleSystem.MinMaxCurve y { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+VelocityOverLifetimeModule|public global::UnityEngine.ParticleSystem.MinMaxCurve z { get => throw null; set { } }
+M|UnityEngine.ParticleSystem+VelocityOverLifetimeModule|public global::UnityEngine.ParticleSystemSimulationSpace space { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.ParticleSystemGradientMode|
+T|UnityEngine|enum|UnityEngine.ParticleSystemRenderMode|
+T|UnityEngine|class|UnityEngine.ParticleSystemRenderer|UnityEngine.Renderer
+M|UnityEngine.ParticleSystemRenderer|public global::UnityEngine.ParticleSystemRenderMode renderMode { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.ParticleSystemScalingMode|
+T|UnityEngine|enum|UnityEngine.ParticleSystemShapeType|
+T|UnityEngine|enum|UnityEngine.ParticleSystemSimulationSpace|
+T|UnityEngine|enum|UnityEngine.ParticleSystemStopBehavior|
+T|UnityEngine|static|UnityEngine.Physics|
+M|UnityEngine.Physics|public static bool Raycast(global::UnityEngine.Ray p0, out global::UnityEngine.RaycastHit p1, float p2, int p3, global::UnityEngine.QueryTriggerInteraction p4) => throw null;
+M|UnityEngine.Physics|public static global::UnityEngine.Vector3 gravity { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.PrimitiveType|
+T|UnityEngine|attribute|UnityEngine.PropertyAttribute|System.Attribute
+T|UnityEngine|static|UnityEngine.QualitySettings|
+M|UnityEngine.QualitySettings|public static global::UnityEngine.Rendering.RenderPipelineAsset renderPipeline { get => throw null; set { } }
+M|UnityEngine.QualitySettings|public static int GetQualityLevel() => throw null;
+M|UnityEngine.QualitySettings|public static string[] names { get => throw null; set { } }
+M|UnityEngine.QualitySettings|public static void SetQualityLevel(int p0, bool p1) => throw null;
+T|UnityEngine|struct|UnityEngine.Quaternion|
+M|UnityEngine.Quaternion|public static global::UnityEngine.Quaternion Euler(float p0, float p1, float p2) => throw null;
+M|UnityEngine.Quaternion|public static global::UnityEngine.Quaternion Euler(global::UnityEngine.Vector3 p0) => throw null;
+M|UnityEngine.Quaternion|public static global::UnityEngine.Quaternion FromToRotation(global::UnityEngine.Vector3 p0, global::UnityEngine.Vector3 p1) => throw null;
+M|UnityEngine.Quaternion|public static global::UnityEngine.Quaternion LookRotation(global::UnityEngine.Vector3 p0, global::UnityEngine.Vector3 p1) => throw null;
+M|UnityEngine.Quaternion|public static global::UnityEngine.Quaternion Slerp(global::UnityEngine.Quaternion p0, global::UnityEngine.Quaternion p1, float p2) => throw null;
+M|UnityEngine.Quaternion|public static global::UnityEngine.Quaternion identity { get => throw null; set { } }
+M|UnityEngine.Quaternion|public static global::UnityEngine.Quaternion operator *(global::UnityEngine.Quaternion p0, global::UnityEngine.Quaternion p1) => throw null;
+T|UnityEngine|enum|UnityEngine.QueryTriggerInteraction|
+T|UnityEngine|static|UnityEngine.Random|
+M|UnityEngine.Random|public static float Range(float p0, float p1) => throw null;
+M|UnityEngine.Random|public static float value { get => throw null; set { } }
+M|UnityEngine.Random|public static global::UnityEngine.Vector3 insideUnitSphere { get => throw null; set { } }
+M|UnityEngine.Random|public static global::UnityEngine.Vector3 onUnitSphere { get => throw null; set { } }
+M|UnityEngine.Random|public static int Range(int p0, int p1) => throw null;
+T|UnityEngine|attribute|UnityEngine.RangeAttribute|UnityEngine.PropertyAttribute
+M|UnityEngine.RangeAttribute|public .ctor(float p0, float p1) { throw null; }
+T|UnityEngine|enum|UnityEngine.Ray|
+T|UnityEngine|struct|UnityEngine.RaycastHit|
+M|UnityEngine.RaycastHit|public global::UnityEngine.Collider collider { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.Rect|
+M|UnityEngine.Rect|public .ctor(float p0, float p1, float p2, float p3) { throw null; }
+M|UnityEngine.Rect|public bool Contains(global::UnityEngine.Vector2 p0) => throw null;
+M|UnityEngine.Rect|public float height { get => throw null; set { } }
+M|UnityEngine.Rect|public float width { get => throw null; set { } }
+M|UnityEngine.Rect|public float x { get => throw null; set { } }
+M|UnityEngine.Rect|public float xMax { get => throw null; set { } }
+M|UnityEngine.Rect|public float xMin { get => throw null; set { } }
+M|UnityEngine.Rect|public float y { get => throw null; set { } }
+M|UnityEngine.Rect|public float yMax { get => throw null; set { } }
+M|UnityEngine.Rect|public float yMin { get => throw null; set { } }
+M|UnityEngine.Rect|public global::UnityEngine.Vector2 center { get => throw null; set { } }
+M|UnityEngine.Rect|public static bool operator !=(global::UnityEngine.Rect p0, global::UnityEngine.Rect p1) => throw null;
+M|UnityEngine.Rect|public static bool operator ==(global::UnityEngine.Rect p0, global::UnityEngine.Rect p1) => throw null;
+T|UnityEngine|class|UnityEngine.RectTransform|UnityEngine.Transform
+M|UnityEngine.RectTransform|public global::UnityEngine.Rect rect { get => throw null; set { } }
+M|UnityEngine.RectTransform|public global::UnityEngine.Vector2 anchorMax { get => throw null; set { } }
+M|UnityEngine.RectTransform|public global::UnityEngine.Vector2 anchorMin { get => throw null; set { } }
+M|UnityEngine.RectTransform|public global::UnityEngine.Vector2 anchoredPosition { get => throw null; set { } }
+M|UnityEngine.RectTransform|public global::UnityEngine.Vector2 offsetMax { get => throw null; set { } }
+M|UnityEngine.RectTransform|public global::UnityEngine.Vector2 offsetMin { get => throw null; set { } }
+M|UnityEngine.RectTransform|public global::UnityEngine.Vector2 pivot { get => throw null; set { } }
+M|UnityEngine.RectTransform|public global::UnityEngine.Vector2 sizeDelta { get => throw null; set { } }
+T|UnityEngine|static|UnityEngine.RectTransformUtility|
+M|UnityEngine.RectTransformUtility|public static bool ScreenPointToLocalPointInRectangle(global::UnityEngine.RectTransform p0, global::UnityEngine.Vector2 p1, global::UnityEngine.Camera p2, out global::UnityEngine.Vector2 p3) => throw null;
+T|UnityEngine|enum|UnityEngine.RenderMode|
+T|UnityEngine|static|UnityEngine.RenderSettings|
+M|UnityEngine.RenderSettings|public static bool fog { get => throw null; set { } }
+M|UnityEngine.RenderSettings|public static float fogDensity { get => throw null; set { } }
+M|UnityEngine.RenderSettings|public static global::UnityEngine.Color ambientEquatorColor { get => throw null; set { } }
+M|UnityEngine.RenderSettings|public static global::UnityEngine.Color ambientGroundColor { get => throw null; set { } }
+M|UnityEngine.RenderSettings|public static global::UnityEngine.Color ambientSkyColor { get => throw null; set { } }
+M|UnityEngine.RenderSettings|public static global::UnityEngine.Color fogColor { get => throw null; set { } }
+M|UnityEngine.RenderSettings|public static global::UnityEngine.FogMode fogMode { get => throw null; set { } }
+M|UnityEngine.RenderSettings|public static global::UnityEngine.Rendering.AmbientMode ambientMode { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.Renderer|UnityEngine.Component
+M|UnityEngine.Renderer|public bool enabled { get => throw null; set { } }
+M|UnityEngine.Renderer|public bool receiveShadows { get => throw null; set { } }
+M|UnityEngine.Renderer|public global::UnityEngine.Bounds bounds { get => throw null; set { } }
+M|UnityEngine.Renderer|public global::UnityEngine.Bounds localBounds { get => throw null; set { } }
+M|UnityEngine.Renderer|public global::UnityEngine.Material material { get => throw null; set { } }
+M|UnityEngine.Renderer|public global::UnityEngine.Material sharedMaterial { get => throw null; set { } }
+M|UnityEngine.Renderer|public global::UnityEngine.Rendering.ShadowCastingMode shadowCastingMode { get => throw null; set { } }
+M|UnityEngine.Renderer|public int sortingOrder { get => throw null; set { } }
+M|UnityEngine.Renderer|public string sortingLayerName { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.Rendering.AmbientMode|
+T|UnityEngine|static|UnityEngine.Rendering.GraphicsSettings|
+M|UnityEngine.Rendering.GraphicsSettings|public static global::UnityEngine.Rendering.RenderPipelineAsset defaultRenderPipeline { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.Rendering.RenderPipelineAsset|UnityEngine.ScriptableObject
+T|UnityEngine|enum|UnityEngine.Rendering.ShadowCastingMode|
+T|UnityEngine|attribute|UnityEngine.RequireComponent|System.Attribute
+M|UnityEngine.RequireComponent|public .ctor(global::System.Type p0) { throw null; }
+T|UnityEngine|static|UnityEngine.Resources|
+M|UnityEngine.Resources|public static M0 GetBuiltinResource<M0>(string p0) => throw null;
+M|UnityEngine.Resources|public static M0 Load<M0>(string p0) => throw null;
+T|UnityEngine|struct|UnityEngine.SceneManagement.Scene|
+M|UnityEngine.SceneManagement.Scene|public bool IsValid() => throw null;
+M|UnityEngine.SceneManagement.Scene|public bool isLoaded { get => throw null; set { } }
+M|UnityEngine.SceneManagement.Scene|public global::UnityEngine.GameObject[] GetRootGameObjects() => throw null;
+M|UnityEngine.SceneManagement.Scene|public string name { get => throw null; set { } }
+T|UnityEngine|static|UnityEngine.SceneManagement.SceneManager|
+M|UnityEngine.SceneManagement.SceneManager|public static global::UnityEngine.SceneManagement.Scene GetActiveScene() => throw null;
+M|UnityEngine.SceneManagement.SceneManager|public static global::UnityEngine.SceneManagement.Scene GetSceneAt(int p0) => throw null;
+M|UnityEngine.SceneManagement.SceneManager|public static int sceneCount { get => throw null; set { } }
+T|UnityEngine|static|UnityEngine.Screen|
+M|UnityEngine.Screen|public static global::UnityEngine.Rect safeArea { get => throw null; set { } }
+M|UnityEngine.Screen|public static global::UnityEngine.ScreenOrientation orientation { get => throw null; set { } }
+M|UnityEngine.Screen|public static int height { get => throw null; set { } }
+M|UnityEngine.Screen|public static int width { get => throw null; set { } }
+T|UnityEngine|static|UnityEngine.ScreenCapture|
+M|UnityEngine.ScreenCapture|public static void CaptureScreenshot(string p0, int p1) => throw null;
+T|UnityEngine|enum|UnityEngine.ScreenOrientation|
+T|UnityEngine|class|UnityEngine.ScriptableObject|UnityEngine.Object
+M|UnityEngine.ScriptableObject|public .ctor() { throw null; }
+M|UnityEngine.ScriptableObject|public static M0 CreateInstance<M0>() => throw null;
+T|UnityEngine|attribute|UnityEngine.SerializeField|System.Attribute
+M|UnityEngine.SerializeField|public .ctor() { throw null; }
+T|UnityEngine|class|UnityEngine.Shader|UnityEngine.Object
+M|UnityEngine.Shader|public static global::UnityEngine.Shader Find(string p0) => throw null;
+M|UnityEngine.Shader|public static int PropertyToID(string p0) => throw null;
+T|UnityEngine|class|UnityEngine.SkinnedMeshRenderer|UnityEngine.Renderer
+M|UnityEngine.SkinnedMeshRenderer|public bool updateWhenOffscreen { get => throw null; set { } }
+M|UnityEngine.SkinnedMeshRenderer|public global::UnityEngine.Mesh sharedMesh { get => throw null; set { } }
+M|UnityEngine.SkinnedMeshRenderer|public global::UnityEngine.Transform rootBone { get => throw null; set { } }
+M|UnityEngine.SkinnedMeshRenderer|public global::UnityEngine.Transform[] bones { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.Space|
+T|UnityEngine|class|UnityEngine.SphereCollider|UnityEngine.Collider
+M|UnityEngine.SphereCollider|public float radius { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.Sprite|UnityEngine.Object
+M|UnityEngine.Sprite|public float pixelsPerUnit { get => throw null; set { } }
+M|UnityEngine.Sprite|public global::UnityEngine.Bounds bounds { get => throw null; set { } }
+M|UnityEngine.Sprite|public global::UnityEngine.Rect rect { get => throw null; set { } }
+M|UnityEngine.Sprite|public global::UnityEngine.Texture2D texture { get => throw null; set { } }
+M|UnityEngine.Sprite|public static global::UnityEngine.Sprite Create(global::UnityEngine.Texture2D p0, global::UnityEngine.Rect p1, global::UnityEngine.Vector2 p2, float p3) => throw null;
+M|UnityEngine.Sprite|public static global::UnityEngine.Sprite Create(global::UnityEngine.Texture2D p0, global::UnityEngine.Rect p1, global::UnityEngine.Vector2 p2, float p3, uint p4, global::UnityEngine.SpriteMeshType p5) => throw null;
+M|UnityEngine.Sprite|public static global::UnityEngine.Sprite Create(global::UnityEngine.Texture2D p0, global::UnityEngine.Rect p1, global::UnityEngine.Vector2 p2, float p3, uint p4, global::UnityEngine.SpriteMeshType p5, global::UnityEngine.Vector4 p6) => throw null;
+T|UnityEngine|enum|UnityEngine.SpriteMeshType|
+T|UnityEngine|class|UnityEngine.SpriteRenderer|UnityEngine.Renderer
+M|UnityEngine.SpriteRenderer|public global::UnityEngine.Color color { get => throw null; set { } }
+M|UnityEngine.SpriteRenderer|public global::UnityEngine.Sprite sprite { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.TextAnchor|
+T|UnityEngine|class|UnityEngine.Texture|UnityEngine.Object
+M|UnityEngine.Texture|public global::UnityEngine.FilterMode filterMode { get => throw null; set { } }
+M|UnityEngine.Texture|public global::UnityEngine.TextureWrapMode wrapMode { get => throw null; set { } }
+M|UnityEngine.Texture|public int anisoLevel { get => throw null; set { } }
+M|UnityEngine.Texture|public int height { get => throw null; set { } }
+M|UnityEngine.Texture|public int width { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.Texture2D|UnityEngine.Texture
+M|UnityEngine.Texture2D|public .ctor(int p0, int p1, global::UnityEngine.TextureFormat p2, bool p3) { throw null; }
+M|UnityEngine.Texture2D|public .ctor(int p0, int p1, global::UnityEngine.TextureFormat p2, bool p3, bool p4) { throw null; }
+M|UnityEngine.Texture2D|public global::UnityEngine.Color32[] GetPixels32() => throw null;
+M|UnityEngine.Texture2D|public void Apply() => throw null;
+M|UnityEngine.Texture2D|public void Apply(bool p0) => throw null;
+M|UnityEngine.Texture2D|public void Apply(bool p0, bool p1) => throw null;
+M|UnityEngine.Texture2D|public void SetPixels(global::UnityEngine.Color[] p0) => throw null;
+M|UnityEngine.Texture2D|public void SetPixels32(global::UnityEngine.Color32[] p0) => throw null;
+T|UnityEngine|enum|UnityEngine.TextureFormat|
+T|UnityEngine|enum|UnityEngine.TextureWrapMode|
+T|UnityEngine|static|UnityEngine.Time|
+M|UnityEngine.Time|public static float deltaTime { get => throw null; set { } }
+M|UnityEngine.Time|public static float time { get => throw null; set { } }
+M|UnityEngine.Time|public static float timeScale { get => throw null; set { } }
+M|UnityEngine.Time|public static float unscaledDeltaTime { get => throw null; set { } }
+M|UnityEngine.Time|public static float unscaledTime { get => throw null; set { } }
+T|UnityEngine|attribute|UnityEngine.TooltipAttribute|UnityEngine.PropertyAttribute
+M|UnityEngine.TooltipAttribute|public .ctor(string p0) { throw null; }
+T|UnityEngine|struct|UnityEngine.Touch|
+M|UnityEngine.Touch|public global::UnityEngine.TouchPhase phase { get => throw null; set { } }
+M|UnityEngine.Touch|public global::UnityEngine.Vector2 position { get => throw null; set { } }
+M|UnityEngine.Touch|public int fingerId { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.TouchPhase|
+T|UnityEngine|class|UnityEngine.TrailRenderer|UnityEngine.Renderer
+M|UnityEngine.TrailRenderer|public bool emitting { get => throw null; set { } }
+M|UnityEngine.TrailRenderer|public float minVertexDistance { get => throw null; set { } }
+M|UnityEngine.TrailRenderer|public float time { get => throw null; set { } }
+M|UnityEngine.TrailRenderer|public float widthMultiplier { get => throw null; set { } }
+M|UnityEngine.TrailRenderer|public global::UnityEngine.AnimationCurve widthCurve { get => throw null; set { } }
+M|UnityEngine.TrailRenderer|public global::UnityEngine.Color endColor { get => throw null; set { } }
+M|UnityEngine.TrailRenderer|public global::UnityEngine.Color startColor { get => throw null; set { } }
+M|UnityEngine.TrailRenderer|public void Clear() => throw null;
+T|UnityEngine|class|UnityEngine.Transform|UnityEngine.Component,System.Collections.IEnumerable
+M|UnityEngine.Transform|public global::System.Collections.IEnumerator GetEnumerator() => throw null;
+M|UnityEngine.Transform|public global::UnityEngine.Matrix4x4 localToWorldMatrix { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Matrix4x4 worldToLocalMatrix { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Quaternion localRotation { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Quaternion rotation { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Transform GetChild(int p0) => throw null;
+M|UnityEngine.Transform|public global::UnityEngine.Transform parent { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Vector3 forward { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Vector3 localPosition { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Vector3 localScale { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Vector3 lossyScale { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Vector3 position { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Vector3 right { get => throw null; set { } }
+M|UnityEngine.Transform|public global::UnityEngine.Vector3 up { get => throw null; set { } }
+M|UnityEngine.Transform|public int childCount { get => throw null; set { } }
+M|UnityEngine.Transform|public void Rotate(float p0, float p1, float p2) => throw null;
+M|UnityEngine.Transform|public void Rotate(float p0, float p1, float p2, global::UnityEngine.Space p3) => throw null;
+M|UnityEngine.Transform|public void SetAsFirstSibling() => throw null;
+M|UnityEngine.Transform|public void SetAsLastSibling() => throw null;
+M|UnityEngine.Transform|public void SetParent(global::UnityEngine.Transform p0, bool p1) => throw null;
+M|UnityEngine.Transform|public void SetPositionAndRotation(global::UnityEngine.Vector3 p0, global::UnityEngine.Quaternion p1) => throw null;
+M|UnityEngine.Transform|public void SetSiblingIndex(int p0) => throw null;
+T|UnityEngine|class|UnityEngine.UI.BaseMeshEffect|UnityEngine.EventSystems.UIBehaviour
+T|UnityEngine|class|UnityEngine.UI.Button|UnityEngine.UI.Selectable
+M|UnityEngine.UI.Button|public global::UnityEngine.UI.Button.ButtonClickedEvent onClick { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.UI.Button+ButtonClickedEvent|UnityEngine.Events.UnityEvent
+T|UnityEngine|class|UnityEngine.UI.CanvasScaler|UnityEngine.EventSystems.UIBehaviour
+M|UnityEngine.UI.CanvasScaler|public float matchWidthOrHeight { get => throw null; set { } }
+M|UnityEngine.UI.CanvasScaler|public global::UnityEngine.UI.CanvasScaler.ScaleMode uiScaleMode { get => throw null; set { } }
+M|UnityEngine.UI.CanvasScaler|public global::UnityEngine.UI.CanvasScaler.ScreenMatchMode screenMatchMode { get => throw null; set { } }
+M|UnityEngine.UI.CanvasScaler|public global::UnityEngine.Vector2 referenceResolution { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.UI.CanvasScaler+ScaleMode|
+T|UnityEngine|enum|UnityEngine.UI.CanvasScaler+ScreenMatchMode|
+T|UnityEngine|struct|UnityEngine.UI.ColorBlock|
+M|UnityEngine.UI.ColorBlock|public float fadeDuration { get => throw null; set { } }
+M|UnityEngine.UI.ColorBlock|public global::UnityEngine.Color disabledColor { get => throw null; set { } }
+M|UnityEngine.UI.ColorBlock|public global::UnityEngine.Color highlightedColor { get => throw null; set { } }
+M|UnityEngine.UI.ColorBlock|public global::UnityEngine.Color normalColor { get => throw null; set { } }
+M|UnityEngine.UI.ColorBlock|public global::UnityEngine.Color pressedColor { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.UI.Graphic|UnityEngine.EventSystems.UIBehaviour
+M|UnityEngine.UI.Graphic|public bool raycastTarget { get => throw null; set { } }
+M|UnityEngine.UI.Graphic|public global::UnityEngine.Color color { get => throw null; set { } }
+M|UnityEngine.UI.Graphic|public global::UnityEngine.RectTransform rectTransform { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.UI.GraphicRaycaster|UnityEngine.EventSystems.BaseRaycaster
+T|UnityEngine|class|UnityEngine.UI.HorizontalOrVerticalLayoutGroup|UnityEngine.UI.LayoutGroup
+M|UnityEngine.UI.HorizontalOrVerticalLayoutGroup|public bool childControlHeight { get => throw null; set { } }
+M|UnityEngine.UI.HorizontalOrVerticalLayoutGroup|public bool childControlWidth { get => throw null; set { } }
+M|UnityEngine.UI.HorizontalOrVerticalLayoutGroup|public bool childForceExpandWidth { get => throw null; set { } }
+M|UnityEngine.UI.HorizontalOrVerticalLayoutGroup|public float spacing { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.UI.Image|UnityEngine.UI.MaskableGraphic
+M|UnityEngine.UI.Image|public bool preserveAspect { get => throw null; set { } }
+M|UnityEngine.UI.Image|public float fillAmount { get => throw null; set { } }
+M|UnityEngine.UI.Image|public float pixelsPerUnitMultiplier { get => throw null; set { } }
+M|UnityEngine.UI.Image|public global::UnityEngine.Sprite sprite { get => throw null; set { } }
+M|UnityEngine.UI.Image|public global::UnityEngine.UI.Image.FillMethod fillMethod { get => throw null; set { } }
+M|UnityEngine.UI.Image|public global::UnityEngine.UI.Image.Type type { get => throw null; set { } }
+T|UnityEngine|enum|UnityEngine.UI.Image+FillMethod|
+T|UnityEngine|enum|UnityEngine.UI.Image+Type|
+T|UnityEngine|class|UnityEngine.UI.LayoutElement|UnityEngine.EventSystems.UIBehaviour
+M|UnityEngine.UI.LayoutElement|public float minHeight { get => throw null; set { } }
+M|UnityEngine.UI.LayoutElement|public float preferredHeight { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.UI.LayoutGroup|UnityEngine.EventSystems.UIBehaviour
+T|UnityEngine|class|UnityEngine.UI.Mask|UnityEngine.EventSystems.UIBehaviour
+M|UnityEngine.UI.Mask|public bool showMaskGraphic { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.UI.MaskableGraphic|UnityEngine.UI.Graphic
+T|UnityEngine|class|UnityEngine.UI.Outline|UnityEngine.UI.Shadow
+T|UnityEngine|class|UnityEngine.UI.RectMask2D|UnityEngine.EventSystems.UIBehaviour
+T|UnityEngine|class|UnityEngine.UI.Selectable|UnityEngine.EventSystems.UIBehaviour
+M|UnityEngine.UI.Selectable|public bool interactable { get => throw null; set { } }
+M|UnityEngine.UI.Selectable|public global::UnityEngine.UI.ColorBlock colors { get => throw null; set { } }
+M|UnityEngine.UI.Selectable|public global::UnityEngine.UI.Graphic targetGraphic { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.UI.Shadow|UnityEngine.UI.BaseMeshEffect
+M|UnityEngine.UI.Shadow|public global::UnityEngine.Color effectColor { get => throw null; set { } }
+M|UnityEngine.UI.Shadow|public global::UnityEngine.Vector2 effectDistance { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.UI.Text|UnityEngine.UI.MaskableGraphic
+M|UnityEngine.UI.Text|public bool supportRichText { get => throw null; set { } }
+M|UnityEngine.UI.Text|public float lineSpacing { get => throw null; set { } }
+M|UnityEngine.UI.Text|public global::UnityEngine.Font font { get => throw null; set { } }
+M|UnityEngine.UI.Text|public global::UnityEngine.FontStyle fontStyle { get => throw null; set { } }
+M|UnityEngine.UI.Text|public global::UnityEngine.HorizontalWrapMode horizontalOverflow { get => throw null; set { } }
+M|UnityEngine.UI.Text|public global::UnityEngine.TextAnchor alignment { get => throw null; set { } }
+M|UnityEngine.UI.Text|public global::UnityEngine.VerticalWrapMode verticalOverflow { get => throw null; set { } }
+M|UnityEngine.UI.Text|public int fontSize { get => throw null; set { } }
+M|UnityEngine.UI.Text|public string text { get => throw null; set { } }
+T|UnityEngine|class|UnityEngine.UI.VerticalLayoutGroup|UnityEngine.UI.HorizontalOrVerticalLayoutGroup
+T|UnityEngine|struct|UnityEngine.Vector2|
+M|UnityEngine.Vector2|public .ctor(float p0, float p1) { throw null; }
+M|UnityEngine.Vector2|public float magnitude { get => throw null; set { } }
+M|UnityEngine.Vector2|public float sqrMagnitude { get => throw null; set { } }
+M|UnityEngine.Vector2|public float x;
+M|UnityEngine.Vector2|public float y;
+M|UnityEngine.Vector2|public global::UnityEngine.Vector2 normalized { get => throw null; set { } }
+M|UnityEngine.Vector2|public static bool operator !=(global::UnityEngine.Vector2 p0, global::UnityEngine.Vector2 p1) => throw null;
+M|UnityEngine.Vector2|public static bool operator ==(global::UnityEngine.Vector2 p0, global::UnityEngine.Vector2 p1) => throw null;
+M|UnityEngine.Vector2|public static global::UnityEngine.Vector2 ClampMagnitude(global::UnityEngine.Vector2 p0, float p1) => throw null;
+M|UnityEngine.Vector2|public static global::UnityEngine.Vector2 one { get => throw null; set { } }
+M|UnityEngine.Vector2|public static global::UnityEngine.Vector2 operator *(global::UnityEngine.Vector2 p0, float p1) => throw null;
+M|UnityEngine.Vector2|public static global::UnityEngine.Vector2 operator +(global::UnityEngine.Vector2 p0, global::UnityEngine.Vector2 p1) => throw null;
+M|UnityEngine.Vector2|public static global::UnityEngine.Vector2 operator -(global::UnityEngine.Vector2 p0) => throw null;
+M|UnityEngine.Vector2|public static global::UnityEngine.Vector2 operator -(global::UnityEngine.Vector2 p0, global::UnityEngine.Vector2 p1) => throw null;
+M|UnityEngine.Vector2|public static global::UnityEngine.Vector2 operator /(global::UnityEngine.Vector2 p0, float p1) => throw null;
+M|UnityEngine.Vector2|public static global::UnityEngine.Vector2 zero { get => throw null; set { } }
+M|UnityEngine.Vector2|public static implicit operator global::UnityEngine.Vector2(global::UnityEngine.Vector3 p0) => throw null;
+M|UnityEngine.Vector2|public static implicit operator global::UnityEngine.Vector3(global::UnityEngine.Vector2 p0) => throw null;
+M|UnityEngine.Vector2|public void Normalize() => throw null;
+T|UnityEngine|class|UnityEngine.Vector2Int|
+M|UnityEngine.Vector2Int|public .ctor(int p0, int p1) { throw null; }
+M|UnityEngine.Vector2Int|public int x { get => throw null; set { } }
+M|UnityEngine.Vector2Int|public int y { get => throw null; set { } }
+T|UnityEngine|struct|UnityEngine.Vector3|
+M|UnityEngine.Vector3|public .ctor(float p0, float p1, float p2) { throw null; }
+M|UnityEngine.Vector3|public float magnitude { get => throw null; set { } }
+M|UnityEngine.Vector3|public float sqrMagnitude { get => throw null; set { } }
+M|UnityEngine.Vector3|public float x;
+M|UnityEngine.Vector3|public float y;
+M|UnityEngine.Vector3|public float z;
+M|UnityEngine.Vector3|public global::UnityEngine.Vector3 normalized { get => throw null; set { } }
+M|UnityEngine.Vector3|public static float Distance(global::UnityEngine.Vector3 p0, global::UnityEngine.Vector3 p1) => throw null;
+M|UnityEngine.Vector3|public static float Dot(global::UnityEngine.Vector3 p0, global::UnityEngine.Vector3 p1) => throw null;
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 Cross(global::UnityEngine.Vector3 p0, global::UnityEngine.Vector3 p1) => throw null;
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 Lerp(global::UnityEngine.Vector3 p0, global::UnityEngine.Vector3 p1, float p2) => throw null;
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 ProjectOnPlane(global::UnityEngine.Vector3 p0, global::UnityEngine.Vector3 p1) => throw null;
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 back { get => throw null; set { } }
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 down { get => throw null; set { } }
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 forward { get => throw null; set { } }
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 left { get => throw null; set { } }
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 one { get => throw null; set { } }
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 operator *(float p0, global::UnityEngine.Vector3 p1) => throw null;
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 operator *(global::UnityEngine.Vector3 p0, float p1) => throw null;
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 operator +(global::UnityEngine.Vector3 p0, global::UnityEngine.Vector3 p1) => throw null;
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 operator -(global::UnityEngine.Vector3 p0) => throw null;
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 operator -(global::UnityEngine.Vector3 p0, global::UnityEngine.Vector3 p1) => throw null;
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 operator /(global::UnityEngine.Vector3 p0, float p1) => throw null;
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 right { get => throw null; set { } }
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 up { get => throw null; set { } }
+M|UnityEngine.Vector3|public static global::UnityEngine.Vector3 zero { get => throw null; set { } }
+M|UnityEngine.Vector3|public void Normalize() => throw null;
+T|UnityEngine|struct|UnityEngine.Vector4|
+M|UnityEngine.Vector4|public .ctor(float p0, float p1, float p2, float p3) { throw null; }
+M|UnityEngine.Vector4|public float w;
+M|UnityEngine.Vector4|public float x;
+M|UnityEngine.Vector4|public float y;
+M|UnityEngine.Vector4|public float z;
+T|UnityEngine|enum|UnityEngine.VerticalWrapMode|
+T|UnityEngine|class|UnityEngine.WaitForSeconds|UnityEngine.YieldInstruction
+M|UnityEngine.WaitForSeconds|public .ctor(float p0) { throw null; }
+T|UnityEngine|class|UnityEngine.WaitForSecondsRealtime|UnityEngine.CustomYieldInstruction
+M|UnityEngine.WaitForSecondsRealtime|public .ctor(float p0) { throw null; }
+T|UnityEngine|class|UnityEngine.YieldInstruction|
+E|Newtonsoft.Json.MissingMemberHandling|Ignore
+E|UnityEngine.ScreenOrientation|Portrait
+E|UnityEngine.Networking.UnityWebRequest+Result|Success
+E|UnityEngine.HideFlags|DontSave
+E|UnityEngine.QueryTriggerInteraction|Collide
+E|UnityEngine.Rendering.ShadowCastingMode|Off
+E|UnityEngine.SpriteMeshType|FullRect
+E|UnityEngine.Space|Self
+E|UnityEngine.UI.CanvasScaler+ScaleMode|ScaleWithScreenSize
+E|UnityEngine.UI.CanvasScaler+ScreenMatchMode|MatchWidthOrHeight
+E|UnityEngine.HideFlags|DontUnloadUnusedAsset
+E|UnityEngine.TextureFormat|RGBA32
+E|UnityEngine.FilterMode|Bilinear
+E|UnityEngine.TextureWrapMode|Clamp
+E|UnityEngine.MaterialGlobalIlluminationFlags|None
+E|UnityEngine.KeyCode|C
+E|UnityEngine.KeyCode|Space
+E|UnityEngine.KeyCode|B
+E|UnityEngine.TouchPhase|Ended
+E|UnityEngine.TouchPhase|Canceled
+E|UnityEngine.TouchPhase|Began
+E|UnityEngine.ParticleSystemStopBehavior|StopEmittingAndClear
+E|UnityEngine.ParticleSystemSimulationSpace|World
+E|UnityEngine.ParticleSystemShapeType|Box
+E|UnityEngine.ParticleSystemRenderMode|Billboard
+E|UnityEngine.PrimitiveType|Quad
+E|UnityEngine.Rendering.ShadowCastingMode|TwoSided
+E|UnityEngine.PrimitiveType|Sphere
+E|UnityEngine.UI.Image+Type|Sliced
+E|UnityEngine.Rendering.ShadowCastingMode|On
+E|UnityEngine.FontStyle|Bold
+E|UnityEngine.FontStyle|Normal
+E|UnityEngine.HorizontalWrapMode|Wrap
+E|UnityEngine.VerticalWrapMode|Overflow
+E|UnityEngine.TextAnchor|MiddleCenter
+E|UnityEngine.FontStyle|BoldAndItalic
+E|UnityEngine.EventType|KeyDown
+E|UnityEngine.KeyCode|F1
+E|UnityEngine.EventType|Layout
+E|UnityEngine.HorizontalWrapMode|Overflow
+E|UnityEngine.ParticleSystemScalingMode|Hierarchy
+E|UnityEngine.ParticleSystemGradientMode|Color
+E|UnityEditor.TextureImporterType|Sprite
+E|UnityEditor.TextureImporterShape|Texture2D
+E|UnityEditor.SpriteImportMode|Single
+E|UnityEditor.TextureImporterAlphaSource|FromInput
+E|UnityEditor.TextureImporterMipFilter|KaiserFilter
+E|UnityEditor.TextureImporterCompression|Compressed
+E|UnityEngine.SpriteMeshType|Tight
+E|UnityEditor.TextureImporterType|Default
+E|UnityEditor.TextureImporterNPOTScale|None
+E|UnityEditor.TextureImporterFormat|ASTC_6x6
+E|UnityEditor.ForceReserializeAssetsOptions|ReserializeAssetsAndMetadata
+E|UnityEditor.ImportAssetOptions|ForceUpdate
+E|UnityEditor.BuildOptions|Development
+E|UnityEditor.PlayModeStateChange|EnteredPlayMode
+E|UnityEditor.BuildTargetGroup|Android
+E|UnityEditor.BuildTarget|Android
+E|UnityEditor.UIOrientation|Portrait
+E|UnityEditor.BuildOptions|None
+E|UnityEditor.Build.Reporting.BuildResult|Succeeded
+E|UnityEngine.LogType|Error
+E|UnityEngine.LogType|Exception
+E|UnityEditor.SceneManagement.NewSceneSetup|DefaultGameObjects
+E|UnityEditor.SceneManagement.NewSceneMode|Single
+E|UnityEngine.PrimitiveType|Plane
+E|UnityEngine.FogMode|ExponentialSquared
+E|UnityEngine.Rendering.AmbientMode|Trilight
+E|UnityEngine.LightType|Directional
+E|UnityEngine.LightShadows|Soft
+E|UnityEngine.UI.Image+Type|Simple
+E|UnityEngine.PrimitiveType|Cube
+E|UnityEngine.RenderMode|ScreenSpaceOverlay
+E|UnityEngine.UI.Image+Type|Filled
+E|UnityEngine.UI.Image+FillMethod|Horizontal
+E|UnityEngine.TextAnchor|UpperRight
+E|UnityEngine.TextAnchor|MiddleLeft
+E|UnityEngine.TextAnchor|MiddleRight
+E|UnityEngine.TextAnchor|UpperLeft
+E|UnityEngine.TextAnchor|LowerLeft
+E|UnityEngine.TextAnchor|LowerCenter
+E|UnityEngine.UI.Image+FillMethod|Radial360
+E|UnityEngine.TextAnchor|LowerRight
+E|UnityEngine.TextAnchor|UpperCenter
+E|UnityEngine.TextureWrapMode|Repeat
+E|UnityEngine.FilterMode|Trilinear

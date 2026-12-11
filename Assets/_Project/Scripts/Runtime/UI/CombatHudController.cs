@@ -440,18 +440,25 @@ namespace SOA.Runtime
             if (sanityPenaltyOverlay != null)
             {
                 // 从理智条右端向左侵蚀的暗紫腐蚀段
-                sanityPenaltyOverlay.anchorMin = new Vector2(1f - penaltyRatio, 0f);
-                sanityPenaltyOverlay.anchorMax = Vector2.one;
-                sanityPenaltyOverlay.offsetMin = Vector2.zero;
-                sanityPenaltyOverlay.offsetMax = Vector2.zero;
-                sanityPenaltyOverlay.gameObject.SetActive(penaltyRatio > 0.001f);
+                var amin = new Vector2(1f - penaltyRatio, 0f);
+                if (sanityPenaltyOverlay.anchorMin != amin)   // 侵蚀值变了才改锚点（原来每帧写 4 个 RectTransform 属性）
+                {
+                    sanityPenaltyOverlay.anchorMin = amin;
+                    sanityPenaltyOverlay.anchorMax = Vector2.one;
+                    sanityPenaltyOverlay.offsetMin = Vector2.zero;
+                    sanityPenaltyOverlay.offsetMax = Vector2.zero;
+                }
+                bool penOn = penaltyRatio > 0.001f;
+                if (sanityPenaltyOverlay.gameObject.activeSelf != penOn) sanityPenaltyOverlay.gameObject.SetActive(penOn);
             }
-            if (sanityText != null)
+            // 理智 / 侵蚀文字：只在显示的整数变化时重建字符串（原来每帧拼 2 个插值字符串）
+            int sanShown = Mathf.RoundToInt(p.sanity), sanMaxShown = Mathf.RoundToInt(p.SanityMax), penShown = Mathf.RoundToInt(p.sanityMaxPenalty);
+            if (TextDirty(sanityText, ((long)sanShown << 40) ^ ((long)sanMaxShown << 20) ^ (p.sanityMaxPenalty > 0f ? penShown + 1 : 0)))
             {
                 string pen = p.sanityMaxPenalty > 0f ? $" (-{p.sanityMaxPenalty:0} 侵蚀)" : "";
                 sanityText.text = $"SAN: {p.sanity:0} / {p.SanityMax:0}{pen}";
             }
-            if (corruptionBadgeText != null)
+            if (TextDirty(corruptionBadgeText, p.corruptionLevel))
                 corruptionBadgeText.text = $"侵蚀 Lv.{p.corruptionLevel}";
         }
 
@@ -536,7 +543,8 @@ namespace SOA.Runtime
             {
                 bool readyPulse = b.Stage == BurstStage.None && b.GaugeFull;
                 float sc = readyPulse ? 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 5f) : 1f;
-                burstRingBorder.transform.localScale = new Vector3(sc, sc, 1f);
+                var want = new Vector3(sc, sc, 1f);
+                if (burstRingBorder.transform.localScale != want) burstRingBorder.transform.localScale = want;   // 未就绪时不再每帧写同一缩放
             }
 
             // I/II/III 分阶指示灯：已达到的阶位点亮（Full 时三段全亮）。
@@ -579,7 +587,8 @@ namespace SOA.Runtime
 
                 if (burstOwnerLabels != null && i < burstOwnerLabels.Length && burstOwnerLabels[i] != null)
                 {
-                    burstOwnerLabels[i].text = $"【{BurstOwnerName(owner)}】";
+                    if (TextDirty(burstOwnerLabels[i], owner == null ? 0L : owner.GetHashCode() | (1L << 40)))   // 担当者变了才重建
+                        burstOwnerLabels[i].text = $"【{BurstOwnerName(owner)}】";
                     burstOwnerLabels[i].color = owner == null ? GothicUiTheme.MutedText
                         : (canFire || done ? GothicUiTheme.BoneText : GothicUiTheme.MutedText);
                 }
@@ -754,7 +763,7 @@ namespace SOA.Runtime
                 bossBarFill.fillAmount = target.HpRatio;
                 bossBarFill.color = new Color(0.93f, 0.22f, 0.17f, 1f);   // 参考图：亮红分段血条
             }
-            if (bossBarNameText != null)
+            if (bossBarNameText != null && TextDirty(bossBarNameText, (target.MonsterId ?? "").GetHashCode()))   // 换了首领才重建
             {
                 string name = (!string.IsNullOrEmpty(target.MonsterId) && _session.Db.HasMonster(target.MonsterId))
                     ? _session.Db.Monster(target.MonsterId).nameZh : "首领";
@@ -789,8 +798,8 @@ namespace SOA.Runtime
 
                 if (string.IsNullOrEmpty(skillId))
                 {
-                    if (slot.titleText != null) slot.titleText.text = $"{def.nameZh} · 无自动招式";
-                    if (slot.statusText != null) slot.statusText.text = "待机";
+                    if (TextDirty(slot.titleText, (def.id ?? "").GetHashCode())) slot.titleText.text = $"{def.nameZh} · 无自动招式";
+                    if (TextDirty(slot.statusText, -10)) slot.statusText.text = "待机";   // 字面量分支也走闸门，用负数 key，免得和冷却秒数的 key 混淆
                     if (slot.cooldownFill != null) slot.cooldownFill.fillAmount = 0f;
                     continue;
                 }
@@ -801,16 +810,17 @@ namespace SOA.Runtime
                 float cd = brain.CooldownOf(skillId);
                 float maxCd = Mathf.Max(0.1f, stageDef.cooldown);
 
-                if (slot.titleText != null)
+                if (TextDirty(slot.titleText, ((long)(skillId.GetHashCode()) << 32) ^ (uint)(def.id ?? "").GetHashCode()))   // 招式 / 伙伴变了才重建
                     slot.titleText.text = $"{skillDef.nameZh} ({def.nameZh})";
 
                 bool casting = agent != null && agent.PendingSkill == skillId;
                 if (slot.statusText != null)
                 {
-                    if (c.criticallyInjured) { slot.statusText.text = "重伤休眠"; slot.statusText.color = GothicUiTheme.ErrorCrimson; }
-                    else if (casting) { slot.statusText.text = "自动施放"; slot.statusText.color = GothicUiTheme.FusionAmber; }
-                    else if (cd > 0.05f) { slot.statusText.text = $"冷却 {cd:0.0}s"; slot.statusText.color = GothicUiTheme.MutedText; }
-                    else { slot.statusText.text = "就绪"; slot.statusText.color = GothicUiTheme.ReadyGreen; }
+                    // 同一个 Text 在几种文案间切换：每种文案各用一个 key（字面量用负数），切回来时闸门才会放行
+                    if (c.criticallyInjured) { if (TextDirty(slot.statusText, -11)) slot.statusText.text = "重伤休眠"; slot.statusText.color = GothicUiTheme.ErrorCrimson; }
+                    else if (casting) { if (TextDirty(slot.statusText, -12)) slot.statusText.text = "自动施放"; slot.statusText.color = GothicUiTheme.FusionAmber; }
+                    else if (cd > 0.05f) { if (TextDirty(slot.statusText, Mathf.RoundToInt(cd * 10f))) slot.statusText.text = $"冷却 {cd:0.0}s"; slot.statusText.color = GothicUiTheme.MutedText; }
+                    else { if (TextDirty(slot.statusText, -13)) slot.statusText.text = "就绪"; slot.statusText.color = GothicUiTheme.ReadyGreen; }
                 }
 
                 if (slot.cooldownFill != null)
@@ -865,7 +875,7 @@ namespace SOA.Runtime
             weakPointReticleRoot.localScale = Vector3.one * pulse;
             if (weakPointReticleRing != null)
                 weakPointReticleRing.transform.Rotate(0f, 0f, -55f * Time.unscaledDeltaTime);
-            if (weakPointCritLabel != null)
+            if (weakPointCritLabel != null && TextDirty(weakPointCritLabel, Mathf.RoundToInt(_session.WeakPoints.critMultiplier * 10f)))
                 weakPointCritLabel.text = $"弱点锁定 ×{_session.WeakPoints.critMultiplier:0.0}";
         }
 
@@ -876,7 +886,7 @@ namespace SOA.Runtime
             bool show = bag != null && bag.pending;
             if (corpseBagBannerRoot.activeSelf != show) corpseBagBannerRoot.SetActive(show);
             if (!show) return;
-            if (corpseBagBannerText != null)
+            if (TextDirty(corpseBagBannerText, ((long)bag.contents.soulEssence << 20) ^ bag.contents.items.Count))   // 内容变了才重建（场景里已 StripHud，留作护栏）
                 corpseBagBannerText.text = $"⚠ 遗骸行囊待取回：魂质 +{bag.contents.soulEssence} · 道具 {bag.contents.items.Count} 种";
         }
 
@@ -1078,14 +1088,9 @@ namespace SOA.Runtime
         }
 
         // HUD 文本只在“显示的数值”变化时才重新拼字符串（原来每帧 5~6 个 $"..." 字符串分配 → 手机上周期性 GC 卡顿）
-        readonly System.Collections.Generic.Dictionary<Text, long> _textKeys = new System.Collections.Generic.Dictionary<Text, long>();
-        bool TextDirty(Text t, long key)
-        {
-            if (t == null) return false;
-            if (_textKeys.TryGetValue(t, out var k) && k == key) return false;
-            _textKeys[t] = key;
-            return true;
-        }
+        // 规则在 Core（SOA.Core.ChangeGate，有单元测试）；这里只多一层 Unity 判空（控件已销毁时不刷新）
+        readonly SOA.Core.ChangeGate<Text> _textGate = new SOA.Core.ChangeGate<Text>();
+        bool TextDirty(Text t, long key) => t != null && _textGate.Changed(t, key);
 
         public void ShowToast(string message, Color accentColor) => ShowToast(message, accentColor, 3.2f);
 

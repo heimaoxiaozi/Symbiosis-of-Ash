@@ -90,8 +90,11 @@ namespace SOA.Runtime
             }
             if (_band != null)
             {
+                // 只在抖动中（以及刚停下的那一帧）写 anchoredPosition：静止时每帧写同一个值也会让整条状态带所在 Canvas 走一次变换脏标记
+                bool shaking = _shake > 0.05f;
                 _shake = Mathf.MoveTowards(_shake, 0f, dt * 60f);
-                _band.anchoredPosition = _bandRest + (_shake > 0.05f ? new Vector2(Random.Range(-1f, 1f), Random.Range(-1f, 1f)) * _shake : Vector2.zero);
+                if (shaking) _band.anchoredPosition = _bandRest + new Vector2(Random.Range(-1f, 1f), Random.Range(-1f, 1f)) * _shake;
+                else if (_band.anchoredPosition != _bandRest) _band.anchoredPosition = _bandRest;
             }
 
             // ---- 掩体碎格 ----

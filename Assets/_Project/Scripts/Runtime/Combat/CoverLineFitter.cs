@@ -26,6 +26,9 @@ namespace SOA.Runtime
         [SerializeField] Vector2 scaleClamp = new Vector2(0.3f, 1.6f);
 
         readonly List<Component> _squad = new List<Component>();
+        // 每个队员的立绘接口缓存：原来每帧对每人做 2 次 GetComponentInChildren（立绘骨骼节点多，整棵子树遍历），
+        // 改为在 RefreshSquad（每秒一次）里取一次
+        readonly Dictionary<Component, (IWeaponMountView mount, ICoverOcclusionView occ)> _views = new Dictionary<Component, (IWeaponMountView, ICoverOcclusionView)>();
         float _refreshAt, _camY, _camZ;
         bool _camInit, _validated;
 
@@ -95,7 +98,7 @@ namespace SOA.Runtime
                 transform.localScale = Vector3.one;
                 foreach (var c in _squad)
                 {
-                    if (!TryActor(c, out _, out _, out var occView)) continue;
+                    if (!TryActor(c, _views, out _, out _, out var occView)) continue;
                     occView?.SetCoverSink(0f);
                 }
                 if (!_validated) { _validated = true; ValidateLayering(); }
@@ -106,7 +109,7 @@ namespace SOA.Runtime
             float sum = 0f; int n = 0;
             foreach (var c in _squad)
             {
-                if (!TryActor(c, out float h, out float z, out _)) continue;
+                if (!TryActor(c, _views, out float h, out float z, out _)) continue;
                 sum += CoverOcclusion.WallTopFor(_camY, _camZ, ratio * h, wallZ, z);
                 n++;
             }
@@ -119,7 +122,7 @@ namespace SOA.Runtime
             // 2. 每个角色实际被挡到的比例 → Cover 下沉深度
             foreach (var c in _squad)
             {
-                if (!TryActor(c, out float h, out float z, out var occView)) continue;
+                if (!TryActor(c, _views, out float h, out float z, out var occView)) continue;
                 float occ = CoverOcclusion.ProjectedHeight(_camY, _camZ, top, wallZ, z) / h;
                 occView?.SetCoverOcclusion(occ, peek);
             }
@@ -140,18 +143,27 @@ namespace SOA.Runtime
             var player = FindAnyObjectByType<PlayerActor>();
             if (player != null) _squad.Add(player);
             foreach (var c in CompanionAgent.Active) if (c != null) _squad.Add(c);
+            _views.Clear();
+            foreach (var c in _squad)
+                _views[c] = (c.GetComponentInChildren<IWeaponMountView>(true), c.GetComponentInChildren<ICoverOcclusionView>(true));
         }
 
-        static bool TryActor(Component c, out float height, out float z, out ICoverOcclusionView occ)
+        static bool TryActor(Component c, Dictionary<Component, (IWeaponMountView mount, ICoverOcclusionView occ)> views, out float height, out float z, out ICoverOcclusionView occ)
         {
             height = 0f; z = 0f; occ = null;
             if (c == null || !c.gameObject.activeInHierarchy) return false;
             if (c is CompanionAgent ca && ca.Data == null) return false;   // 空槽（隐藏）不参与
-            var mount = c.GetComponentInChildren<IWeaponMountView>(true);
-            if (mount == null || mount.WorldHeight <= 0.1f) return false;
+            if (!views.TryGetValue(c, out var v) || (v.mount is Object dead && dead == null))
+            {
+                // 缓存缺失或立绘组件已被重建：当场重取一次（不必等下一次 RefreshSquad）
+                v = (c.GetComponentInChildren<IWeaponMountView>(true), c.GetComponentInChildren<ICoverOcclusionView>(true));
+                views[c] = v;
+            }
+            var mount = v.mount;
+            if (mount == null || (mount is Object uo && uo == null) || mount.WorldHeight <= 0.1f) return false;   // 接口引用要按 Unity 规则判空（已销毁）
             height = mount.WorldHeight;
             z = c.transform.position.z;
-            occ = c.GetComponentInChildren<ICoverOcclusionView>(true);
+            occ = v.occ is Object oo && oo == null ? null : v.occ;
             return true;
         }
 

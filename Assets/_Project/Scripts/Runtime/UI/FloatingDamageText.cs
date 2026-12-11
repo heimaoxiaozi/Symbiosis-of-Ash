@@ -26,6 +26,16 @@ namespace SOA.Runtime
         float _popScale;
         float _popTime;
         bool _screenAnchored;   // true = 固定在屏幕位置（角色受伤跳字），不跟随世界坐标
+        System.Action<FloatingDamageText> _release;   // 由 DamageNumberSpawner 对象池提供；为空时退回 Destroy
+
+        /// <summary>对象池回收入口：播完或投影到镜头背后时调用（原来投影到镜头背后只 SetActive(false)、永不销毁，会泄漏）。</summary>
+        public void SetReleaseCallback(System.Action<FloatingDamageText> release) => _release = release;
+
+        void Finish()
+        {
+            if (_release != null) _release(this);
+            else Destroy(gameObject);
+        }
 
         public void Initialize(Text textComp, Camera cam, Vector3 worldPos, float amount, bool isCritical, bool isPlayerTarget)
         {
@@ -35,6 +45,8 @@ namespace SOA.Runtime
             _worldPos = worldPos;
             _screenJitter = new Vector2(Random.Range(-26f, 26f), Random.Range(-8f, 16f));
             _elapsed = 0f;
+            _screenAnchored = false;   // 池化复用：上一次可能是主角受伤跳字，必须复位
+            if (_rt != null) _rt.localScale = Vector3.one;
 
             int rounded = Mathf.RoundToInt(amount);
             // 默认普通档
@@ -102,7 +114,7 @@ namespace SOA.Runtime
             _elapsed += Time.deltaTime;
             if (_elapsed >= _lifetime)
             {
-                Destroy(gameObject);
+                Finish();
                 return;
             }
             UpdatePosition();
@@ -134,7 +146,7 @@ namespace SOA.Runtime
             var sp = _cam.WorldToScreenPoint(_worldPos);
             if (sp.z < 0f)
             {
-                _rt.gameObject.SetActive(false);
+                Finish();
                 return;
             }
             // 夹在安全边距内：敌人站在画面边缘时跳字不被裁掉一半（边距按文字框宽度的一半 + 2% 屏宽）

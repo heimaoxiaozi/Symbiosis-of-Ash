@@ -42,6 +42,17 @@ dotnet run --project tools/CoreTests -c Release
 - 新增规则必须补测试。
 - Unity 内：Window → General → Test Runner → EditMode → Run All。
 
+### 仿 Unity 编译检查（改了任何 `Assets/_Project/Scripts` 下的 C# 都要跑）
+
+```bash
+dotnet run --project tools/UnityCompileCheck -c Release
+```
+
+- 按 asmdef 分组用 Roslyn 编译：SOA.Core（不准引用 Unity）→ SOA.Runtime（编辑器宏、真机宏各编一次）→ SOA.Editor。返回码 0 = 无错误；CI 在自动合并前也跑它。
+- Unity API 来自 `tools/UnityCompileCheck/Stubs/unity-api.txt`（从 Unity 编出的 `Library/ScriptAssemblies/SOA.*.dll` 元数据生成，签名都是 Unity 6 真实存在的）+ `unity-api.manual.txt`（手补）。
+- 输出“缺存根”提示 = 新代码用到了存根里还没有的 Unity API：确认 API 真实存在后，把签名补一行进 `unity-api.manual.txt`（格式见文件头）。**Unity 成员名拼错也只会显示成“缺存根”**，所以看到提示要逐条核对，不能当没看见。
+- 有新的编译产物时可重新生成：`dotnet run --project tools/UnityCompileCheck -c Release -- --gen <SOA.Runtime.dll> <SOA.Editor.dll> <SOA.Core.dll>`。
+
 ## 目录速览
 
 ```
@@ -65,7 +76,7 @@ docs/                              GDD.md、ARCHITECTURE.md
 
 ## CI 与自动合并
 
-- 通往 `main` 只有一条路径：**PR → `.github/workflows/auto-merge.yml`**。目标分支为 `main` 的 PR 触发；先跑 `dotnet run --project tools/CoreTests --configuration Release`，全绿后用内置 `GITHUB_TOKEN` 执行 `gh pr review --approve` 和 `gh pr merge --auto --squash`（仓库未开启 Allow auto-merge 时回退为直接 squash 合并）。只对本仓库分支的 PR 生效，fork PR 不自动合并。
+- 通往 `main` 只有一条路径：**PR → `.github/workflows/auto-merge.yml`**。目标分支为 `main` 的 PR 触发；先跑 `dotnet run --project tools/CoreTests --configuration Release` 和 `dotnet run --project tools/UnityCompileCheck --configuration Release`（仿 Unity 编译），都通过后用内置 `GITHUB_TOKEN` 执行 `gh pr review --approve` 和 `gh pr merge --auto --squash`（仓库未开启 Allow auto-merge 时回退为直接 squash 合并）。只对本仓库分支的 PR 生效，fork PR 不自动合并。
 - **约定**：每次完成任务、本地 CoreTests 通过后，把提交推到工作分支（`claude/**` 等），然后开 PR 触发流水线。本地或有完整权限时用 `gh pr create --fill`；受限的云端会话改用 `gh api repos/{owner}/{repo}/pulls`，两者等价。
 - 已删除 `direct-sync-main.yml`（推 `claude/**` 分支直接合并进 main 的旧路径）：它绕过 PR 和分支保护，还会和 PR 路径抢着写 main。**现在只推分支不会进 main，必须开 PR。** `WorkflowTests` 会检查它没有被加回来。
 - ⚠️ 自动合并在测试通过时**不经人工审查**。若需要强制人工 review，请在仓库 Branch protection 另行配置。

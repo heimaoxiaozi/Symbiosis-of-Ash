@@ -32,6 +32,16 @@ namespace SOA.Tests
         }
 
         [Test]
+        public void AutoMerge_RunsUnityCompileCheck_BeforeMerge()
+        {
+            var text = File.ReadAllText(Path.Combine(FindWorkflowsDir(), "auto-merge.yml"));
+            int check = text.IndexOf("dotnet run --project tools/UnityCompileCheck", System.StringComparison.Ordinal);
+            int merge = text.IndexOf("gh pr merge", System.StringComparison.Ordinal);
+            Assert.That(check, Is.GreaterThan(0), "CI 必须跑仿 Unity 编译检查，防止编译红字合进 main");
+            Assert.That(check, Is.LessThan(merge), "编译检查必须在自动合并之前");
+        }
+
+        [Test]
         public void DirectSyncToMain_IsRemoved()
         {
             var dir = FindWorkflowsDir();

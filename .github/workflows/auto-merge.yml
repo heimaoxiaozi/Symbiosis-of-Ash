@@ -1,6 +1,6 @@
 name: Auto Test and Merge
 
-# 目标分支为 main 的 PR 触发：Core 单元测试（规则层 + JSON 配置）全绿时，
+# 目标分支为 main 的 PR 触发：Core 单元测试（规则层 + JSON 配置）全绿、且仿 Unity 编译检查 0 错误时，
 # 自动批准并 squash 合并进 main。
 on:
   pull_request:
@@ -30,6 +30,11 @@ jobs:
 
       - name: Run Core unit tests (rules + JSON config)
         run: dotnet run --project tools/CoreTests --configuration Release
+
+      # 仿 Unity 编译：按 asmdef 分组编译全部脚本（编辑器宏 + 真机宏各一次），
+      # 变量重名、类型不符、Unity 6 已报错的过时 API、Runtime 里没包 #if 的 UnityEditor 等红字在这里拦下。
+      - name: Unity-like compile check (Core / Runtime / Editor)
+        run: dotnet run --project tools/UnityCompileCheck --configuration Release
 
       - name: Approve and auto-merge
         if: success()

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Unity 外的“仿 Unity 编译检查”：用 Roslyn 按 asmdef 分组编译 Assets/_Project/Scripts，
+    Unity API 由 Stubs/ 里的存根提供（从 Unity 编出的 SOA.*.dll 元数据生成 + Stubs/Manual.cs 手补）。
+      dotnet run (project tools/UnityCompileCheck, configuration Release)
+    返回码 0 = 没有编译错误；1 = 有错误（CI 会拦下，不合进 main）。
+    Roslyn 直接引用 .NET SDK 自带的 Microsoft.CodeAnalysis*.dll（$(RoslynTargetsPath)/bincore），
+    没有 PackageReference，restore 不需要联网。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- 必须用 SDK 自带的运行时版本：Roslyn（bincore）是按 SDK 版本编的，CI 上是更新的 SDK，目标 net8.0 会报 CS1705 -->
+    <TargetFramework>net$([System.Environment]::Version.Major).0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>SOA.UnityCompileCheck</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;StubGenerator.cs" />
+    <None Include="Stubs/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis">
+      <HintPath>$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp">
+      <HintPath>$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.CSharp.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
